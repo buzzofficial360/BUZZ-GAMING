@@ -516,12 +516,18 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     scene.add(plinthRing);
 
     const ledRing = new THREE.Mesh(
-      new THREE.TorusGeometry(3.66, 0.016, 8, 84),
-      new THREE.MeshBasicMaterial({ color: 0x38bdf8, toneMapped: false }),
+      new THREE.TorusGeometry(3.66, 0.045, 8, 84),
+      new THREE.MeshBasicMaterial({ color: 0x00bfff, toneMapped: false }),
     );
     ledRing.rotation.x = Math.PI / 2;
     ledRing.position.y = 0.022;
     scene.add(ledRing);
+    for (let i = 0; i < 5; i++) {
+      const halo = new THREE.Mesh(new THREE.RingGeometry(3.62+i*0.09,3.72+i*0.09,96), new THREE.MeshBasicMaterial({color:0x00aaff,transparent:true,opacity:0.18/(i+1),depthWrite:false,toneMapped:false}));
+      halo.rotation.x = -Math.PI/2; halo.position.y = 0.028+i*0.001; scene.add(halo);
+    }
+    const platformGlow = new THREE.PointLight(0x00aaff, 8, 8, 2);
+    platformGlow.position.set(0,0.22,0); scene.add(platformGlow);
 
     // Expanding landing pulse ring shown when a car drops onto the turntable plateau
     const impactRingMat = new THREE.MeshBasicMaterial({
@@ -679,6 +685,26 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       dash.position.set(0, 0.025, z); scene.add(dash);
     }
 
+    // Exterior facade, canopy and architectural lighting, clear of the animated doorway.
+    const exteriorBox = (w:number,h:number,d:number,x:number,y:number,z:number,mat:THREE.Material) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+      mesh.position.set(x,y,z); mesh.receiveShadow=true; scene.add(mesh); return mesh;
+    };
+    const cladding = new THREE.MeshStandardMaterial({color:0x222b36,metalness:0.55,roughness:0.42});
+    const glazing = new THREE.MeshStandardMaterial({color:0x334d65,metalness:0.65,roughness:0.18});
+    exteriorBox(12.8,0.32,2.7,0,4.65,-9.85,cladding);
+    exteriorBox(12.4,0.07,0.08,0,4.45,-11.16,cyanLedMat);
+    for (const side of [-1,1]) {
+      exteriorBox(0.38,4.6,0.55,side*3.0,2.3,-8.98,cladding);
+      exteriorBox(0.07,4.0,0.08,side*3.0,2.2,-9.28,cyanLedMat);
+      for(let i=0;i<3;i++) {
+        exteriorBox(1.7,2.7,0.12,side*(4.4+i*2.0),2.15,-8.86,glazing);
+        exteriorBox(0.12,2.85,0.18,side*(5.3+i*2.0),2.15,-8.95,cladding);
+      }
+      exteriorBox(3.0,0.12,18,side*5.1,0.06,-18,cladding);
+    }
+    const outsideSign = new THREE.Mesh(new THREE.PlaneGeometry(5.6,1.4),new THREE.MeshBasicMaterial({map:signTex,toneMapped:false}));
+    outsideSign.rotation.y=Math.PI; outsideSign.position.set(0,5.65,-8.82); scene.add(outsideSign);
     // Diagonal architectural glass-pavilion skylight trusses framing the rear backdrop (Forza Horizon studio vibe)
     const trussMat = new THREE.MeshStandardMaterial({ color: 0x3b4556, metalness: 0.78, roughness: 0.32 });
     const skyGlassMat = new THREE.MeshBasicMaterial({ color: 0xdbeafe, transparent: true, opacity: 0.16 });
@@ -822,7 +848,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     let carYaw = -0.62;
     let lastShadowYaw = carYaw;
     let pitch = 0.16;
-    let distance = 5.65;
+    let distance = 7.1;
     let dragging = false;
     let lastX = 0;
     let lastY = 0;
