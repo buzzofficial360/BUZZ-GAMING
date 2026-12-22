@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { isSoftwareGl } from '../../three/coreEngine';
 import {
@@ -431,9 +430,9 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x1f2633);
-    scene.fog = new THREE.Fog(0x1f2633, 18, 44);
+    scene.fog = new THREE.Fog(0x1f2633, 45, 145);
 
-    const camera = new THREE.PerspectiveCamera(58, width / height, 0.1, 80);
+    const camera = new THREE.PerspectiveCamera(58, width / height, 0.1, 180);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
@@ -468,7 +467,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     };
 
     // High-end car photography studio lighting rig
-    const hemi = new THREE.HemisphereLight(0xf1f5f9, 0x1e2530, 0.85);
+    const hemi = new THREE.HemisphereLight(0xf1f5f9, 0x1e2530, 1.15);
     scene.add(hemi);
 
     const key = new THREE.DirectionalLight(0xffffff, 1.8);
@@ -561,7 +560,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     contactShadow.position.y = 0.004;
 
     // 2. Dark slate acoustic ribbed atelier walls & illuminated vertical pillars
-    const originalDecorStart = new Set(scene.children);
+
     const wallTex = trackTex(createRibbedWallTexture());
     const wallMat = new THREE.MeshStandardMaterial({
       map: wallTex,
@@ -601,14 +600,14 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     // Side atelier walls
     for (const side of [-1, 1]) {
       const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.35, 8.6, 28), wallMat);
-      sideWall.position.set(side * 11.4, 4.3, 1);
+      sideWall.position.set(side * 7.8, 4.3, 1);
       scene.add(sideWall);
       for (const bz of [-5.5, 0, 5.5]) {
         const col = new THREE.Mesh(new THREE.BoxGeometry(0.28, 8.6, 0.28), steelMat);
-        col.position.set(side * 11.15, 4.3, bz);
+        col.position.set(side * 7.55, 4.3, bz);
         scene.add(col);
         const led = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 5.8), stripLedMat);
-        led.position.set(side * 10.99, 3.5, bz);
+        led.position.set(side * 7.39, 3.5, bz);
         led.rotation.y = -side * Math.PI / 2;
         scene.add(led);
       }
@@ -654,28 +653,22 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
 
     // Animated sleek dark glass-and-aluminum sectional atelier door behind the car
     const frameMat = new THREE.MeshStandardMaterial({ color: 0x1e2530, metalness: 0.72, roughness: 0.3 });
-    const frostedMat = new THREE.MeshPhysicalMaterial({
-      color: 0x7289a6,
-      metalness: 0.15,
-      roughness: 0.28,
-      clearcoat: 0.9,
-      transparent: true,
-      opacity: 0.42,
-    });
     const shutterGroup = new THREE.Group();
-    shutterGroup.position.set(0, 0, -8.35);
-    for (let i = 0; i < 4; i++) {
-      const y = 0.56 + i * 1.02;
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.14, 0.10), frameMat);
-      bar.position.set(0, y - 0.46, 0);
-      shutterGroup.add(bar);
-      for (const px of [-1.8, 0, 1.8]) {
-        const pane = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.84, 0.04), frostedMat);
-        pane.position.set(px, y, 0);
-        shutterGroup.add(pane);
-      }
+    shutterGroup.position.set(0,0,-8.35);
+    const slatMat = new THREE.MeshStandardMaterial({color:0x727d89,metalness:0.88,roughness:0.28});
+    for(let i=0;i<18;i++) {
+      const slat = new THREE.Mesh(new THREE.BoxGeometry(5.35,0.235,0.13),slatMat);
+      slat.position.y=0.12+i*0.24; shutterGroup.add(slat);
+      const seam = new THREE.Mesh(new THREE.BoxGeometry(5.35,0.025,0.16),frameMat);
+      seam.position.y=i*0.24; shutterGroup.add(seam);
     }
     scene.add(shutterGroup);
+    const exitDoor=shutterGroup.clone(); exitDoor.position.z=13.35; scene.add(exitDoor);
+    for(const x of [-7.05,7.05]) {
+      const wall=new THREE.Mesh(new THREE.BoxGeometry(8.7,8.6,0.35),wallMat); wall.position.set(x,4.3,13.6); scene.add(wall);
+    }
+    const exitLintel=lintel.clone(); exitLintel.position.z=13.6; scene.add(exitLintel);
+
 
     const outsideLight = new THREE.Mesh(
       new THREE.PlaneGeometry(5.4, 4.2),
@@ -683,13 +676,13 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     );
     outsideLight.position.set(0, 2.1, -8.45);
     outsideLight.geometry.dispose(); outsideLight.material.dispose();
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(7, 24), new THREE.MeshStandardMaterial({color:0x303743, roughness:0.94}));
-    road.rotation.x = -Math.PI / 2; road.position.set(0, 0.012, -20); scene.add(road);
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(7, 110), new THREE.MeshStandardMaterial({color:0x303743, roughness:0.94}));
+    road.rotation.x = -Math.PI / 2; road.position.set(0, 0.012, -63.3); scene.add(road);
     for (const x of [-3.1, 3.1]) {
-      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.02, 24), stripLedMat);
-      edge.position.set(x, 0.025, -20); scene.add(edge);
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.02, 110), stripLedMat);
+      edge.position.set(x, 0.025, -63.3); scene.add(edge);
     }
-    for (let z = -11; z > -31; z -= 4) {
+    for (let z = -11; z > -118; z -= 4) {
       const dash = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 1.8), stripLedMat);
       dash.position.set(0, 0.025, z); scene.add(dash);
     }
@@ -711,6 +704,24 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
         exteriorBox(0.12,2.85,0.18,side*(5.3+i*2.0),2.15,-8.95,cladding);
       }
       exteriorBox(3.0,0.12,18,side*5.1,0.06,-18,cladding);
+    }
+    const exitRoad=road.clone(); exitRoad.geometry=new THREE.PlaneGeometry(7,24); exitRoad.position.z=25.5;
+    const vergeMat=new THREE.MeshStandardMaterial({color:0x30353b,roughness:0.98});
+    for(const side of [-1,1]) {
+      exteriorBox(3,0.12,110,side*5.1,0.06,-63.3,vergeMat);
+      for(let z=-16;z>=-112;z-=12) {
+        exteriorBox(0.13,5.5,0.13,side*4.4,2.75,z,steelMat);
+        exteriorBox(1.15,0.13,0.28,side*3.9,5.5,z,steelMat);
+        exteriorBox(0.8,0.07,0.25,side*3.75,5.4,z,stripLedMat);
+        const pool=new THREE.Mesh(new THREE.CircleGeometry(4.5,24),new THREE.MeshBasicMaterial({color:0xffe6bc,transparent:true,opacity:0.075,depthWrite:false}));
+        pool.rotation.x=-Math.PI/2;pool.position.set(side*2.1,0.035,z);scene.add(pool);
+      }
+    }
+    const approachLights=[-1,1].map(side=>{const light=new THREE.PointLight(0xffefd9,35,18,2);light.position.set(side*3.75,5.3,-16);scene.add(light);return light;}); scene.add(exitRoad);
+    for(const side of [-1,1]) for(let z=16;z<=32;z+=5) {
+      exteriorBox(0.13,4.6,0.13,side*3.9,2.3,z,steelMat);
+      exteriorBox(0.75,0.12,0.35,side*3.65,4.6,z,stripLedMat);
+      const lamp=new THREE.PointLight(0xffefd9,16,10,2); lamp.position.set(side*3.65,4.4,z); scene.add(lamp);
     }
     const outsideSign = new THREE.Mesh(new THREE.PlaneGeometry(5.6,1.4),new THREE.MeshBasicMaterial({map:signTex,toneMapped:false}));
     outsideSign.rotation.y=Math.PI; outsideSign.position.set(0,5.65,-8.82); scene.add(outsideSign);
@@ -745,19 +756,15 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
 
     // 3. Clean professional motorsport equipment (zero cardboard boxes!)
     const screenTex = trackTex(createTelemetryScreenTexture());
-    const fallbackStart = new Set(scene.children);
+
     buildToolCabinet(scene, -6.9, -7.75, 0);
-    buildWallCabinet(scene, -8.9, -7.75);
+    buildWallCabinet(scene, -6.9, -7.75);
     buildTireRack(scene, 6.9, -7.75, 0);
     buildTelemetryCart(scene, 4.9, -5.85, -0.42, screenTex);
-    buildWallCabinet(scene, 9.1, -7.75);
+    buildWallCabinet(scene, 6.9, -7.75);
 
-    const fallbackEquipment = scene.children.filter((child) => !fallbackStart.has(child));
 
-    const originalDecor = scene.children.filter(child => !originalDecorStart.has(child));
-    let realDoor: THREE.Object3D | undefined;
-    let realDoorBase = 0;
-    let realGarageLoaded = false;
+
     // Vehicle anchor sitting flush on top of showroom turntable plinth (y = 0.045)
     const carAnchor = new THREE.Group();
     carAnchor.position.y = 0.045;
@@ -843,33 +850,10 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     sceneStateRef.current.updateDamage = updateDamage;
 
     let alive = true;
-    // Use the original building, not a selection of detached props.
-    new GLTFLoader().load('/assets/models/refresh/auto-repair-garage.glb', (gltf) => {
-      if (!alive) { disposeObject3D(gltf.scene); return; }
-      const workshop = gltf.scene.getObjectByName('Auto_Repair_Garage');
-      if (!workshop) { console.error('BUZZ: Auto_Repair_Garage missing'); disposeObject3D(gltf.scene); return; }
-      // Align the left service bay and its shutter with the existing driving axis.
-      workshop.position.set(1.5, 0, 0);
-      // Clear only the active service bay; preserve the adjacent lift, cars and tools.
-      for (const name of ['Car_Lift_24','Car_Raised_28','Car_29','Car_Lift_26','Bay_Lines_25','Oil_Drain_35','Engine_Hoist_36','Jack_Stands_34','Creeper_33']) {
-        const part = workshop.getObjectByName(name); if (part) part.visible = false;
-      }
-      realDoor = workshop.getObjectByName('Shutter_12');
-      realDoorBase = realDoor?.position.y ?? 0;
-      gltf.scene.traverse(part => { if (part instanceof THREE.Mesh) { part.castShadow = true; part.receiveShadow = true; } });
-      scene.add(gltf.scene);
-      originalDecor.forEach(part => { part.visible = false; });
-      fallbackEquipment.forEach(part => { part.visible = false; });
-      floor.visible = false;
-      plinth.scale.set(0.78,1,0.78); plinthRing.scale.setScalar(0.78); ledRing.scale.setScalar(0.78); spill.scale.setScalar(0.78);
-      realGarageLoaded = true;
-      console.info('BUZZ: original workshop loaded', workshop.children.length);
-      markShadowsDirty();
-    }, undefined, (error) => { console.error('BUZZ Racing: atelier GLB indisponible', error); });
+    // Keep a single consistent studio; never swap the building during entry.
+    let carReady = false;
     rebuildCar('none');
-    void prepareDetailedCar().then((ok) => {
-      if (alive && ok) rebuildCar('none');
-    });
+    void prepareDetailedCar().then(ok => { if (alive && ok) rebuildCar('none'); }).catch(console.warn).finally(() => { carReady = true; });
     propsRef.current.onReady?.();
     let carYaw = -0.62;
     let lastShadowYaw = carYaw;
@@ -959,8 +943,11 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.22,2.4,0.28),steel);
       post.position.set(x*1.65,1.2,0); lift.add(post);
     }
-    lift.add(liftDeck); lift.position.set(5,0,1.6); scene.add(lift);
-    let cinematicTime = propsRef.current.skipEntry ? 6 : 0;
+    lift.add(liftDeck); lift.position.set(0,0,7); scene.add(lift);
+    for(const x of [-0.85,0.85]) {
+      const ramp=new THREE.Mesh(new THREE.BoxGeometry(0.65,0.06,0.9),steel); ramp.position.set(x,0.035,3.55); ramp.rotation.x=0.05; scene.add(ramp);
+    }
+    let cinematicTime = propsRef.current.skipEntry ? 13 : 0;
     let entrySent = false;
     let workshopTime = 0;
     let workshopSent = false;
@@ -971,7 +958,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     skip.textContent = 'Passer l’animation ›';
     skip.style.cssText = 'position:absolute;bottom:18%;right:5%;z-index:60;padding:10px 16px;border:1px solid #ffffff66;border-radius:12px;background:#142133;color:white;cursor:pointer';
     container.appendChild(skip);
-    skip.onclick = () => { if (propsRef.current.departing) { departureTime = 5; } else { cinematicTime = 6; } };
+    skip.onclick = () => { if (propsRef.current.departing) { departureTime = 5; } else { cinematicTime = 13; } };
     let rafId = 0;
     let prevTime = performance.now();
     const animate = () => {
@@ -1051,18 +1038,18 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
 
       if (propsRef.current.departing && departureTime < 0) departureTime = 0;
       if (departureTime >= 0) departureTime += dt;
-      else cinematicTime += dt;
-      if (reducedMotion) { cinematicTime = 6; if (departureTime >= 0) departureTime = 5; }
-      const entering = departureTime < 0 && cinematicTime < 6;
+      else if (carReady) cinematicTime += dt;
+      if (reducedMotion) { cinematicTime = 13; if (departureTime >= 0) departureTime = 5; }
+      const entering = departureTime < 0 && cinematicTime < 13;
       if (!entering && !entrySent) { entrySent = true; propsRef.current.onEntryComplete?.(); }
       if (!entering && propsRef.current.workshop && departureTime < 0) workshopTime += dt;
       if (reducedMotion && propsRef.current.workshop) workshopTime = 6;
       if (workshopTime >= 6 && !workshopSent) { workshopSent = true; propsRef.current.onWorkshopReady?.(); }
       const leaving = departureTime >= 0;
       skip.style.display = entering || leaving ? 'block' : 'none';
-      const targetDoorY = (entering || leaving || propsRef.current.doorOpen) ? 4.5 : 0;
+      const targetDoorY = ((entering && cinematicTime >= 5.5) || (!entering && propsRef.current.doorOpen)) ? 4.5 : 0;
       shutterGroup.position.y += (targetDoorY - shutterGroup.position.y) * Math.min(1, dt * 7.5);
-      if (realDoor) realDoor.position.y += (realDoorBase + (targetDoorY > 0 ? 3.2 : 0) - realDoor.position.y) * Math.min(1, dt * 7.5);
+      exitDoor.position.y += ((leaving ? 4.5 : 0)-exitDoor.position.y)*Math.min(1,dt*7.5);
 
       // Front hood ("Capot") lifts cleanly to reveal front luggage / cooling bay ONLY when opened!
       if (st.hoodPivot) {
@@ -1087,31 +1074,40 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       // Keep camera cleanly in the open showroom front zone with zero walls between lens and car
       const cy = 0.72 + Math.sin(pitch) * distance;
       const horiz = Math.cos(pitch) * distance;
-      camera.position.set(realGarageLoaded ? -2.0 : 0, realGarageLoaded ? Math.min(2.5, cy + 0.5) : cy, horiz);
-      camera.lookAt(0, realGarageLoaded ? 1.35 : 1.05, -0.5);
-
-      if (st.carAnchor && (entering || leaving)) {
-        const t = entering ? cinematicTime : departureTime;
-        const u = THREE.MathUtils.smoothstep(t, 1.2, entering ? 5.2 : 4.6);
-        const z = entering ? -13 * (1-u) : -13*u;
-        st.carAnchor.position.z = z;
-        st.carAnchor.rotation.y = entering ? 0 : Math.PI;
-        if (st.currentCar) { st.currentCar.position.y = 0; st.currentCar.rotation.x = 0; }
-        if (t > 1.2) for (const wheel of st.carObj?.wheels ?? []) wheel.pivot.rotation.x += dt * 9;
-        const outside = entering ? 1-THREE.MathUtils.smoothstep(t, 1.6, 5.5) : THREE.MathUtils.smoothstep(t, 1.6, 4.6);
-        camera.position.set(realGarageLoaded ? 0.7 : 4.0, 2.4 + outside * 0.4, 7 - outside * 24);
-        camera.lookAt(0, 1.0, z);
-        renderer.shadowMap.needsUpdate = true;
-      } else if (st.carAnchor && propsRef.current.workshop) {
-        const u = THREE.MathUtils.smoothstep(workshopTime,0.6,4.2);
-        const rise = THREE.MathUtils.smoothstep(workshopTime,4.2,6);
-        st.carAnchor.position.set(5*u,0.045+rise*0.9,1.6*u);
-        st.carAnchor.rotation.y = Math.PI/2 * Math.sin(Math.PI*u);
-        liftDeck.position.y = rise*0.9;
-        if (workshopTime < 4.2) for (const wheel of st.carObj?.wheels ?? []) wheel.pivot.rotation.x += dt*5;
-        camera.position.set(5*u-2,2.6+rise*0.5,7+1.6*u);
-        camera.lookAt(5*u,1.1+rise,1.6*u);
-      } else if (st.carAnchor) { st.carAnchor.position.z = 0; }
+      camera.position.set(0,Math.max(1.8,cy),horiz);
+      camera.lookAt(0,1.05,0);
+      if (st.carAnchor && entering) {
+        const t=cinematicTime;
+        // Fast approach, progressive braking, stationary wait, then slow entry.
+        const q=THREE.MathUtils.clamp(t/5.5,0,1);
+        const approach=1-Math.pow(1-q,2);
+        const u=THREE.MathUtils.smoothstep(t,7.2,12.4);
+        const z=t<5.5 ? -108+96*approach : -12*(1-u);
+        st.carAnchor.position.set(0,0.045*u,z); st.carAnchor.rotation.y=0;
+        if(st.currentCar) {st.currentCar.position.y=0;st.currentCar.rotation.x=0;}
+        const spin=t<5.5 ? 35*(1-q) : (t>7.2 && t<12.4 ? 7 : 0);
+        for(const wheel of st.carObj?.wheels ?? []) wheel.pivot.rotation.x+=dt*spin;
+        for(const light of approachLights) light.position.z=Math.min(-16,Math.round((z+16)/12)*12-16);
+        const outside=1-THREE.MathUtils.smoothstep(t,7.2,12.4);
+        camera.position.set(2.6+outside*1.2,2.5,z+5.5);camera.lookAt(0,1,z);
+      } else if(st.carAnchor && leaving) {
+        const down=THREE.MathUtils.smoothstep(departureTime,0,1.4);
+        const u=THREE.MathUtils.smoothstep(departureTime,1.4,4.8);
+        liftDeck.position.y=0.9*(1-down);
+        const z=7+13*u;
+        st.carAnchor.position.set(0,0.12*(1-u)+liftDeck.position.y,z);st.carAnchor.rotation.y=0;
+        if(u>0) for(const wheel of st.carObj?.wheels ?? []) wheel.pivot.rotation.x+=dt*9;
+        camera.position.set(3.6,2.5,z-5);camera.lookAt(0,1,z);
+      } else if(st.carAnchor && propsRef.current.workshop) {
+        const u=THREE.MathUtils.smoothstep(workshopTime,0.8,4.2);
+        const rise=THREE.MathUtils.smoothstep(workshopTime,4.2,6);
+        const align=THREE.MathUtils.smoothstep(workshopTime,0,0.8);
+        st.carAnchor.position.set(0,0.045+0.075*u+rise*0.9,7*u);
+        st.carAnchor.rotation.y=carYaw*(1-align);
+        liftDeck.position.y=rise*0.9;
+        if(u>0 && u<1) for(const wheel of st.carObj?.wheels ?? []) wheel.pivot.rotation.x+=dt*5;
+        camera.position.set(4.5*u,2.5+rise*0.5,6+5*u);camera.lookAt(0,1.1+rise,7*u);
+      } else if(st.carAnchor) {st.carAnchor.position.set(0,0.045,0);}
       renderer.render(scene, camera);
       if (leaving && departureTime >= 5 && !departureSent) {
         departureSent = true; propsRef.current.onDepartureComplete?.();
