@@ -429,7 +429,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     scene.background = new THREE.Color(0x1f2633);
     scene.fog = new THREE.Fog(0x1f2633, 18, 44);
 
-    const camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 80);
+    const camera = new THREE.PerspectiveCamera(58, width / height, 0.1, 80);
 
     const renderer = new THREE.WebGLRenderer({
       antialias: !isSoftwareGl,
@@ -557,6 +557,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     contactShadow.position.y = 0.004;
 
     // 2. Dark slate acoustic ribbed atelier walls & illuminated vertical pillars
+    const originalDecorStart = new Set(scene.children);
     const wallTex = trackTex(createRibbedWallTexture());
     const wallMat = new THREE.MeshStandardMaterial({
       map: wallTex,
@@ -749,6 +750,10 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
 
     const fallbackEquipment = scene.children.filter((child) => !fallbackStart.has(child));
 
+    const originalDecor = scene.children.filter(child => !originalDecorStart.has(child));
+    let realDoor: THREE.Object3D | undefined;
+    let realDoorBase = 0;
+    let realGarageLoaded = false;
     // Vehicle anchor sitting flush on top of showroom turntable plinth (y = 0.045)
     const carAnchor = new THREE.Group();
     carAnchor.position.y = 0.045;
@@ -834,46 +839,29 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     sceneStateRef.current.updateDamage = updateDamage;
 
     let alive = true;
-    // Original workshop asset: keep the animated bay clear while fitting real equipment.
+    // Use the original building, not a selection of detached props.
     new GLTFLoader().load('/assets/models/refresh/auto-repair-garage.glb', (gltf) => {
       if (!alive) { disposeObject3D(gltf.scene); return; }
       const workshop = gltf.scene.getObjectByName('Auto_Repair_Garage');
-      if (!workshop) { disposeObject3D(gltf.scene); return; }
-      // Fit original equipment by measured bounding boxes, rather than relying on source coordinates.
-      const layout: Record<string, [number,number,number,number?]> = {
-        Tool_Chest_30:[-4.8,-6.8,1.35], Tool_Chest_31:[-8.5,-5.7,1.35],
-        Workbench_37:[-6.7,-7.0,2.4], Workbench_38:[-8.8,-7.0,1.8],
-        Parts_Washer_39:[-9.0,-3.9,1.3], Engine_Hoist_36:[-6.5,-3.8,1.9],
-        Floor_Jack_32:[-4.7,-3.9,0.8], Oil_Drain_35:[-8.4,-2.5,0.8],
-        Tyre_Changer_40:[4.7,-6.7,1.4], Wheel_Balancer_41:[6.2,-6.6,1.4],
-        Tyre_Rack_42:[8.0,-7.0,2.1], Tyre_Rack_43:[9.6,-5.0,2.1,Math.PI/2],
-        Tyres_44:[6.8,-4.5,1.0], Tyres_45:[8.2,-3.7,1.0], Tyres_46:[9.4,-2.8,1.0],
-        Compressor_49:[9.6,-6.8,1.0], Shelf_56:[-9.7,-1.0,2.1,Math.PI/2],
-        Shelf_57:[-9.7,2.0,2.1,Math.PI/2], Engine_Table_60:[-6.9,-1.1,1.8],
-        Radiator_63:[-8.1,-0.5,0.8], Bumper_66:[-9.1,3.8,1.5],
-        Wheel_47:[5.5,-4.0,0.75], Wheel_48:[7.2,-2.8,0.75],
-      };
-      workshop.position.set(0,0,0);
-      const fitted = new THREE.Group(); scene.add(fitted);
-      for (const child of [...workshop.children]) {
-        const slot = layout[child.name];
-        const exterior = /^(Neighbour_|Across_Road_|Street_Tree_)/.test(child.name);
-        if (!slot && !exterior) continue;
-        if (exterior) { fitted.add(child); continue; }
-        fitted.add(child); child.position.set(0,0,0); child.rotation.y += slot[3] ?? 0;
-        child.updateMatrixWorld(true);
-        let bounds = new THREE.Box3().setFromObject(child);
-        const size = bounds.getSize(new THREE.Vector3());
-        const scale = slot[2]/Math.max(size.x,size.z,0.01);
-        child.scale.multiplyScalar(scale); child.updateMatrixWorld(true);
-        bounds = new THREE.Box3().setFromObject(child);
-        const center = bounds.getCenter(new THREE.Vector3());
-        child.position.set(slot[0]-center.x,0.025-bounds.min.y,slot[1]-center.z);
-        child.traverse((part) => { if (part instanceof THREE.Mesh) { part.castShadow=true; part.receiveShadow=true; } });
+      if (!workshop) { console.error('BUZZ: Auto_Repair_Garage missing'); disposeObject3D(gltf.scene); return; }
+      // Align the left service bay and its shutter with the existing driving axis.
+      workshop.position.set(1.5, 0, 0);
+      // Clear only the active service bay; preserve the adjacent lift, cars and tools.
+      for (const name of ['Car_Lift_24','Car_Raised_28','Bay_Lines_25','Oil_Drain_35','Engine_Hoist_36','Jack_Stands_34','Creeper_33']) {
+        const part = workshop.getObjectByName(name); if (part) part.visible = false;
       }
-      if (fitted.children.some(child => !!layout[child.name])) fallbackEquipment.forEach(child => { child.visible=false; });
+      realDoor = workshop.getObjectByName('Shutter_12');
+      realDoorBase = realDoor?.position.y ?? 0;
+      gltf.scene.traverse(part => { if (part instanceof THREE.Mesh) { part.castShadow = true; part.receiveShadow = true; } });
+      scene.add(gltf.scene);
+      originalDecor.forEach(part => { part.visible = false; });
+      fallbackEquipment.forEach(part => { part.visible = false; });
+      floor.visible = false;
+      plinth.scale.set(0.78,1,0.78); plinthRing.scale.setScalar(0.78); ledRing.scale.setScalar(0.78); spill.scale.setScalar(0.78);
+      realGarageLoaded = true;
+      console.info('BUZZ: original workshop loaded', workshop.children.length);
       markShadowsDirty();
-    }, undefined, (error) => { console.warn('BUZZ Racing: atelier GLB indisponible', error); });
+    }, undefined, (error) => { console.error('BUZZ Racing: atelier GLB indisponible', error); });
     rebuildCar('none');
     void prepareDetailedCar().then((ok) => {
       if (alive && ok) rebuildCar('none');
@@ -882,7 +870,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     let carYaw = -0.62;
     let lastShadowYaw = carYaw;
     let pitch = 0.16;
-    let distance = 7.6;
+    let distance = 7.0;
     let dragging = false;
     let lastX = 0;
     let lastY = 0;
@@ -1053,6 +1041,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       skip.style.display = entering || leaving ? 'block' : 'none';
       const targetDoorY = (entering || leaving || propsRef.current.doorOpen) ? 4.5 : 0;
       shutterGroup.position.y += (targetDoorY - shutterGroup.position.y) * Math.min(1, dt * 7.5);
+      if (realDoor) realDoor.position.y += (realDoorBase + (targetDoorY > 0 ? 3.2 : 0) - realDoor.position.y) * Math.min(1, dt * 7.5);
 
       // Front hood ("Capot") lifts cleanly to reveal front luggage / cooling bay ONLY when opened!
       if (st.hoodPivot) {
@@ -1077,8 +1066,8 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       // Keep camera cleanly in the open showroom front zone with zero walls between lens and car
       const cy = 0.72 + Math.sin(pitch) * distance;
       const horiz = Math.cos(pitch) * distance;
-      camera.position.set(0, cy, horiz);
-      camera.lookAt(0, 1.05, -0.5);
+      camera.position.set(realGarageLoaded ? -2.0 : 0, realGarageLoaded ? Math.min(2.5, cy + 0.5) : cy, horiz);
+      camera.lookAt(0, realGarageLoaded ? 1.35 : 1.05, -0.5);
 
       if (st.carAnchor && (entering || leaving)) {
         const t = entering ? cinematicTime : departureTime;
@@ -1089,7 +1078,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
         if (st.currentCar) { st.currentCar.position.y = 0; st.currentCar.rotation.x = 0; }
         if (t > 1.2) for (const wheel of st.carObj?.wheels ?? []) wheel.pivot.rotation.x += dt * 9;
         const outside = entering ? 1-THREE.MathUtils.smoothstep(t, 1.6, 5.5) : THREE.MathUtils.smoothstep(t, 1.6, 4.6);
-        camera.position.set(4.0, 2.4 + outside, 7 - outside * 24);
+        camera.position.set(realGarageLoaded ? 0.7 : 4.0, 2.4 + outside * 0.4, 7 - outside * 24);
         camera.lookAt(0, 1.0, z);
         renderer.shadowMap.needsUpdate = true;
       } else if (st.carAnchor) { st.carAnchor.position.z = 0; }
