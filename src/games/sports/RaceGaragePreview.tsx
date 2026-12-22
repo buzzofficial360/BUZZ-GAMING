@@ -9,6 +9,7 @@ import {
   applyCarDamageVisual,
   buildSportCar,
   prepareDetailedCar,
+  prepareSuppliedCar,
   updateCarMaterialsInPlace,
   type BodyKit,
   type BumperStyle,
@@ -898,7 +899,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     let alive = true;
     // Keep a single consistent studio; never swap the building during entry.
     let carReady = false;
-    void prepareDetailedCar().catch(console.warn).finally(() => { if (alive) { rebuildCar('none'); carReady = true; } });
+    void Promise.all([prepareDetailedCar(),prepareSuppliedCar(propsRef.current.modelKey)]).finally(() => { if (alive) { rebuildCar('none'); carReady = true; } });
     propsRef.current.onReady?.();
     let carYaw = -0.62;
     let lastShadowYaw = carYaw;
@@ -1199,7 +1200,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       hasMountedRef.current = true;
       return;
     }
-    st.rebuildCar(isModelChange ? 'car' : 'part');
+    let cancelled=false; void prepareSuppliedCar(props.modelKey).then(()=>{if(!cancelled) st.rebuildCar('none');}); return ()=>{cancelled=true;};
   }, [
     props.modelKey,
     props.rimStyle,

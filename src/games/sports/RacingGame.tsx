@@ -29,6 +29,7 @@ import {
   buildSportCar,
   getVehicleLoadStatus,
   prepareDetailedCar,
+  prepareSuppliedCar,
   type BodyKit,
   type BumperStyle,
   type CarMesh,
@@ -486,6 +487,9 @@ export function RacingGame({
   const [routeReady, setRouteReady] = useState(false);
   const [liftReady, setLiftReady] = useState(false);
   const [garageVisited, setGarageVisited] = useState(false);
+  const [carPreviewId, setCarPreviewId] = useState<string | null>(null);
+  const carPreview = UPLOADED_CAR_CATALOG.find(car => car.id === carPreviewId);
+  const carSelectionRequest = useRef(0);
   const [garageDeparting, setGarageDeparting] = useState(false);
   useEffect(() => { if (phase !== "garage") setGarageDeparting(false); }, [phase]);
   const [hubStep, setHubStep] = useState<'mode' | 'city' | 'track' | 'setup'>('mode');
@@ -937,7 +941,8 @@ export function RacingGame({
   // Preload real 3D GLB vehicle models immediately while user browses Hub / Garage
   useEffect(() => {
     void prepareDetailedCar();
-  }, []);
+    void prepareSuppliedCar(garage.modelKey);
+  }, [garage.modelKey]);
 
   // Sync HUD header while in race selection hub or garage
   useEffect(() => {
@@ -3545,6 +3550,10 @@ export function RacingGame({
             </div>
           </div>
 
+          {!routeReady && garageVisited && <div style={{position:'absolute',top:100,left:'50%',transform:'translateX(-50%)',width:'min(76vw,850px)',zIndex:12}} onMouseLeave={()=>setCarPreviewId(null)}>
+            <div style={{display:'flex',gap:6,overflowX:'auto',scrollbarWidth:'none',padding:5}} aria-label="Sélection des véhicules">{[...UPLOADED_CAR_CATALOG].sort((a,b)=>Number(!/Hypercar|Supercar/.test(a.category))-Number(!/Hypercar|Supercar/.test(b.category))).map(car=><button key={car.id} type="button" aria-pressed={garage.modelKey===car.id} onMouseEnter={()=>setCarPreviewId(car.id)} onFocus={()=>{if(!window.matchMedia('(hover: none)').matches)setCarPreviewId(car.id);}} onBlur={()=>setCarPreviewId(null)} onClick={e=>{if(e.detail!==0 && window.matchMedia('(hover: none)').matches && carPreviewId!==car.id){setCarPreviewId(car.id);return;} const request=++carSelectionRequest.current;setCarPreviewId(null);void prepareSuppliedCar(car.id).then(ok=>{if(ok && request===carSelectionRequest.current)updateGarage({modelKey:car.id,paintIdx:car.defaultPaintIdx,spoiler:'none',kit:'stock'});});}} style={{flex:'0 0 105px',background:'#111c29',color:'white',border:garage.modelKey===car.id?'2px solid #38bdf8':'1px solid #405065',borderRadius:8,padding:4,fontSize:10}}><img src={UPLOADED_CAR_IMAGES[car.id]} alt="" style={{width:95,height:53,objectFit:'cover',borderRadius:4}}/>{car.label}</button>)}</div>
+            <div aria-hidden={!carPreview} style={{position:'absolute',top:'100%',left:'50%',transform:`translateX(-50%) scale(${carPreview?1:.94})`,opacity:carPreview?1:0,transition:'opacity 160ms ease, transform 160ms ease',pointerEvents:'none',width:'min(300px,65vw)',background:'#101a27',border:'1px solid #38bdf8',borderRadius:10,padding:7,color:'white',textAlign:'center',boxShadow:'0 8px 24px #0009'}}>{carPreview && <><img src={UPLOADED_CAR_IMAGES[carPreview.id]} alt={carPreview.label} style={{width:'100%',height:'auto',maxHeight:'24vh',objectFit:'contain',borderRadius:6}}/><div style={{fontSize:13,fontWeight:700}}>{carPreview.label}</div></>}</div>
+          </div>}
           <nav className="buzz-garage-icons" aria-label="Garage">
             {([{id:'cars',icon:'🚘',label:'Voitures'},{id:'style',icon:'🎨',label:'Style'},{id:'workshop',icon:'🔧',label:'Atelier'},{id:'race',icon:'⚙',label:'Réglages'},{id:'multi',icon:'♟',label:'Multi'}] as const).filter(item => !routeReady ? item.id === 'cars' : liftReady && !garageDeparting && (item.id === 'style' || item.id === 'workshop')).map(item => <button key={item.id} type="button" title={item.label} aria-label={item.label} aria-pressed={panelOpen && tab === item.id} onClick={() => {if(item.id === 'cars'){setShowroomOpen(true);return;} setPanelOpen(!(panelOpen && tab === item.id));setTab(item.id);}}>{item.icon}</button>)}
           </nav>
