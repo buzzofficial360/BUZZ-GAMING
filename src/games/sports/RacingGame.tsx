@@ -482,7 +482,8 @@ export function RacingGame({
 }: GameComponentProps) {
   const [garage, setGarage] = useState<GarageConfig>(() => loadGarageConfig());
   const [meta, setMeta] = useState<RacingMetaSettings>(() => loadRacingMeta());
-  const [phase, setPhase] = useState<'hub' | 'garage' | 'race'>('hub');
+  const [phase, setPhase] = useState<'hub' | 'garage' | 'race'>('garage')
+  const [routeReady, setRouteReady] = useState(false);
   const [hubStep, setHubStep] = useState<'mode' | 'city' | 'track' | 'setup'>('mode');
   const [freeChoice, setFreeChoice] = useState(false);
   const [tab, setTab] = useState<'cars' | 'style' | 'workshop' | 'race' | 'multi'>('cars');
@@ -555,7 +556,7 @@ export function RacingGame({
   const steerModeRef = useRef<'joystick' | 'gyro'>(steerMode);
   steerModeRef.current = steerMode;
   const [gyroReady, setGyroReady] = useState(false);
-  const [panelOpen, setPanelOpen] = useState(true);
+  const [panelOpen, setPanelOpen] = useState(false);
   const [showroomOpen, setShowroomOpen] = useState(false);
   const [camView, setCamView] = useState<CamView>(0);
   const [localMuted, setLocalMuted] = useState(muted);
@@ -2334,7 +2335,9 @@ export function RacingGame({
     const enterGarage = () => {
       setMpRaceActive(false);
       setLocalPaused(false);
-      setTab('cars');
+      setTab('workshop');
+      setRouteReady(true);
+      setPanelOpen(false);
       setPhase('garage');
     };
     const modes: Array<{id: typeof hubCategory; label: string; image: string; free?: boolean}> = [
@@ -2364,11 +2367,12 @@ export function RacingGame({
         </div>
 
         <div className="buzz-step-nav">
-          {hubStep !== 'mode' && <button type="button" className="hub-btn-secondary" onClick={() => setHubStep(hubStep === 'setup' ? (freeChoice ? 'city' : 'track') : hubStep === 'track' && hubCategory === 'cities' ? 'city' : 'mode')}>← Retour</button>}
+          {<button type="button" className="hub-btn-secondary" onClick={() => hubStep === 'mode' ? setPhase('garage') : setHubStep(hubStep === 'setup' ? (freeChoice ? 'city' : 'track') : hubStep === 'track' && hubCategory === 'cities' ? 'city' : 'mode')}>← Retour</button>}
           <span>{hubStep === 'mode' ? '1 · Mode de jeu' : hubStep === 'city' ? '2 · Destination' : hubStep === 'track' ? '3 · Parcours' : '4 · Réglages'}</span>
         </div>
-        {hubStep === 'mode' && <div className="buzz-step-content"><div className="buzz-swipe">{modes.map((m,i) => <button key={i} type="button" className="buzz-mode-card" onClick={() => chooseMode(m.id, !!m.free)}><img src={'/assets/aistudio/'+m.image} alt=""/><strong>{m.label}</strong></button>)}</div><p>Glissez horizontalement pour découvrir les modes.</p></div>}
-        {hubStep === 'city' && <div className="buzz-step-content"><div className="buzz-swipe">{CITY_CATALOG.map(city => <button key={city.id} type="button" className="buzz-mode-card" onClick={() => {setSelectedCityId(city.id); const route=URBAN_CIRCUITS.find(u=>u.cityId===city.id); if(route){setSelectedUrbanId(route.id);setSelectedLevel(route.trackLevel);} setHubStep(freeChoice?'setup':'track');}}><img alt="" src={getTrackPreviewBanner({key:'step_'+city.id,skyTop:city.palette.skyTop,skyBottom:city.palette.skyBottom,accent:city.palette.accent,landmarkStyle:city.landmarkStyle,label:city.name,sublabel:city.landmarkName,modeTag:city.code})}/><strong>{city.name}</strong></button>)}</div></div>}
+        {hubStep === 'mode' && <div className="buzz-step-content"><div className="buzz-swipe" tabIndex={0}>{modes.map((m,i) => <button key={i} type="button" className="buzz-mode-card" onClick={() => chooseMode(m.id, !!m.free)}><img src={'/assets/aistudio/'+m.image} alt=""/><strong>{m.label}</strong></button>)}</div><p>Glissez horizontalement pour découvrir les modes.</p></div>}
+        {hubStep === 'city' && <div className="buzz-step-content"><div className="buzz-swipe" tabIndex={0}>{CITY_CATALOG.map(city => <button key={city.id} type="button" className="buzz-mode-card" onClick={() => {setSelectedCityId(city.id); const route=URBAN_CIRCUITS.find(u=>u.cityId===city.id); if(route){setSelectedUrbanId(route.id);setSelectedLevel(route.trackLevel);} setHubStep(freeChoice?'setup':'track');}}><img alt="" src={getTrackPreviewBanner({key:'step_'+city.id,skyTop:city.palette.skyTop,skyBottom:city.palette.skyBottom,accent:city.palette.accent,landmarkStyle:city.landmarkStyle,label:city.name,sublabel:city.landmarkName,modeTag:city.code})}/><strong>{city.name}</strong></button>)}</div></div>}
+        {(hubStep === 'mode' || hubStep === 'city') && <div className="buzz-carousel-arrows">{[-1,1].map(dir => <button key={dir} type="button" aria-label={dir < 0 ? 'Précédent' : 'Suivant'} onClick={e => {const list=e.currentTarget.closest('.hub-shell')?.querySelector('.buzz-swipe');if(list) list.scrollBy({left:dir*list.clientWidth*.8,behavior:'smooth'});}}>{dir < 0 ? '‹' : '›'}</button>)}</div>}
         <div className="hub-body buzz-step-body" hidden={hubStep !== 'track' && hubStep !== 'setup'}>
           <div className="hub-col" hidden={hubStep !== 'setup'}>
             {/* GT / ACC / Forza Preview Banner + Real SVG Minimap */}
@@ -2577,9 +2581,10 @@ export function RacingGame({
     ];
 
     return (
-      <div className={`race-garage-shell${panelOpen ? '' : ' panel-hidden'}`}>
+      <div className={`race-garage-shell buzz-premium-garage${panelOpen ? '' : ' panel-hidden'}`}>
         {panelOpen && (
         <aside className="race-garage-panel">
+          <button type="button" className="buzz-close-panel" onClick={() => setPanelOpen(false)}>✕ Fermer</button>
           <div className="ws-panel-head">
             <div>
               <div style={{ fontSize: 10, color: '#0f172a', fontWeight: 900, letterSpacing: '0.08em', textTransform: 'uppercase', opacity: 0.78 }}>
@@ -3035,7 +3040,7 @@ export function RacingGame({
                 </div>
 
                 <div className="ws-field">
-                  <div className="ws-field-label">Mode de course (Fast &amp; Furious)</div>
+                  <div className="ws-field-label">Mode de course BUZZ Racing</div>
                   <div className="ws-grid-3">
                     {(['race', 'drift', 'drag', 'timetrial', 'freeroam', 'checkpoints'] as RaceMode[]).map((m) => (
                       <button
@@ -3463,10 +3468,10 @@ export function RacingGame({
               className="ws-launch-btn"
               onClick={() => {
                 setMpRaceActive(false);
-                setPhase('race');
+                if (routeReady) setPhase('race'); else { setHubStep('mode'); setPhase('hub'); }
               }}
             >
-              Lancer la course solo
+              {routeReady ? "Lancer la course solo" : "Choisir ma course →"}
             </button>
           </div>
         </aside>
@@ -3515,9 +3520,9 @@ export function RacingGame({
                 type="button"
                 className="ws-stage-btn"
                 style={{ background: '#facc15', borderColor: '#fde047', color: '#0f172a' }}
-                onClick={() => setPhase('hub')}
+                onClick={() => {setHubStep('mode'); setPhase('hub');}}
               >
-                ← Courses
+                {routeReady ? '← Modifier la course' : 'Choisir ma course →'}
               </button>
               <button
                 type="button"
@@ -3565,6 +3570,9 @@ export function RacingGame({
             </div>
           </div>
 
+          <nav className="buzz-garage-icons" aria-label="Garage">
+            {([{id:'cars',icon:'🚘',label:'Voitures'},{id:'style',icon:'🎨',label:'Style'},{id:'workshop',icon:'🔧',label:'Atelier'},{id:'race',icon:'⚙',label:'Réglages'},{id:'multi',icon:'♟',label:'Multi'}] as const).map(item => <button key={item.id} type="button" title={item.label} aria-label={item.label} aria-pressed={panelOpen && tab === item.id} onClick={() => {if(item.id === 'cars'){setShowroomOpen(true);return;} setPanelOpen(!(panelOpen && tab === item.id));setTab(item.id);}}>{item.icon}</button>)}
+          </nav>
           <div className="race-garage-bottom-hint">
             <div className="ws-quick-stats">
               <div>
@@ -3590,9 +3598,9 @@ export function RacingGame({
                 type="button"
                 className="ws-launch-btn"
                 style={{ width: 'auto', minHeight: 40, padding: '0 22px', pointerEvents: 'auto' }}
-                onClick={() => setPhase('race')}
+                onClick={() => {if(routeReady){setMpRaceActive(false);setPhase('race');}else{setHubStep('mode');setPhase('hub');}}}
               >
-                Lancer la course
+                {routeReady ? 'Lancer la course' : 'Choisir ma course →'}
               </button>
             )}
           </div>
