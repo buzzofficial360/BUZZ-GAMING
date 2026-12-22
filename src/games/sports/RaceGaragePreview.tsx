@@ -43,6 +43,10 @@ export interface RaceGaragePreviewProps {
   damagePct?: number;
   onReady?: () => void;
   departing?: boolean;
+  skipEntry?: boolean;
+  workshop?: boolean;
+  onEntryComplete?: () => void;
+  onWorkshopReady?: () => void;
   onDepartureComplete?: () => void;
 }
 
@@ -847,7 +851,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       // Align the left service bay and its shutter with the existing driving axis.
       workshop.position.set(1.5, 0, 0);
       // Clear only the active service bay; preserve the adjacent lift, cars and tools.
-      for (const name of ['Car_Lift_24','Car_Raised_28','Bay_Lines_25','Oil_Drain_35','Engine_Hoist_36','Jack_Stands_34','Creeper_33']) {
+      for (const name of ['Car_Lift_24','Car_Raised_28','Car_29','Car_Lift_26','Bay_Lines_25','Oil_Drain_35','Engine_Hoist_36','Jack_Stands_34','Creeper_33']) {
         const part = workshop.getObjectByName(name); if (part) part.visible = false;
       }
       realDoor = workshop.getObjectByName('Shutter_12');
@@ -946,7 +950,20 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     const ro = new ResizeObserver(onResize);
     ro.observe(container);
 
-    let cinematicTime = 0;
+    const lift = new THREE.Group();
+    const liftDeck = new THREE.Group();
+    const steel = new THREE.MeshStandardMaterial({color:0x454c55,metalness:0.75,roughness:0.35});
+    for (const x of [-0.85,0.85]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.65,0.12,4.7),steel);
+      rail.position.set(x,0.06,0); liftDeck.add(rail);
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.22,2.4,0.28),steel);
+      post.position.set(x*1.65,1.2,0); lift.add(post);
+    }
+    lift.add(liftDeck); lift.position.set(5,0,1.6); scene.add(lift);
+    let cinematicTime = propsRef.current.skipEntry ? 6 : 0;
+    let entrySent = false;
+    let workshopTime = 0;
+    let workshopSent = false;
     let departureTime = -1;
     let departureSent = false;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1037,6 +1054,10 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       else cinematicTime += dt;
       if (reducedMotion) { cinematicTime = 6; if (departureTime >= 0) departureTime = 5; }
       const entering = departureTime < 0 && cinematicTime < 6;
+      if (!entering && !entrySent) { entrySent = true; propsRef.current.onEntryComplete?.(); }
+      if (!entering && propsRef.current.workshop && departureTime < 0) workshopTime += dt;
+      if (reducedMotion && propsRef.current.workshop) workshopTime = 6;
+      if (workshopTime >= 6 && !workshopSent) { workshopSent = true; propsRef.current.onWorkshopReady?.(); }
       const leaving = departureTime >= 0;
       skip.style.display = entering || leaving ? 'block' : 'none';
       const targetDoorY = (entering || leaving || propsRef.current.doorOpen) ? 4.5 : 0;
@@ -1081,6 +1102,15 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
         camera.position.set(realGarageLoaded ? 0.7 : 4.0, 2.4 + outside * 0.4, 7 - outside * 24);
         camera.lookAt(0, 1.0, z);
         renderer.shadowMap.needsUpdate = true;
+      } else if (st.carAnchor && propsRef.current.workshop) {
+        const u = THREE.MathUtils.smoothstep(workshopTime,0.6,4.2);
+        const rise = THREE.MathUtils.smoothstep(workshopTime,4.2,6);
+        st.carAnchor.position.set(5*u,0.045+rise*0.9,1.6*u);
+        st.carAnchor.rotation.y = Math.PI/2 * Math.sin(Math.PI*u);
+        liftDeck.position.y = rise*0.9;
+        if (workshopTime < 4.2) for (const wheel of st.carObj?.wheels ?? []) wheel.pivot.rotation.x += dt*5;
+        camera.position.set(5*u-2,2.6+rise*0.5,7+1.6*u);
+        camera.lookAt(5*u,1.1+rise,1.6*u);
       } else if (st.carAnchor) { st.carAnchor.position.z = 0; }
       renderer.render(scene, camera);
       if (leaving && departureTime >= 5 && !departureSent) {

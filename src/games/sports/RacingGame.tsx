@@ -484,6 +484,8 @@ export function RacingGame({
   const [meta, setMeta] = useState<RacingMetaSettings>(() => loadRacingMeta());
   const [phase, setPhase] = useState<'hub' | 'garage' | 'race'>('garage')
   const [routeReady, setRouteReady] = useState(false);
+  const [liftReady, setLiftReady] = useState(false);
+  const [garageVisited, setGarageVisited] = useState(false);
   const [garageDeparting, setGarageDeparting] = useState(false);
   useEffect(() => { if (phase !== "garage") setGarageDeparting(false); }, [phase]);
   const [hubStep, setHubStep] = useState<'mode' | 'city' | 'track' | 'setup'>('mode');
@@ -2338,6 +2340,8 @@ export function RacingGame({
       setMpRaceActive(false);
       setLocalPaused(false);
       setTab('workshop');
+      setLiftReady(false);
+      setGarageVisited(true);
       setRouteReady(true);
       setPanelOpen(false);
       setPhase('garage');
@@ -2583,8 +2587,8 @@ export function RacingGame({
     ];
 
     return (
-      <div className={`race-garage-shell buzz-premium-garage${panelOpen ? '' : ' panel-hidden'}`}>
-        {panelOpen && (
+      <div className={`race-garage-shell buzz-premium-garage${panelOpen && liftReady ? '' : ' panel-hidden'}`}>
+        {panelOpen && liftReady && !garageDeparting && (
         <aside className="race-garage-panel">
           <button type="button" className="buzz-close-panel" onClick={() => setPanelOpen(false)}>✕ Fermer</button>
           <div className="ws-panel-head">
@@ -3504,6 +3508,10 @@ export function RacingGame({
             mirrorStyle={garage.mirrorStyle}
             damagePct={activeCarDamagePct}
             departing={garageDeparting}
+            skipEntry={garageVisited}
+            onEntryComplete={() => setGarageVisited(true)}
+            workshop={routeReady}
+            onWorkshopReady={() => setLiftReady(true)}
             onDepartureComplete={() => setPhase("race")}
           />
 
@@ -3524,58 +3532,21 @@ export function RacingGame({
                 type="button"
                 className="ws-stage-btn"
                 style={{ background: '#facc15', borderColor: '#fde047', color: '#0f172a' }}
-                onClick={() => {setHubStep('mode'); setPhase('hub');}}
+                onClick={() => {setGarageVisited(true);setHubStep('mode'); setPhase('hub');}}
               >
                 {routeReady ? '← Modifier la course' : 'Choisir ma course →'}
               </button>
-              <button
-                type="button"
-                className="ws-stage-btn"
-                style={{ background: '#ff007a', borderColor: '#ff4da6', color: '#ffffff' }}
-                onClick={() => setShowroomOpen(true)}
-              >
-                Showroom ({UPLOADED_CAR_CATALOG.length})
-              </button>
-              <button
-                type="button"
-                className={`ws-stage-btn${hoodOpen ? ' active' : ''}`}
-                onClick={() => setHoodOpen((v) => !v)}
-              >
-                Capot
-              </button>
-              <button
-                type="button"
-                className={`ws-stage-btn${trunkOpen ? ' active' : ''}`}
-                onClick={() => setTrunkOpen((v) => !v)}
-              >
-                Coffre
-              </button>
-              <button
-                type="button"
-                className={`ws-stage-btn${doorOpen ? ' active' : ''}`}
-                onClick={() => setDoorOpen((v) => !v)}
-              >
-                Porte
-              </button>
-              <button
-                type="button"
-                className={`ws-stage-btn${localMuted ? '' : ' active'}`}
-                onClick={() => setLocalMuted((v) => !v)}
-              >
-                {localMuted ? 'Son off' : 'Son'}
-              </button>
-              <button
-                type="button"
-                className={`ws-stage-btn${panelOpen ? '' : ' active'}`}
-                onClick={() => setPanelOpen((v) => !v)}
-              >
-                {panelOpen ? 'Masquer' : 'Menu'}
-              </button>
+              {liftReady && !garageDeparting && <>
+                <button type="button" className="ws-stage-btn" onClick={() => setHoodOpen(v => !v)}>Capot</button>
+                <button type="button" className="ws-stage-btn" onClick={() => setTrunkOpen(v => !v)}>Coffre</button>
+                <button type="button" className="ws-stage-btn" onClick={() => setDoorOpen(v => !v)}>Porte</button>
+              </>}
+
             </div>
           </div>
 
           <nav className="buzz-garage-icons" aria-label="Garage">
-            {([{id:'cars',icon:'🚘',label:'Voitures'},{id:'style',icon:'🎨',label:'Style'},{id:'workshop',icon:'🔧',label:'Atelier'},{id:'race',icon:'⚙',label:'Réglages'},{id:'multi',icon:'♟',label:'Multi'}] as const).map(item => <button key={item.id} type="button" title={item.label} aria-label={item.label} aria-pressed={panelOpen && tab === item.id} onClick={() => {if(item.id === 'cars'){setShowroomOpen(true);return;} setPanelOpen(!(panelOpen && tab === item.id));setTab(item.id);}}>{item.icon}</button>)}
+            {([{id:'cars',icon:'🚘',label:'Voitures'},{id:'style',icon:'🎨',label:'Style'},{id:'workshop',icon:'🔧',label:'Atelier'},{id:'race',icon:'⚙',label:'Réglages'},{id:'multi',icon:'♟',label:'Multi'}] as const).filter(item => !routeReady ? item.id === 'cars' : liftReady && !garageDeparting && (item.id === 'style' || item.id === 'workshop')).map(item => <button key={item.id} type="button" title={item.label} aria-label={item.label} aria-pressed={panelOpen && tab === item.id} onClick={() => {if(item.id === 'cars'){setShowroomOpen(true);return;} setPanelOpen(!(panelOpen && tab === item.id));setTab(item.id);}}>{item.icon}</button>)}
           </nav>
           <div className="race-garage-bottom-hint">
             <div className="ws-quick-stats">
@@ -3597,12 +3568,12 @@ export function RacingGame({
               </div>
             </div>
             <div className="ws-orbit-hint">Glisser : 360° · Molette : Zoom</div>
-            {!panelOpen && (
+            {!panelOpen && (!routeReady || liftReady) && !garageDeparting && (
               <button
                 type="button"
                 className="ws-launch-btn"
                 style={{ width: 'auto', minHeight: 40, padding: '0 22px', pointerEvents: 'auto' }}
-                onClick={() => {if(routeReady){setMpRaceActive(false);setGarageDeparting(true);}else{setHubStep('mode');setPhase('hub');}}}
+                onClick={() => {if(routeReady){setMpRaceActive(false);setGarageDeparting(true);}else{setGarageVisited(true);setHubStep('mode');setPhase('hub');}}}
               >
                 {routeReady ? 'Lancer la course' : 'Choisir ma course →'}
               </button>
@@ -3610,7 +3581,7 @@ export function RacingGame({
           </div>
         </div>
 
-        {showroomOpen && (
+        {showroomOpen && !routeReady && (
           <CarShowroomGrid
             cars={UPLOADED_CAR_CATALOG}
             selectedCarId={garage.modelKey}
