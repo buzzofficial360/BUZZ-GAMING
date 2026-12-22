@@ -909,7 +909,7 @@ function buildDetailedCar(
     addRearBumper(bodyGroup, rBump, W * 0.92, L, 0.72, paint, carbon, dark, metal, brake, isHyper);
   }
 
-  if (kit !== 'stock' || isHyper) {
+  if (kit !== 'stock') {
     const extra = kit === 'wide' ? 0.13 : kit === 'track' ? 0.085 : 0.045;
     for (const s of [-1, 1]) {
       line(bodyGroup, carbon, [[s * W * 0.92, 0.17, -1.16], [s * W * 0.94, 0.16, 0], [s * W * 0.92, 0.17, 1]], 0.035 + extra * 0.18);
@@ -925,11 +925,11 @@ function buildDetailedCar(
       }
     }
   }
-  if (id === 'apex_proto' || id === 'valkyrie_aero') {
+  if (kit !== 'stock' && (id === 'apex_proto' || id === 'valkyrie_aero')) {
     for (const side of [-1, 1]) box(bodyGroup, carbon, [side * W * 0.55, 0.80, -L + 0.36], [0.06, 0.54, 0.22]);
     box(bodyGroup, carbon, [0, 1.04, -L + 0.36], [W * 1.76, 0.065, 0.37], [0.09, 0, 0]);
   }
-  if (id === 'rs_turbo_v8' || id === 'muscle_500') {
+  if (kit !== 'stock' && (id === 'rs_turbo_v8' || id === 'muscle_500')) {
     for (const sign of [-1, 1]) rod(bodyGroup, carbon, [sign * W * 0.55, 0.26, -L + 0.12], [sign * W * 0.55, 0.26, -L - 0.035], 0.065, 0.064, 14);
   }
   addNeon(root, style.neon ?? 0, f.width, f.length);
