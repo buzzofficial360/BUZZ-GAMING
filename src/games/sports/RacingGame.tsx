@@ -30,6 +30,7 @@ import {
   getVehicleLoadStatus,
   prepareDetailedCar,
   prepareSuppliedCar,
+  isSuppliedCarReady,
   type BodyKit,
   type BumperStyle,
   type CarMesh,
@@ -190,8 +191,8 @@ const STARTER_CARS = Array.from(
 );
 
 const DEFAULT_GARAGE: GarageConfig = {
-  modelKey: 'corsa_monza',
-  paintIdx: 0,
+  modelKey: 'noir_phantom',
+  paintIdx: 4,
   rimIdx: 0,
   flameIdx: 0,
   finish: 'metallic',
@@ -481,15 +482,18 @@ export function RacingGame({
   onHudChange,
   onFinish,
 }: GameComponentProps) {
-  const [garage, setGarage] = useState<GarageConfig>(() => loadGarageConfig());
+  const [garage, setGarage] = useState<GarageConfig>(() => ({...loadGarageConfig(),modelKey:"noir_phantom",paintIdx:4}));
   const [meta, setMeta] = useState<RacingMetaSettings>(() => loadRacingMeta());
   const [phase, setPhase] = useState<'hub' | 'garage' | 'race'>('garage')
   const [routeReady, setRouteReady] = useState(false);
   const [liftReady, setLiftReady] = useState(false);
   const [garageVisited, setGarageVisited] = useState(false);
+  const [wheelIndex,setWheelIndex]=useState(0);
+  const wheelCars=[...UPLOADED_CAR_CATALOG].sort((a,b)=>Number(!/Hypercar|Supercar/.test(a.category))-Number(!/Hypercar|Supercar/.test(b.category)));
   const [carPreviewId, setCarPreviewId] = useState<string | null>(null);
   const carPreview = UPLOADED_CAR_CATALOG.find(car => car.id === carPreviewId);
   const carSelectionRequest = useRef(0);
+  const [raceAssetRevision,setRaceAssetRevision] = useState(0);
   const [garageDeparting, setGarageDeparting] = useState(false);
   useEffect(() => { if (phase !== "garage") setGarageDeparting(false); }, [phase]);
   const [hubStep, setHubStep] = useState<'mode' | 'city' | 'track' | 'setup'>('mode');
@@ -972,6 +976,15 @@ export function RacingGame({
     if (!container) return undefined;
 
     const cfg = garageRef.current;
+    if (!isSuppliedCarReady(cfg.modelKey)) {
+      let cancelled = false;
+      void prepareSuppliedCar(cfg.modelKey).then(ok => {
+        if (cancelled) return;
+        if (ok) setRaceAssetRevision(v => v + 1);
+        else { window.alert('Impossible de charger la voiture sélectionnée. Vérifie les fichiers GLB.'); setPhase('garage'); }
+      });
+      return () => { cancelled = true; };
+    }
     const currentMeta = metaRef.current;
     const carSpec = UPLOADED_CAR_CATALOG.find((c) => c.id === cfg.modelKey) ?? UPLOADED_CAR_CATALOG[0];
     const gfx = resolveGraphics(currentMeta.graphics, isSoftwareGl);
@@ -2289,7 +2302,7 @@ export function RacingGame({
       inputsRef.current.nosCount = 0;
     };
     // Rebuild cleanly when switching phase, circuit level, city, or entering/exiting Open-City free roam
-  }, [phase, effectiveLevel, selectedCityId, meta.mode]);
+  }, [phase, effectiveLevel, selectedCityId, meta.mode, raceAssetRevision]);
 
   const piScore = Math.min(999, Math.max(400, Math.round(420 + activeStats.powerHp * 0.34 + activeStats.topSpeedKmh * 0.45)));
   const piClass = piScore >= 900 ? 'S2' : piScore >= 800 ? 'S1' : piScore >= 700 ? 'A' : piScore >= 600 ? 'B' : 'C';
@@ -2680,7 +2693,7 @@ export function RacingGame({
                         disabled={!unlocked}
                         className={`ws-car-card${selected ? ' active' : ''}`}
                         style={{ opacity: unlocked ? 1 : 0.55, cursor: unlocked ? 'pointer' : 'not-allowed', padding: '6px 9px' }}
-                        onClick={() => unlocked && updateGarage({ modelKey: car.id, paintIdx: car.defaultPaintIdx, spoiler: car.defaultSpoiler })}
+                        onClick={() => { if (!unlocked) return; const request=++carSelectionRequest.current; void prepareSuppliedCar(car.id).then(ok=>{if(ok && request===carSelectionRequest.current) updateGarage({modelKey:car.id,paintIdx:car.defaultPaintIdx,spoiler:'none',kit:'stock'});}); }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
                           {car.previewImage && (
@@ -3550,8 +3563,8 @@ export function RacingGame({
             </div>
           </div>
 
-          {!routeReady && garageVisited && <div style={{position:'absolute',top:100,left:'50%',transform:'translateX(-50%)',width:'min(76vw,850px)',zIndex:12}} onMouseLeave={()=>setCarPreviewId(null)}>
-            <div style={{display:'flex',gap:6,overflowX:'auto',scrollbarWidth:'none',padding:5}} aria-label="Sélection des véhicules">{[...UPLOADED_CAR_CATALOG].sort((a,b)=>Number(!/Hypercar|Supercar/.test(a.category))-Number(!/Hypercar|Supercar/.test(b.category))).map(car=><button key={car.id} type="button" aria-pressed={garage.modelKey===car.id} onMouseEnter={()=>setCarPreviewId(car.id)} onFocus={()=>{if(!window.matchMedia('(hover: none)').matches)setCarPreviewId(car.id);}} onBlur={()=>setCarPreviewId(null)} onClick={e=>{if(e.detail!==0 && window.matchMedia('(hover: none)').matches && carPreviewId!==car.id){setCarPreviewId(car.id);return;} const request=++carSelectionRequest.current;setCarPreviewId(null);void prepareSuppliedCar(car.id).then(ok=>{if(ok && request===carSelectionRequest.current)updateGarage({modelKey:car.id,paintIdx:car.defaultPaintIdx,spoiler:'none',kit:'stock'});});}} style={{flex:'0 0 105px',background:'#111c29',color:'white',border:garage.modelKey===car.id?'2px solid #38bdf8':'1px solid #405065',borderRadius:8,padding:4,fontSize:10}}><img src={UPLOADED_CAR_IMAGES[car.id]} alt="" style={{width:95,height:53,objectFit:'cover',borderRadius:4}}/>{car.label}</button>)}</div>
+          {!routeReady && garageVisited && <div style={{position:'absolute',top:12,left:'50%',transform:'translateX(-50%)',width:'min(76vw,850px)',zIndex:12}} onMouseLeave={()=>setCarPreviewId(null)}>
+            <div style={{display:'flex',gap:5,justifyContent:'center',alignItems:'flex-start',padding:5,height:105}} aria-label="Sélection des véhicules" onWheel={e=>setWheelIndex(i=>(i+(e.deltaY>0?1:-1)+wheelCars.length)%wheelCars.length)}><button type="button" onClick={()=>setWheelIndex(i=>(i-1+wheelCars.length)%wheelCars.length)}>‹</button>{[-2,-1,0,1,2].map((offset)=>wheelCars[(wheelIndex+offset+wheelCars.length)%wheelCars.length]).map((car,i)=><button key={car.id} type="button" aria-pressed={garage.modelKey===car.id} onMouseEnter={()=>setCarPreviewId(car.id)} onFocus={()=>{if(!window.matchMedia('(hover: none)').matches)setCarPreviewId(car.id);}} onBlur={()=>setCarPreviewId(null)} onClick={e=>{if(e.detail!==0 && window.matchMedia('(hover: none)').matches && carPreviewId!==car.id){setCarPreviewId(car.id);return;} const request=++carSelectionRequest.current;setCarPreviewId(null);void prepareSuppliedCar(car.id).then(ok=>{if(ok && request===carSelectionRequest.current)updateGarage({modelKey:car.id,paintIdx:car.defaultPaintIdx,spoiler:'none',kit:'stock'});});}} style={{flex:'0 1 105px',transform:`translateY(${(2-Math.abs(i-2))*12}px) scale(${1-Math.abs(i-2)*.13})`,transition:'transform .2s',background:'#111c29',color:'white',border:garage.modelKey===car.id?'2px solid #38bdf8':'1px solid #405065',borderRadius:8,padding:4,fontSize:10}}><img src={UPLOADED_CAR_IMAGES[car.id]} alt="" style={{width:95,height:53,objectFit:'cover',borderRadius:4}}/>{car.label}</button>)}<button type="button" onClick={()=>setWheelIndex(i=>(i+1)%wheelCars.length)}>›</button></div>
             <div aria-hidden={!carPreview} style={{position:'absolute',top:'100%',left:'50%',transform:`translateX(-50%) scale(${carPreview?1:.94})`,opacity:carPreview?1:0,transition:'opacity 160ms ease, transform 160ms ease',pointerEvents:'none',width:'min(300px,65vw)',background:'#101a27',border:'1px solid #38bdf8',borderRadius:10,padding:7,color:'white',textAlign:'center',boxShadow:'0 8px 24px #0009'}}>{carPreview && <><img src={UPLOADED_CAR_IMAGES[carPreview.id]} alt={carPreview.label} style={{width:'100%',height:'auto',maxHeight:'24vh',objectFit:'contain',borderRadius:6}}/><div style={{fontSize:13,fontWeight:700}}>{carPreview.label}</div></>}</div>
           </div>}
           <nav className="buzz-garage-icons" aria-label="Garage">
@@ -3598,12 +3611,16 @@ export function RacingGame({
             credits={garage.credits}
             points={meta.championshipPoints}
             onSelect={(car) => {
+              const request = ++carSelectionRequest.current;
+              void prepareSuppliedCar(car.id).then(ok => {
+              if (!ok || request !== carSelectionRequest.current) return;
               updateGarage({
                 modelKey: car.id,
                 paintIdx: Math.min(PAINT_PALETTE.length - 1, car.defaultPaintIdx),
                 spoiler: car.defaultSpoiler,
               });
               setShowroomOpen(false);
+              });
             }}
             onClose={() => setShowroomOpen(false)}
           />

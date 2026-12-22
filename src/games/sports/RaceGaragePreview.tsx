@@ -8,7 +8,7 @@ import {
   addCarSpoiler,
   applyCarDamageVisual,
   buildSportCar,
-  prepareDetailedCar,
+  isSuppliedCarReady,
   prepareSuppliedCar,
   updateCarMaterialsInPlace,
   type BodyKit,
@@ -679,14 +679,13 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     );
     outsideLight.position.set(0, 2.1, -8.45);
     outsideLight.geometry.dispose(); outsideLight.material.dispose();
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(7, 110), createPbrMaterial('asphalt', {repeatX:2,repeatY:28,normalScale:0.68,fallbackColor:0x3b4048,tint:0xffffff,roughness:0.86,metalness:0.08,anisotropy:4,isAlive:()=>true}));
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(7, 110), createPbrMaterial('asphalt', {repeatX:2,repeatY:28,normalScale:0.68,fallbackColor:0x171a1e,tint:0x777777,roughness:0.86,metalness:0.08,anisotropy:4,isAlive:()=>true}));
     road.rotation.x = -Math.PI / 2; road.position.set(0, 0.012, -63.3); scene.add(road);
-    for (const x of [-3.1, 3.1]) {
-      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.02, 110), stripLedMat);
-      edge.position.set(x, 0.025, -63.3); scene.add(edge);
-    }
+    const curbLed=new THREE.MeshBasicMaterial({color:0x9caab5});
+    for(const x of [-3.3,3.3]) for(let z=-116;z<-9;z+=2.8){const led=new THREE.Mesh(new THREE.BoxGeometry(.13,.025,.32),curbLed);led.position.set(x,.04,z);scene.add(led);}
+    for(const x of [-3.3,3.3]) for(let z=15;z<37;z+=2.8){const led=new THREE.Mesh(new THREE.BoxGeometry(.13,.025,.32),curbLed);led.position.set(x,.04,z);scene.add(led);}
     for (let z = -11; z > -118; z -= 4) {
-      const dash = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 1.8), stripLedMat);
+      const dash = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 1.8), curbLed);
       dash.position.set(0, 0.025, z); scene.add(dash);
     }
 
@@ -761,9 +760,15 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
         });
       },undefined,err=>console.warn('BUZZ parking asset',url,err));
     };
-    addParkingModels('/assets/models/race_car.glb',parkingSlots.filter((_,i)=>i%2===0),4.3,false);
-    addParkingModels('/assets/models/race_car.glb',parkingSlots.filter((_,i)=>i%2===1),4.1,false);
-    addParkingModels('/assets/models/birch_tree_1.glb',[-1,1].flatMap(side=>Array.from({length:9},(_,i)=>({x:side*18.5,z:-22-i*10,side}))),5.4,true);
+    const sports=['hypercar','wedge-supercar','gt-race-supercar','electric-hypercar','electric-super-gt','endurance-prototype','v12-grand-tourer','front-engine-track-supercar','american-v8-supercar','gt-race-car','black-sports-car','orange-sports-car','v12-grand-coupe','classic-v8-fastback','electric-sports-saloon','drag-coupe'];
+    const slots=parkingSlots.sort((a,b)=>b.z-a.z);
+    // Stagger loading to avoid a burst of simultaneous GLB decoding.
+    const parkingTimers:number[]=[];
+    sports.forEach((name,i)=>{if(slots[i])parkingTimers.push(window.setTimeout(()=>{if(parkingAlive)addParkingModels('/assets/models/refresh/cars/'+name+'.glb',[slots[i]],4.3,false);},i*180));});
+    addParkingModels('/assets/models/refresh/cars/four-door-super-saloon.glb',[{x:-7,z:23,side:-1}],4.3,false);
+    addParkingModels('/assets/models/refresh/cars/pocket-rocket-hatch.glb',[{x:7,z:29,side:1}],3.8,false);
+    addParkingModels('/assets/models/refresh/birch-tree.glb',[-1,1].flatMap(side=>Array.from({length:5},(_,i)=>({x:side*18.5,z:-22-i*18,side}))),5.4,true);
+    addParkingModels('/assets/models/refresh/acacia-tree.glb',[-1,1].flatMap(side=>Array.from({length:4},(_,i)=>({x:side*18.5,z:-31-i*18,side}))),4.8,true);
     const approachLights=[-1,1].map(side=>{const light=new THREE.PointLight(0xffefd9,35,18,2);light.position.set(side*3.75,5.3,-16);scene.add(light);return light;}); scene.add(exitRoad);
     for(const side of [-1,1]) for(let z=16;z<=32;z+=5) {
       exteriorBox(0.13,4.6,0.13,side*3.9,2.3,z,steelMat);
@@ -838,6 +843,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       const st = sceneStateRef.current;
       if (!st.carAnchor) return;
       const p = propsRef.current;
+      if (!isSuppliedCarReady(p.modelKey)) return;
       if (st.currentCar) {
         st.carAnchor.remove(st.currentCar);
         disposeObject3D(st.currentCar);
@@ -899,7 +905,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     let alive = true;
     // Keep a single consistent studio; never swap the building during entry.
     let carReady = false;
-    void Promise.all([prepareDetailedCar(),prepareSuppliedCar(propsRef.current.modelKey)]).finally(() => { if (alive) { rebuildCar('none'); carReady = true; } });
+    void prepareSuppliedCar(propsRef.current.modelKey).then(ok => { if (alive && ok) { rebuildCar('none'); carReady = true; } });
     propsRef.current.onReady?.();
     let carYaw = -0.62;
     let lastShadowYaw = carYaw;
@@ -982,12 +988,11 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
 
     const lift = new THREE.Group();
     const liftDeck = new THREE.Group();
-    const steel = new THREE.MeshStandardMaterial({color:0x454c55,metalness:0.75,roughness:0.35});
+    const steel = new THREE.MeshStandardMaterial({color:0x929ca6,metalness:0.8,roughness:0.38});
     for (const x of [-0.85,0.85]) {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(0.65,0.12,4.7),steel);
       rail.position.set(x,0.06,0); liftDeck.add(rail);
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.22,2.4,0.28),steel);
-      post.position.set(x*1.65,1.2,0); lift.add(post);
+      
       for(const z of [-2.15,2.15]) { const column=new THREE.Mesh(new THREE.BoxGeometry(0.23,2.65,0.26),steel);column.position.set(x*1.65,1.325,z);lift.add(column); const foot=new THREE.Mesh(new THREE.BoxGeometry(0.48,0.06,0.48),steel);foot.position.set(x*1.65,0.03,z);lift.add(foot); }
       for(let j=0;j<20;j++){const tread=new THREE.Mesh(new THREE.BoxGeometry(0.62,0.014,0.035),steel);tread.position.set(x,0.128,-2.2+j*0.23);liftDeck.add(tread);}
     }
@@ -1172,7 +1177,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
 
     return () => {
       alive = false;
-      parkingAlive = false;
+      parkingAlive = false; parkingTimers.forEach(window.clearTimeout);
       cancelAnimationFrame(rafId);
       ro.disconnect();
       el.removeEventListener('pointerdown', onPointerDown);
@@ -1200,7 +1205,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       hasMountedRef.current = true;
       return;
     }
-    let cancelled=false; void prepareSuppliedCar(props.modelKey).then(()=>{if(!cancelled) st.rebuildCar('none');}); return ()=>{cancelled=true;};
+    let cancelled=false; void prepareSuppliedCar(props.modelKey).then(ok=>{if(!cancelled && ok) st.rebuildCar('none');}); return ()=>{cancelled=true;};
   }, [
     props.modelKey,
     props.rimStyle,
