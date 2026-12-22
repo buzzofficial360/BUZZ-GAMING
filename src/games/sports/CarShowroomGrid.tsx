@@ -5,6 +5,7 @@ import { generateCarThumbnails, getCachedCarThumbnail } from './carThumbnails';
 export interface CarShowroomGridProps {
   cars: CarSpec[];
   selectedCarId: string;
+  unlockedIds?: string[];
   credits: number;
   points: number;
   onSelect: (car: CarSpec) => void;
@@ -99,27 +100,35 @@ function DrivetrainIcon({ dt }: { dt: 'FWD' | 'RWD' | 'AWD' }) {
 export function CarShowroomGrid({
   cars,
   selectedCarId,
+  unlockedIds,
   credits,
   points,
   onSelect,
   onClose,
 }: CarShowroomGridProps) {
+  const isUnlocked = (id: string) => !unlockedIds || unlockedIds.includes(id);
   const [filter, setFilter] = useState<FilterKey>('ALL');
   const [focusId, setFocusId] = useState<string>(selectedCarId);
   const [thumbs, setThumbs] = useState<Record<string, string>>(() => {
     const init: Record<string, string> = {};
     for (const c of cars) {
-      const cached = getCachedCarThumbnail(c.id);
-      if (cached) init[c.id] = cached;
+      if (c.previewImage) {
+        init[c.id] = c.previewImage;
+      } else {
+        const cached = getCachedCarThumbnail(c.id);
+        if (cached) init[c.id] = cached;
+      }
     }
     return init;
   });
 
-  // Render real 3D miniature studio thumbnails once per session
+  // Render real 3D miniature studio thumbnails once per session for cars without an uploaded photo
   useEffect(() => {
+    const needsRender = cars.filter((c) => !c.previewImage);
+    if (needsRender.length === 0) return;
     let cancelled = false;
     generateCarThumbnails(
-      cars,
+      needsRender,
       (id, url) => {
         if (!cancelled) {
           setThumbs((prev) => (prev[id] === url ? prev : { ...prev, [id]: url }));
@@ -154,7 +163,7 @@ export function CarShowroomGrid({
         return;
       }
       if (e.code === 'Enter') {
-        onSelect(focusedCar);
+        if (isUnlocked(focusedCar.id)) onSelect(focusedCar);
         return;
       }
       const idx = filtered.findIndex((c) => c.id === focusedCar.id);
@@ -273,9 +282,15 @@ export function CarShowroomGrid({
           </div>
 
           <div className="hz-focus-actions">
-            <button type="button" className="hz-select-btn" onClick={() => onSelect(focusedCar)}>
-              CHOISIR &amp; PRÉPARER
-            </button>
+            {isUnlocked(focusedCar.id) ? (
+              <button type="button" className="hz-select-btn" onClick={() => onSelect(focusedCar)}>
+                CHOISIR &amp; PRÉPARER
+              </button>
+            ) : (
+              <button type="button" className="hz-select-btn" disabled style={{ opacity: 0.6, cursor: 'not-allowed', background: '#334155' }}>
+                🔒 À DÉBLOQUER EN COURSE
+              </button>
+            )}
             <button type="button" className="hz-back-btn" onClick={onClose}>
               RETOUR GARAGE
             </button>
@@ -290,18 +305,20 @@ export function CarShowroomGrid({
               const isFocused = car.id === focusedCar.id;
               const isCurrent = car.id === selectedCarId;
               const imgUrl = thumbs[car.id];
+              const unlocked = isUnlocked(car.id);
               return (
                 <button
                   key={car.id}
                   type="button"
                   className={`hz-card${isFocused ? ' focused' : ''}`}
+                  style={{ opacity: unlocked ? 1 : 0.68 }}
                   onMouseEnter={() => setFocusId(car.id)}
                   onFocus={() => setFocusId(car.id)}
                   onClick={() => setFocusId(car.id)}
-                  onDoubleClick={() => onSelect(car)}
+                  onDoubleClick={() => { if (unlocked) onSelect(car); }}
                 >
                   <div className="hz-card-head">
-                    <div className="hz-card-title">{car.label.toUpperCase()}</div>
+                    <div className="hz-card-title">{unlocked ? '' : '🔒 '}{car.label.toUpperCase()}</div>
                     <div className="hz-card-sub">
                       {car.category.toUpperCase()} · {car.powerHp} CH
                     </div>
@@ -309,15 +326,15 @@ export function CarShowroomGrid({
 
                   <div className="hz-card-img-box">
                     {imgUrl ? (
-                      <img src={imgUrl} alt={car.label} className="hz-card-img" draggable={false} />
+                      <img src={imgUrl} alt={car.label} className="hz-card-img" draggable={false} style={{ filter: unlocked ? 'none' : 'grayscale(0.75)', objectFit: car.previewImage ? 'cover' : 'contain', borderRadius: car.previewImage ? 2 : 0 }} />
                     ) : (
                       <div className="hz-card-loading">3D…</div>
                     )}
                   </div>
 
-                  <div className="hz-card-foot" style={{ background: r.color }}>
+                  <div className="hz-card-foot" style={{ background: unlocked ? r.color : '#334155' }}>
                     <span>{r.label}</span>
-                    <span>{isCurrent ? 'ACTIVE' : 'DISPO'}</span>
+                    <span>{isCurrent ? 'ACTIVE' : unlocked ? 'DISPO' : 'BLOQUÉE'}</span>
                   </div>
                 </button>
               );

@@ -6,7 +6,7 @@ export interface RaceAtmosphereController {
   group: THREE.Group;
   setStartLights: (litCount: number, isGo: boolean) => void;
   setCheckeredFinishActive: (active: boolean) => void;
-  update: (dt: number, elapsed: number, playerPos: THREE.Vector3) => void;
+  update: (dt: number, elapsed: number, playerPos: THREE.Vector3, playerSpeed?: number) => void;
   dispose: () => void;
 }
 
@@ -14,17 +14,17 @@ export interface RaceAtmosphereController {
  * Rich motorsport life exclusively for RacingGame:
  * - Tiered grandstands with canopies & BUZZ MOTORSPORT banners
  * - Pit lane garages & race control tower
- * - Animated spectators cheering & waving colored flags
+ * - Interactive jumping spectators (NEVER block or slow the car!)
  * - Animated race marshals waving green/checkered flags
- * - Outer-corner safety barriers (Tecpro/Armco only on high-curvature apexes)
+ * - Red/white chevron directional turn barriers (<<< / >>>) on ALL curves
  * - F1/GT 5-red-lights-out starting gantry synced to countdown
- * - Gradient atmospheric Sky Dome (day / sunset / night)
+ * - Gradient atmospheric Sky Dome (sunrise / day / sunset / night / aurora)
  * - GPU-efficient falling rain streaks
  */
 export function buildRaceAtmosphere(
   track: BuiltSplineTrack,
   opts: {
-    mood: 'day' | 'sunset' | 'night';
+    mood: 'sunrise' | 'day' | 'sunset' | 'night';
     weather: WeatherMode;
     crowdCount: number;
     rainCount: number;
@@ -43,9 +43,13 @@ export function buildRaceAtmosphere(
   };
 
   // 1. Atmospheric gradient Sky Dome (renders beautifully on every GPU)
-  const topCol = opts.mood === 'night' ? 0x050b18 : opts.mood === 'sunset' ? 0x243b68 : 0x2f76c7;
-  const midCol = opts.mood === 'night' ? 0x0f1b34 : opts.mood === 'sunset' ? 0xc26e5a : 0x7cb6ec;
-  const horCol = opts.mood === 'night' ? 0x1b2742 : opts.mood === 'sunset' ? 0xf2ad78 : 0xd4e9f9;
+  const isAurora = opts.weather === 'aurora';
+  const topCol =
+    isAurora ? 0x041224 : opts.mood === 'night' ? 0x050b18 : opts.mood === 'sunset' ? 0x243b68 : opts.mood === 'sunrise' ? 0x2d4b8e : 0x2f76c7;
+  const midCol =
+    isAurora ? 0x0c3d4a : opts.mood === 'night' ? 0x0f1b34 : opts.mood === 'sunset' ? 0xc26e5a : opts.mood === 'sunrise' ? 0xe5906a : 0x7cb6ec;
+  const horCol =
+    isAurora ? 0x1e6e68 : opts.mood === 'night' ? 0x1b2742 : opts.mood === 'sunset' ? 0xf2ad78 : opts.mood === 'sunrise' ? 0xffd2a1 : 0xd4e9f9;
   const skyMat = trackMat(
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
@@ -81,8 +85,8 @@ export function buildRaceAtmosphere(
   skyDome.frustumCulled = false;
   group.add(skyDome);
 
-  // Subtle stars on night races
-  if (opts.mood === 'night') {
+  // Subtle stars on night / aurora races
+  if (opts.mood === 'night' || isAurora) {
     const starCount = 260;
     const starPos = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
@@ -97,9 +101,31 @@ export function buildRaceAtmosphere(
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
     const stars = new THREE.Points(
       starGeo,
-      trackMat(new THREE.PointsMaterial({ color: 0xe6f0ff, size: 3.4, transparent: true, opacity: 0.72, depthWrite: false })),
+      trackMat(new THREE.PointsMaterial({ color: isAurora ? 0xa7f3d0 : 0xe6f0ff, size: 3.4, transparent: true, opacity: 0.78, depthWrite: false })),
     );
     group.add(stars);
+  }
+
+  // Luminous aurora ribbon curtains when weather === 'aurora'
+  const auroraRibbons: THREE.Mesh[] = [];
+  if (isAurora) {
+    const aMat = trackMat(
+      new THREE.MeshBasicMaterial({
+        color: 0x34d399,
+        transparent: true,
+        opacity: 0.22,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    for (let i = 0; i < 3; i++) {
+      const ribbon = new THREE.Mesh(trackGeo(new THREE.PlaneGeometry(1400, 140, 24, 1)), aMat);
+      ribbon.position.set(0, 320 + i * 55, -520 + i * 180);
+      ribbon.rotation.y = i * 0.55 - 0.5;
+      ribbon.frustumCulled = false;
+      auroraRibbons.push(ribbon);
+      group.add(ribbon);
+    }
   }
 
   // 2. Starting Grid Painted Boxes + 5-Light F1/GT Start Signal Bar
@@ -235,30 +261,107 @@ export function buildRaceAtmosphere(
   placeComplexAtU(0.03, -1, false);
   placeComplexAtU(0.01, 1, true);
 
-  // 4. Outer-corner safety barriers (Tecpro red/white stripes ONLY on sharp curves!)
+  // 4. Outer-corner safety barriers + crisp RED/WHITE CHEVRON arrow boards (<<< / >>>) on ALL curves!
+  const makeChevronTex = (dir: 'left' | 'right') => {
+    const cv = document.createElement('canvas');
+    cv.width = 256;
+    cv.height = 128;
+    const g = cv.getContext('2d')!;
+    g.fillStyle = '#f8fafc';
+    g.fillRect(0, 0, 256, 128);
+    g.fillStyle = '#dc2626';
+    for (let cx = -128; cx < 384; cx += 64) {
+      g.beginPath();
+      if (dir === 'right') {
+        g.moveTo(cx, 0);
+        g.lineTo(cx + 34, 0);
+        g.lineTo(cx + 68, 64);
+        g.lineTo(cx + 34, 128);
+        g.lineTo(cx, 128);
+        g.lineTo(cx + 34, 64);
+      } else {
+        g.moveTo(cx + 34, 0);
+        g.lineTo(cx + 68, 0);
+        g.lineTo(cx + 34, 64);
+        g.lineTo(cx + 68, 128);
+        g.lineTo(cx + 34, 128);
+        g.lineTo(cx, 64);
+      }
+      g.closePath();
+      g.fill();
+    }
+    g.strokeStyle = '#0f172a';
+    g.lineWidth = 6;
+    g.strokeRect(3, 3, 250, 122);
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    disposables.push(t);
+    return t;
+  };
+  const chevronLeftMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: makeChevronTex('left'),
+      roughness: 0.42,
+      emissive: opts.mood === 'night' || isAurora ? 0x551818 : 0x000000,
+      emissiveIntensity: opts.mood === 'night' || isAurora ? 0.55 : 0,
+    }),
+  );
+  const chevronRightMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      map: makeChevronTex('right'),
+      roughness: 0.42,
+      emissive: opts.mood === 'night' || isAurora ? 0x551818 : 0x000000,
+      emissiveIntensity: opts.mood === 'night' || isAurora ? 0.55 : 0,
+    }),
+  );
   const barrierRedMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.65 }));
   const barrierWhiteMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.65 }));
-  const barrierGeo = trackGeo(new THREE.BoxGeometry(0.65, 1.0, 3.6));
+  const postMat = trackMat(new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.65, roughness: 0.45 }));
+  const barrierGeo = trackGeo(new THREE.BoxGeometry(0.55, 0.92, 3.6));
+  const chevronGeo = trackGeo(new THREE.BoxGeometry(2.6, 1.05, 0.14));
+  const postGeo = trackGeo(new THREE.BoxGeometry(0.14, 1.65, 0.14));
   const redMats: THREE.Matrix4[] = [];
   const whiteMats: THREE.Matrix4[] = [];
+  const leftChevMats: THREE.Matrix4[] = [];
+  const rightChevMats: THREE.Matrix4[] = [];
+  const postMats: THREE.Matrix4[] = [];
   const dummy = new THREE.Object3D();
   const nSamples = track.samples.length;
-  for (let i = 0; i < nSamples; i += 4) {
+  for (let i = 0; i < nSamples; i += 3) {
     const a = track.samples[i];
     const b = track.samples[(i + 12) % nSamples];
-    if (a.pos.y > 22) continue;
+    if (a.pos.y > 26) continue;
     const crossY = a.tangent.x * b.tangent.z - a.tangent.z * b.tangent.x;
-    if (Math.abs(crossY) < 0.24) continue; // Only place barriers on genuine sharp corners!
-    const outerSide = crossY > 0 ? -1 : 1;
-    const off = track.roadHalfWidth + 1.5;
+    if (Math.abs(crossY) < 0.115) continue; // Red/white chevron turn arrows on ALL left/right bends!
+    const isLeftTurn = crossY > 0;
+    const outerSide = isLeftTurn ? -1 : 1;
+    const off = track.roadHalfWidth + 1.55;
     const bp = a.pos.clone().addScaledVector(a.right, outerSide * off);
-    bp.y = track.surfaceHeight(a.pos.y, off, bp.x, bp.z) + 0.5;
+    const groundY = track.surfaceHeight(a.pos.y, off, bp.x, bp.z);
+    bp.y = groundY + 0.46;
     dummy.position.copy(bp);
     dummy.rotation.set(0, Math.atan2(a.tangent.x, a.tangent.z), 0);
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
-    if (((i / 4) | 0) % 2 === 0) redMats.push(dummy.matrix.clone());
-    else whiteMats.push(dummy.matrix.clone());
+    if (Math.abs(crossY) >= 0.18) {
+      if (((i / 3) | 0) % 2 === 0) redMats.push(dummy.matrix.clone());
+      else whiteMats.push(dummy.matrix.clone());
+    }
+    if (((i / 3) | 0) % 2 === 0) {
+      const signOff = track.roadHalfWidth + 2.35;
+      const sp = a.pos.clone().addScaledVector(a.right, outerSide * signOff);
+      const sy = track.surfaceHeight(a.pos.y, signOff, sp.x, sp.z);
+      const signYaw = Math.atan2(-a.tangent.x, -a.tangent.z) + (isLeftTurn ? -0.35 : 0.35);
+      dummy.position.set(sp.x, sy + 1.48, sp.z);
+      dummy.rotation.set(0, signYaw, 0);
+      dummy.updateMatrix();
+      if (isLeftTurn) leftChevMats.push(dummy.matrix.clone());
+      else rightChevMats.push(dummy.matrix.clone());
+
+      dummy.position.set(sp.x, sy + 0.72, sp.z);
+      dummy.updateMatrix();
+      postMats.push(dummy.matrix.clone());
+    }
   }
   if (redMats.length) {
     const im = new THREE.InstancedMesh(barrierGeo, barrierRedMat, redMats.length);
@@ -272,13 +375,47 @@ export function buildRaceAtmosphere(
     im.computeBoundingSphere();
     group.add(im);
   }
+  if (leftChevMats.length) {
+    const im = new THREE.InstancedMesh(chevronGeo, chevronLeftMat, leftChevMats.length);
+    leftChevMats.forEach((m, idx) => im.setMatrixAt(idx, m));
+    im.computeBoundingSphere();
+    group.add(im);
+  }
+  if (rightChevMats.length) {
+    const im = new THREE.InstancedMesh(chevronGeo, chevronRightMat, rightChevMats.length);
+    rightChevMats.forEach((m, idx) => im.setMatrixAt(idx, m));
+    im.computeBoundingSphere();
+    group.add(im);
+  }
+  if (postMats.length) {
+    const im = new THREE.InstancedMesh(postGeo, postMat, postMats.length);
+    postMats.forEach((m, idx) => im.setMatrixAt(idx, m));
+    im.computeBoundingSphere();
+    group.add(im);
+  }
 
   // 5. Animated Crowd Spectators & Waving Flags
   const crowdGeo = trackGeo(new THREE.CapsuleGeometry(0.24, 0.92, 3, 6));
   const crowdMat = trackMat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78 }));
   const crowdCount = Math.max(20, opts.crowdCount);
   const crowdMesh = new THREE.InstancedMesh(crowdGeo, crowdMat, crowdCount);
-  const crowdBases: Array<{ x: number; y: number; z: number; phase: number; yaw: number }> = [];
+  const crowdBases: Array<{
+    x: number;
+    y: number;
+    z: number;
+    phase: number;
+    yaw: number;
+    airborne: boolean;
+    px: number;
+    py: number;
+    pz: number;
+    vx: number;
+    vy: number;
+    vz: number;
+    rotX: number;
+    rotZ: number;
+    cooldown: number;
+  }> = [];
   const palette = [0xef4444, 0x3b82f6, 0xfacc15, 0x10b981, 0xf8fafc, 0xf97316, 0xa855f7];
   const colorTmp = new THREE.Color();
   for (let i = 0; i < crowdCount; i++) {
@@ -298,18 +435,34 @@ export function buildRaceAtmosphere(
       y = track.surfaceHeight(f.pos.y, off, x, z) + 1.45 + tier * 0.9;
       yaw = Math.atan2(f.right.x, f.right.z);
     } else {
-      // Trackside fans along scenic curves
+      // Trackside fans along scenic curves (NEVER block the car!)
       const u = (i * 0.137) % 1;
       const f = track.getFrameAtU(u);
       const side = i % 2 === 0 ? 1 : -1;
-      const off = track.roadHalfWidth + 5.2 + (i % 3) * 1.4;
+      const off = track.roadHalfWidth + 5.0 + (i % 3) * 1.4;
       const p = f.pos.clone().addScaledVector(f.right, side * off);
       x = p.x;
       z = p.z;
       y = track.surfaceHeight(f.pos.y, off, x, z) + 0.72;
       yaw = Math.atan2(-f.right.x * side, -f.right.z * side);
     }
-    crowdBases.push({ x, y, z, phase: i * 1.73, yaw });
+    crowdBases.push({
+      x,
+      y,
+      z,
+      phase: i * 1.73,
+      yaw,
+      airborne: false,
+      px: x,
+      py: y,
+      pz: z,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      rotX: 0,
+      rotZ: 0,
+      cooldown: 0,
+    });
     colorTmp.setHex(palette[i % palette.length]);
     crowdMesh.setColorAt(i, colorTmp);
     dummy.position.set(x, y, z);
@@ -437,8 +590,16 @@ export function buildRaceAtmosphere(
         flagMats[0].needsUpdate = true;
       }
     },
-    update(dt, elapsed, playerPos) {
+    update(dt, elapsed, playerPos, playerSpeed = 0) {
       skyDome.position.copy(playerPos);
+
+      if (auroraRibbons.length) {
+        auroraRibbons.forEach((r, idx) => {
+          r.position.x = playerPos.x + Math.sin(elapsed * 0.25 + idx) * 65;
+          r.position.z = playerPos.z - 500 + idx * 200;
+          r.rotation.z = Math.sin(elapsed * 0.35 + idx * 1.2) * 0.08;
+        });
+      }
 
       // Update waving marshals smoothly
       flagPivots.forEach((fp, idx) => {
@@ -446,15 +607,53 @@ export function buildRaceAtmosphere(
         fp.rotation.z = -0.35 + Math.sin(elapsed * rate + idx * 1.4) * 0.55;
       });
 
-      // Throttle crowd bounce to ~20 Hz for silky mobile perf
+      // Interactive jumping crowd spectators (launch safely into the air when car passes close!)
+      let jumpDirty = false;
+      for (let i = 0; i < crowdBases.length; i++) {
+        const b = crowdBases[i];
+        if (b.cooldown > 0) b.cooldown = Math.max(0, b.cooldown - dt);
+        if (b.airborne) {
+          b.vy -= 18 * dt;
+          b.px += b.vx * dt;
+          b.py += b.vy * dt;
+          b.pz += b.vz * dt;
+          b.rotX += 7.2 * dt;
+          b.rotZ += 4.6 * dt;
+          if (b.py <= b.y && b.vy < 0) {
+            b.airborne = false;
+            b.px = b.x;
+            b.py = b.y;
+            b.pz = b.z;
+            b.rotX = 0;
+            b.rotZ = 0;
+            b.cooldown = 1.6;
+          }
+          jumpDirty = true;
+        } else if (i >= crowdCount * 0.65 && b.cooldown <= 0) {
+          const dx = b.x - playerPos.x;
+          const dz = b.z - playerPos.z;
+          const dSq = dx * dx + dz * dz;
+          if (dSq < 28) {
+            const d = Math.max(0.4, Math.sqrt(dSq));
+            const s = Math.min(1.6, Math.max(0.7, Math.abs(playerSpeed) / 16));
+            b.airborne = true;
+            b.vx = (dx / d) * 5.2 * s;
+            b.vz = (dz / d) * 5.2 * s;
+            b.vy = (9.2 + (i % 3) * 1.6) * s;
+            jumpDirty = true;
+          }
+        }
+      }
+
+      // Throttle crowd bounce to ~20 Hz (or immediate when jumping) for silky mobile perf
       animTick += dt;
-      if (animTick >= 0.05) {
+      if (jumpDirty || animTick >= 0.05) {
         animTick = 0;
         for (let i = 0; i < crowdBases.length; i++) {
           const b = crowdBases[i];
-          const bounce = Math.abs(Math.sin(elapsed * 4.5 + b.phase)) * 0.22;
-          dummy.position.set(b.x, b.y + bounce, b.z);
-          dummy.rotation.set(0, b.yaw, 0);
+          const bounce = b.airborne ? 0 : Math.abs(Math.sin(elapsed * 4.5 + b.phase)) * 0.22;
+          dummy.position.set(b.px, b.py + bounce, b.pz);
+          dummy.rotation.set(b.rotX, b.yaw, b.rotZ, 'YXZ');
           dummy.scale.set(1, 1, 1);
           dummy.updateMatrix();
           crowdMesh.setMatrixAt(i, dummy.matrix);

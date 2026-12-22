@@ -1,0 +1,19 @@
+Credit lines for Cyberpunk City Kit (CC BY 4.0). Copy the lines for the models you use.
+
+"Corner Block" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Tower Block" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Container Flats" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Skywalk" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Fire Stairs" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Sign Wall" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Neon Sign" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Rooftop Screen" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Hologram Fish" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Noodle Stall" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Vending Machines" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Pipe Wall" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Power Pole" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Street Kiosk" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+
+If you use the whole pack, one line is enough:
+"Cyberpunk City Kit" by vinish.dev (https://vinish.dev/free-3d-models/cyberpunk-city-kit/), CC BY 4.0

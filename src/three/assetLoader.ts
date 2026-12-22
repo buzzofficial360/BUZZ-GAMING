@@ -26,6 +26,7 @@ export type ModelKey =
   | 'kart_ooli'
   | 'kart_oopi'
   | 'motorcycle'
+  | 'wheel_racing'
   | 'paddock_tents'
   | 'paddock_forest'
   | 'cone'
@@ -62,6 +63,7 @@ const MODEL_PATHS: Record<ModelKey, string> = {
   kart_ooli: '/assets/models/kart_ooli.glb',
   kart_oopi: '/assets/models/kart_oopi.glb',
   motorcycle: '/assets/models/motorcycle.glb',
+  wheel_racing: '/assets/models/wheel_racing.glb',
   paddock_tents: '/assets/models/paddock_tents.glb',
   paddock_forest: '/assets/models/paddock_forest.glb',
   cone: '/assets/models/cone.glb',

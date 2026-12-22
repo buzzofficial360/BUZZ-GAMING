@@ -1,0 +1,909 @@
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { useEffect, useRef } from 'react';
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { isSoftwareGl } from '../../three-auto/coreEngine';
+import {
+  addCarSpoiler,
+  buildSportCar,
+  type BodyKit,
+  type BumperStyle,
+  type MirrorStyle,
+  type PaintFinish,
+  type RimStyle,
+} from '../../three-auto/raceVehicles';
+import type { AirFilterId, EngineBlockId, LiveryId, TurboId } from '../../three-auto/raceSettings';
+
+export interface RaceGaragePreviewProps {
+  modelKey: string;
+  partModel?: string;
+  paintHex: number;
+  rimHex: number;
+  finish: PaintFinish;
+  rimStyle: RimStyle;
+  glassTint: number;
+  neonHex: number;
+  kit: BodyKit;
+  spoiler: 'none' | 'sport' | 'gt';
+  doorOpen: boolean;
+  hoodOpen: boolean;
+  trunkOpen: boolean;
+  engineBlock: EngineBlockId;
+  turbo: TurboId;
+  airFilter: AirFilterId;
+  livery: LiveryId;
+  wheelScale: number;
+  tireWidthScale: number;
+  frontBumper: BumperStyle;
+  rearBumper: BumperStyle;
+  mirrorStyle: MirrorStyle;
+  onReady?: () => void;
+}
+
+function disposeObject3D(obj: THREE.Object3D) {
+  obj.traverse((child) => {
+    if (child instanceof THREE.Mesh) {
+      if (!child.userData.__sharedGeo) {
+        child.geometry.dispose();
+      }
+      const mats = Array.isArray(child.material) ? child.material : [child.material];
+      for (const m of mats) {
+        if (!m.userData?.__sharedMat) {
+          m.dispose();
+        }
+      }
+    }
+  });
+}
+
+function createStudioFloorTexture(): THREE.CanvasTexture {
+  const size = 512;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const g = c.getContext('2d')!;
+  // Refined dark-slate polished epoxy studio concrete
+  g.fillStyle = '#242933';
+  g.fillRect(0, 0, size, size);
+
+  for (let i = 0; i < 48; i++) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    const r = 34 + Math.random() * 110;
+    const grad = g.createRadialGradient(x, y, 4, x, y, r);
+    const light = Math.random() > 0.5;
+    grad.addColorStop(0, light ? 'rgba(130,148,175,0.09)' : 'rgba(14,18,24,0.14)');
+    grad.addColorStop(1, 'rgba(36,41,51,0)');
+    g.fillStyle = grad;
+    g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+
+  for (let i = 0; i < 3600; i++) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    const a = 0.02 + Math.random() * 0.04;
+    g.fillStyle = Math.random() > 0.5 ? `rgba(255,255,255,${a})` : `rgba(8,10,14,${a})`;
+    g.fillRect(x, y, 2, 2);
+  }
+
+  // Architectural tile seams
+  g.strokeStyle = 'rgba(12, 16, 22, 0.55)';
+  g.lineWidth = 2;
+  for (let i = 0; i <= 2; i++) {
+    const p = (i * size) / 2;
+    g.beginPath();
+    g.moveTo(p, 0);
+    g.lineTo(p, size);
+    g.stroke();
+    g.beginPath();
+    g.moveTo(0, p);
+    g.lineTo(size, p);
+    g.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(8, 8);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createRibbedWallTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#1b2029';
+  g.fillRect(0, 0, 256, 256);
+
+  for (let x = 0; x < 256; x += 16) {
+    const grad = g.createLinearGradient(x, 0, x + 16, 0);
+    grad.addColorStop(0, '#12161d');
+    grad.addColorStop(0.28, '#262d39');
+    grad.addColorStop(0.55, '#1d222c');
+    grad.addColorStop(0.88, '#13171e');
+    grad.addColorStop(1, '#12161d');
+    g.fillStyle = grad;
+    g.fillRect(x, 0, 16, 256);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(14, 2);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createSignLogoTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#0f141c';
+  g.fillRect(0, 0, 1024, 256);
+
+  // Subtle metallic frame accent bar
+  const bar = g.createLinearGradient(80, 0, 944, 0);
+  bar.addColorStop(0, '#0284c7');
+  bar.addColorStop(0.5, '#38bdf8');
+  bar.addColorStop(1, '#ff007a');
+  g.fillStyle = bar;
+  g.fillRect(110, 198, 804, 6);
+
+  g.fillStyle = '#f8fafc';
+  g.font = 'italic 900 92px sans-serif';
+  g.textAlign = 'center';
+  g.fillText('BUZZ360', 512, 126);
+  g.fillStyle = '#94a3b8';
+  g.font = '700 32px sans-serif';
+  g.letterSpacing = '14px';
+  g.fillText('MOTORSPORT ATELIER', 512, 178);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createTelemetryScreenTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 320;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#0b1220';
+  g.fillRect(0, 0, 512, 320);
+
+  g.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+  g.lineWidth = 2;
+  for (let y = 40; y < 300; y += 45) {
+    g.beginPath();
+    g.moveTo(28, y);
+    g.lineTo(484, y);
+    g.stroke();
+  }
+
+  // Dyno torque/power curve
+  g.strokeStyle = '#38bdf8';
+  g.lineWidth = 5;
+  g.beginPath();
+  g.moveTo(32, 250);
+  g.bezierCurveTo(140, 210, 260, 110, 468, 72);
+  g.stroke();
+
+  g.strokeStyle = '#ff007a';
+  g.lineWidth = 4;
+  g.beginPath();
+  g.moveTo(32, 210);
+  g.bezierCurveTo(150, 165, 310, 145, 468, 172);
+  g.stroke();
+
+  g.fillStyle = '#e2e8f0';
+  g.font = '700 22px monospace';
+  g.fillText('DYNO LIVE · BUZZ360', 32, 34);
+  g.fillStyle = '#38bdf8';
+  g.font = '700 18px monospace';
+  g.fillText('PUISSANCE  ████████', 32, 296);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createContactShadowTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 512;
+  const g = c.getContext('2d')!;
+  g.clearRect(0, 0, 256, 512);
+  const grad = g.createRadialGradient(128, 256, 30, 128, 256, 196);
+  grad.addColorStop(0, 'rgba(6, 8, 12, 0.85)');
+  grad.addColorStop(0.55, 'rgba(10, 12, 18, 0.48)');
+  grad.addColorStop(0.84, 'rgba(14, 18, 24, 0.14)');
+  grad.addColorStop(1, 'rgba(14, 18, 24, 0)');
+  g.fillStyle = grad;
+  g.save();
+  g.translate(128, 256);
+  g.scale(0.68, 1.24);
+  g.translate(-128, -256);
+  g.fillRect(-100, -100, 460, 720);
+  g.restore();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function buildToolCabinet(scene: THREE.Scene, x: number, z: number, rotY: number) {
+  const grp = new THREE.Group();
+  grp.position.set(x, 0, z);
+  grp.rotation.y = rotY;
+  const redMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, metalness: 0.55, roughness: 0.28 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x11151d, metalness: 0.5, roughness: 0.4 });
+  const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.92, roughness: 0.16 });
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.05, 0.68), redMat);
+  body.position.y = 0.62;
+  body.castShadow = true;
+  body.receiveShadow = true;
+  grp.add(body);
+
+  // Stainless steel butcher worktop
+  const top = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.055, 0.72), chromeMat);
+  top.position.y = 1.17;
+  grp.add(top);
+
+  // Chrome drawer handles
+  for (let row = 0; row < 5; row++) {
+    const dy = 0.24 + row * 0.18;
+    for (const side of [-0.52, 0.52]) {
+      const pull = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.025, 0.03), chromeMat);
+      pull.position.set(side, dy, 0.355);
+      grp.add(pull);
+    }
+  }
+  // Caster wheels
+  for (const sx of [-0.9, 0.9]) {
+    for (const sz of [-0.24, 0.24]) {
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 12), darkMat);
+      c.rotation.z = Math.PI / 2;
+      c.position.set(sx, 0.06, sz);
+      grp.add(c);
+    }
+  }
+  scene.add(grp);
+}
+
+function buildTireRack(scene: THREE.Scene, x: number, z: number, rotY: number) {
+  const grp = new THREE.Group();
+  grp.position.set(x, 0, z);
+  grp.rotation.y = rotY;
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0x333c4a, metalness: 0.72, roughness: 0.38 });
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x111317, metalness: 0.08, roughness: 0.9 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xb0b8c4, metalness: 0.88, roughness: 0.22 });
+
+  for (const sx of [-1.05, 1.05]) {
+    for (const sz of [-0.34, 0.34]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.055, 2.35, 0.055), steelMat);
+      post.position.set(sx, 1.175, sz);
+      grp.add(post);
+    }
+  }
+  for (const sy of [0.32, 1.25]) {
+    for (const sz of [-0.24, 0.24]) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.045, 0.045), steelMat);
+      bar.position.set(0, sy, sz);
+      grp.add(bar);
+    }
+    // 4 Mounted slick race tires per row
+    for (let i = 0; i < 4; i++) {
+      const tx = -0.69 + i * 0.46;
+      const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.30, 22), tireMat);
+      tire.rotation.z = Math.PI / 2;
+      tire.position.set(tx, sy + 0.36, 0);
+      tire.castShadow = true;
+      grp.add(tire);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.32, 16), rimMat);
+      rim.rotation.z = Math.PI / 2;
+      rim.position.set(tx, sy + 0.36, 0);
+      grp.add(rim);
+    }
+  }
+  scene.add(grp);
+}
+
+function buildTelemetryCart(scene: THREE.Scene, x: number, z: number, rotY: number, screenTex: THREE.Texture) {
+  const grp = new THREE.Group();
+  grp.position.set(x, 0, z);
+  grp.rotation.y = rotY;
+  const frameMat = new THREE.MeshStandardMaterial({ color: 0x1c232f, metalness: 0.65, roughness: 0.36 });
+  const accentMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.4, roughness: 0.32 });
+
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.09, 0.62), frameMat);
+  base.position.y = 0.14;
+  grp.add(base);
+  const desk = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.06, 0.56), frameMat);
+  desk.position.y = 1.02;
+  grp.add(desk);
+  for (const sx of [-0.4, 0.4]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.92, 0.055), frameMat);
+    leg.position.set(sx, 0.58, -0.2);
+    grp.add(leg);
+  }
+  const mast = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.62, 0.065), accentMat);
+  mast.position.set(0, 1.32, -0.2);
+  grp.add(mast);
+
+  const monitor = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.68, 0.045), frameMat);
+  monitor.position.set(0, 1.58, -0.15);
+  grp.add(monitor);
+
+  const screen = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.04, 0.60),
+    new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false }),
+  );
+  screen.position.set(0, 1.58, -0.125);
+  grp.add(screen);
+
+  scene.add(grp);
+}
+
+function buildWallCabinet(scene: THREE.Scene, x: number, z: number) {
+  const grp = new THREE.Group();
+  grp.position.set(x, 0, z);
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x161b24, metalness: 0.48, roughness: 0.36 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.72, roughness: 0.25 });
+  const box = new THREE.Mesh(new THREE.BoxGeometry(1.85, 2.35, 0.56), darkMat);
+  box.position.y = 1.18;
+  box.castShadow = true;
+  box.receiveShadow = true;
+  grp.add(box);
+  for (const sx of [-0.08, 0.08]) {
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.52, 0.04), trimMat);
+    handle.position.set(sx, 1.24, 0.295);
+    grp.add(handle);
+  }
+  scene.add(grp);
+}
+
+export function RaceGaragePreview(props: RaceGaragePreviewProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const propsRef = useRef(props);
+  propsRef.current = props;
+
+  const sceneStateRef = useRef<{
+    carAnchor: THREE.Group | null;
+    currentCar: THREE.Group | null;
+    hoodPivot: THREE.Group | null;
+    trunkPivot: THREE.Group | null;
+    engineBay: THREE.Group | null;
+    frunkBay: THREE.Group | null;
+    currentModelKey: string;
+    swapAnim: number;
+    targetYaw: number | null;
+    rebuildCar: (animate: boolean) => void;
+  }>({
+    carAnchor: null,
+    currentCar: null,
+    hoodPivot: null,
+    trunkPivot: null,
+    engineBay: null,
+    frunkBay: null,
+    currentModelKey: '',
+    swapAnim: 0,
+    targetYaw: null,
+    rebuildCar: () => {},
+  });
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const width = Math.max(1, container.clientWidth);
+    const height = Math.max(1, container.clientHeight);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x161b24);
+    scene.fog = new THREE.Fog(0x161b24, 17, 42);
+
+    const camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 80);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: !isSoftwareGl,
+      powerPreference: 'high-performance',
+    });
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.16;
+    renderer.setPixelRatio(isSoftwareGl ? 0.9 : Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(width, height);
+    renderer.shadowMap.enabled = !isSoftwareGl;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.domElement.style.display = 'block';
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    renderer.domElement.style.touchAction = 'none';
+    renderer.domElement.style.cursor = 'grab';
+    container.innerHTML = '';
+    container.appendChild(renderer.domElement);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTex;
+    pmrem.dispose();
+
+    const disposables: Array<{ dispose: () => void }> = [];
+    const trackTex = <T extends THREE.Texture>(t: T): T => {
+      disposables.push(t);
+      return t;
+    };
+
+    // High-end car photography studio lighting rig
+    const hemi = new THREE.HemisphereLight(0xf1f5f9, 0x1e2530, 1.38);
+    scene.add(hemi);
+
+    const key = new THREE.DirectionalLight(0xffffff, 2.2);
+    key.position.set(5.5, 10.5, 7.2);
+    key.castShadow = !isSoftwareGl;
+    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.camera.left = -8;
+    key.shadow.camera.right = 8;
+    key.shadow.camera.top = 8;
+    key.shadow.camera.bottom = -8;
+    key.shadow.bias = -0.0005;
+    scene.add(key);
+
+    const fill = new THREE.DirectionalLight(0xcbe2ff, 0.95);
+    fill.position.set(-7.5, 5.5, 4.5);
+    scene.add(fill);
+
+    const rim = new THREE.DirectionalLight(0xeef6ff, 1.15);
+    rim.position.set(-3.5, 6.5, -7.8);
+    scene.add(rim);
+
+    const permanent=new Set(scene.children);
+    // 1. Sleek polished epoxy-concrete floor
+    const floorTex = trackTex(createStudioFloorTexture());
+    const floorMat = new THREE.MeshStandardMaterial({
+      map: floorTex,
+      roughness: 0.36,
+      metalness: 0.22,
+    });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(42, 42), floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // Circular brushed-steel showroom turntable plinth + subtle warm-white LED edge ring
+    const plinth = new THREE.Mesh(
+      new THREE.CylinderGeometry(3.55, 3.68, 0.045, 72),
+      new THREE.MeshStandardMaterial({ color: 0x181c24, metalness: 0.42, roughness: 0.28 }),
+    );
+    plinth.position.y = 0.0225;
+    plinth.receiveShadow = true;
+    scene.add(plinth);
+
+    const plinthRing = new THREE.Mesh(
+      new THREE.TorusGeometry(3.62, 0.026, 10, 84),
+      new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.92, roughness: 0.2 }),
+    );
+    plinthRing.rotation.x = Math.PI / 2;
+    plinthRing.position.y = 0.038;
+    scene.add(plinthRing);
+
+    const ledRing = new THREE.Mesh(
+      new THREE.TorusGeometry(3.66, 0.012, 8, 84),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, toneMapped: false }),
+    );
+    ledRing.rotation.x = Math.PI / 2;
+    ledRing.position.y = 0.018;
+    scene.add(ledRing);
+
+    // Baked AO contact shadow directly beneath the car on top of turntable
+    const shadowTex = trackTex(createContactShadowTexture());
+    const contactShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.2, 5.7),
+      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }),
+    );
+    contactShadow.rotation.x = -Math.PI / 2;
+    contactShadow.position.y = 0.048;
+    scene.add(contactShadow);
+
+    // 2. Dark slate acoustic ribbed atelier walls & illuminated vertical pillars
+    const wallTex = trackTex(createRibbedWallTexture());
+    const wallMat = new THREE.MeshStandardMaterial({
+      map: wallTex,
+      roughness: 0.56,
+      metalness: 0.32,
+    });
+    const steelMat = new THREE.MeshStandardMaterial({
+      color: 0x2c3442,
+      roughness: 0.38,
+      metalness: 0.72,
+    });
+    const stripLedMat = new THREE.MeshBasicMaterial({ color: 0xf0f9ff, toneMapped: false });
+    const cyanLedMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, toneMapped: false });
+
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(30, 8.6, 0.35), wallMat);
+    backWall.position.set(0, 4.3, -8.6);
+    backWall.receiveShadow = true;
+    scene.add(backWall);
+
+    // Vertical structural steel pillars with recessed glowing vertical LED light bars
+    for (const bx of [-9.5, -4.8, 4.8, 9.5]) {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.32, 8.6, 0.32), steelMat);
+      col.position.set(bx, 4.3, -8.35);
+      scene.add(col);
+      const ledStrip = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 6.8), cyanLedMat);
+      ledStrip.position.set(bx, 3.8, -8.18);
+      scene.add(ledStrip);
+    }
+
+    // Side atelier walls
+    for (const side of [-1, 1]) {
+      const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.35, 8.6, 28), wallMat);
+      sideWall.position.set(side * 11.4, 4.3, 1);
+      scene.add(sideWall);
+      for (const bz of [-5.5, 0, 5.5]) {
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.28, 8.6, 0.28), steelMat);
+        col.position.set(side * 11.15, 4.3, bz);
+        scene.add(col);
+        const led = new THREE.Mesh(new THREE.PlaneGeometry(0.05, 5.8), stripLedMat);
+        led.position.set(side * 10.99, 3.5, bz);
+        led.rotation.y = -side * Math.PI / 2;
+        scene.add(led);
+      }
+    }
+
+    // Overhead dark studio ceiling + luminous photography LED softbox light grid!
+    const ceiling = new THREE.Mesh(
+      new THREE.PlaneGeometry(26, 28),
+      new THREE.MeshStandardMaterial({ color: 0x10141c, roughness: 0.9 }),
+    );
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.y = 7.4;
+    scene.add(ceiling);
+
+    // Sleek overhead softbox light hexagon/grid giving mirror-sharp reflections across the car hood & roof!
+    for (const z of [-2.8, 0, 2.8]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.08, 0.26), steelMat);
+      rail.position.set(0, 6.4, z);
+      scene.add(rail);
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(6.9, 0.22), stripLedMat);
+      glow.rotation.x = Math.PI / 2;
+      glow.position.set(0, 6.35, z);
+      scene.add(glow);
+    }
+    for (const x of [-3.5, 3.5]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.08, 5.9), steelMat);
+      rail.position.set(x, 6.4, 0);
+      scene.add(rail);
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 5.7), stripLedMat);
+      glow.rotation.x = Math.PI / 2;
+      glow.position.set(x, 6.35, 0);
+      scene.add(glow);
+    }
+
+    // Illuminated BUZZ360 Motorsport Atelier wall signage above bay door
+    const signTex = trackTex(createSignLogoTexture());
+    const signBoard = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.6, 1.4),
+      new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false }),
+    );
+    signBoard.position.set(0, 5.65, -8.38);
+    scene.add(signBoard);
+
+    // Animated sleek dark glass-and-aluminum sectional atelier door behind the car
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x1e2530, metalness: 0.72, roughness: 0.3 });
+    const frostedMat = new THREE.MeshPhysicalMaterial({
+      color: 0x7289a6,
+      metalness: 0.15,
+      roughness: 0.28,
+      clearcoat: 0.9,
+      transparent: true,
+      opacity: 0.42,
+    });
+    const shutterGroup = new THREE.Group();
+    shutterGroup.position.set(0, 0, -8.35);
+    for (let i = 0; i < 4; i++) {
+      const y = 0.56 + i * 1.02;
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(5.4, 0.14, 0.10), frameMat);
+      bar.position.set(0, y - 0.46, 0);
+      shutterGroup.add(bar);
+      for (const px of [-1.8, 0, 1.8]) {
+        const pane = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.84, 0.04), frostedMat);
+        pane.position.set(px, y, 0);
+        shutterGroup.add(pane);
+      }
+    }
+    scene.add(shutterGroup);
+
+    const outsideLight = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.4, 4.2),
+      new THREE.MeshBasicMaterial({ color: 0xcfe4fa }),
+    );
+    outsideLight.position.set(0, 2.1, -8.45);
+    scene.add(outsideLight);
+
+    // 3. Clean professional motorsport equipment (zero cardboard boxes!)
+    const screenTex = trackTex(createTelemetryScreenTexture());
+    buildToolCabinet(scene, -6.9, -7.75, 0);
+    buildWallCabinet(scene, -8.9, -7.75);
+    buildTireRack(scene, 6.9, -7.75, 0);
+    buildTelemetryCart(scene, 4.9, -5.85, -0.42, screenTex);
+    buildWallCabinet(scene, 9.1, -7.75);
+
+    const oldStudio=scene.children.filter(o=>!permanent.has(o));
+    let nativeGarage:THREE.Object3D|null=null;
+    const nativeDoors: {node:THREE.Object3D;y:number}[]=[];
+    new GLTFLoader().load(import.meta.env.BASE_URL+'assets/models/refresh/auto-repair-garage.glb',g=>{
+      if(!alive)return;
+      const remove:THREE.Object3D[]=[];
+      g.scene.traverse(o=>{
+        if(/^(Car_Lift|Car_Raised|Car_29|Bay_Lines|Floor_Jack|Creeper|Jack_Stands|Oil_Drain|Engine_Hoist)/.test(o.name))remove.push(o);
+        if(/^Shutter_/.test(o.name))nativeDoors.push({node:o,y:o.position.y});
+        if(o instanceof THREE.Mesh){o.receiveShadow=true;o.castShadow=false;}
+      });remove.forEach(o=>o.removeFromParent());
+      g.scene.position.y=-.6;
+      oldStudio.forEach(o=>o.visible=false);
+      scene.add(g.scene);nativeGarage=g.scene;
+    },undefined,()=>console.warn('Garage 3D absent : studio de secours'));
+    // Vehicle anchor sitting flush on top of showroom turntable plinth (y = 0.045)
+    const carAnchor = new THREE.Group();
+    carAnchor.position.y = 0.045;
+    scene.add(carAnchor);
+    sceneStateRef.current.carAnchor = carAnchor;
+
+    let buildSerial=0;
+    const rebuildCar = (animate: boolean) => {
+      const token=++buildSerial;
+      const st = sceneStateRef.current;
+      if (!st.carAnchor) return;
+      const p = propsRef.current;
+      if (st.currentCar) {
+        st.carAnchor.remove(st.currentCar);
+        disposeObject3D(st.currentCar);
+        st.currentCar = null;
+      }
+      if(p.partModel){
+        const anchor=new THREE.Group();st.carAnchor.add(anchor);st.currentCar=anchor;
+        new GLTFLoader().load(import.meta.env.BASE_URL+'assets/models/refresh/'+p.partModel+'.glb',g=>{
+          if(token!==buildSerial||!anchor.parent){disposeObject3D(g.scene);return;}
+          const bb=new THREE.Box3().setFromObject(g.scene),size=bb.getSize(new THREE.Vector3()),center=bb.getCenter(new THREE.Vector3());
+          const scale=2.2/Math.max(.01,size.x,size.y,size.z);g.scene.scale.setScalar(scale);
+          g.scene.position.set(-center.x*scale,.45-bb.min.y*scale,-center.z*scale);
+          anchor.add(g.scene);
+        });
+        return;
+      }
+      const built = buildSportCar(p.modelKey, p.paintHex, p.rimHex, p.kit, {
+        finish: p.finish,
+        rimStyle: p.rimStyle,
+        tint: p.glassTint,
+        neon: p.neonHex,
+        engineBlock: p.engineBlock,
+        turbo: p.turbo,
+        airFilter: p.airFilter,
+        livery: p.livery,
+        wheelScale: p.wheelScale,
+        tireWidthScale: p.tireWidthScale,
+        frontBumper: p.frontBumper,
+        rearBumper: p.rearBumper,
+        mirrorStyle: p.mirrorStyle,
+        detailed: false,
+      });
+      if (p.spoiler !== 'none') {
+        addCarSpoiler(built.bodyGroup, p.modelKey, p.spoiler, p.paintHex);
+      }
+      st.carAnchor.add(built.root);
+      st.currentCar = built.root;
+      st.hoodPivot = built.hoodPivot ?? null;
+      st.trunkPivot = built.trunkPivot ?? null;
+      st.engineBay = built.engineBay ?? null;
+      st.frunkBay = built.frunkBay ?? null;
+      if (animate) {
+        st.swapAnim = 1.0;
+      }
+    };
+    sceneStateRef.current.rebuildCar = rebuildCar;
+
+    rebuildCar(false);
+    propsRef.current.onReady?.();
+
+    let alive = true;
+    let yaw = 0.62;
+    let pitch = 0.16;
+    let distance = 5.65;
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+    let lastUserTouch = -10;
+    const activePointers = new Map<number, { x: number; y: number }>();
+    let lastPinchDist = 0;
+
+    const el = renderer.domElement;
+    const onPointerDown = (e: PointerEvent) => {
+      el.setPointerCapture(e.pointerId);
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      sceneStateRef.current.targetYaw = null;
+      if (activePointers.size === 1) {
+        dragging = true;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        el.style.cursor = 'grabbing';
+      } else if (activePointers.size === 2) {
+        const pts = [...activePointers.values()];
+        lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      }
+      lastUserTouch = performance.now() * 0.001;
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 2) {
+        const pts = [...activePointers.values()];
+        const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (lastPinchDist > 0) {
+          distance = THREE.MathUtils.clamp(distance - (d - lastPinchDist) * 0.015, 3.6, 10.0);
+        }
+        lastPinchDist = d;
+        lastUserTouch = performance.now() * 0.001;
+        return;
+      }
+      if (!dragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      yaw -= dx * 0.0085;
+      pitch = THREE.MathUtils.clamp(pitch + dy * 0.006, 0.04, 0.85);
+      lastUserTouch = performance.now() * 0.001;
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) lastPinchDist = 0;
+      if (activePointers.size === 0) {
+        dragging = false;
+        el.style.cursor = 'grab';
+      }
+    };
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      distance = THREE.MathUtils.clamp(distance + e.deltaY * 0.0045, 3.6, 10.0);
+      lastUserTouch = performance.now() * 0.001;
+    };
+
+    el.addEventListener('pointerdown', onPointerDown);
+    el.addEventListener('pointermove', onPointerMove);
+    el.addEventListener('pointerup', onPointerUp);
+    el.addEventListener('pointercancel', onPointerUp);
+    el.addEventListener('wheel', onWheel, { passive: false });
+
+    const onResize = () => {
+      const w = Math.max(1, container.clientWidth);
+      const h = Math.max(1, container.clientHeight);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    };
+    const ro = new ResizeObserver(onResize);
+    ro.observe(container);
+
+    let rafId = 0;
+    let prevTime = performance.now();
+    const animate = () => {
+      if (!alive) return;
+      rafId = requestAnimationFrame(animate);
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - prevTime) * 0.001);
+      prevTime = now;
+      const elapsed = now * 0.001;
+
+      const st = sceneStateRef.current;
+
+      if (st.targetYaw !== null && !dragging) {
+        let diff = st.targetYaw - yaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        yaw += diff * Math.min(1, dt * 4.5);
+        if (Math.abs(diff) < 0.02) st.targetYaw = null;
+      } else if (!dragging && elapsed - lastUserTouch > 3.5) {
+        yaw += dt * 0.09;
+      }
+
+      if (st.swapAnim > 0) {
+        st.swapAnim = Math.max(0, st.swapAnim - dt * 3.1);
+        const ease = 1 - Math.pow(1 - st.swapAnim, 3);
+        if (st.currentCar) {
+          st.currentCar.position.z = -ease * 1.1;
+          st.currentCar.position.y = Math.sin(ease * Math.PI) * 0.08;
+        }
+      } else if (st.currentCar) {
+        st.currentCar.position.set(0, 0, 0);
+      }
+
+      const targetDoorY = propsRef.current.doorOpen ? 3.55 : 0;
+      nativeDoors.forEach(d=>d.node.position.y+=(d.y+targetDoorY-d.node.position.y)*Math.min(1,dt*4.2));
+      shutterGroup.position.y += (targetDoorY - shutterGroup.position.y) * Math.min(1, dt * 4.2);
+
+      // Front hood ("Capot") lifts cleanly to reveal front luggage / cooling bay ONLY when opened!
+      if (st.hoodPivot) {
+        const targetHood = propsRef.current.hoodOpen ? -1.02 : 0;
+        st.hoodPivot.rotation.x += (targetHood - st.hoodPivot.rotation.x) * Math.min(1, dt * 6.5);
+        if (st.frunkBay) {
+          st.frunkBay.visible = Math.abs(st.hoodPivot.rotation.x) > 0.05 || propsRef.current.hoodOpen;
+        }
+      }
+
+      // Rear trunk / engine deck ("Coffre") lifts cleanly to reveal REAL sculpted engine bay ONLY when opened!
+      if (st.trunkPivot) {
+        const targetTrunk = propsRef.current.trunkOpen ? 1.05 : 0;
+        st.trunkPivot.rotation.x += (targetTrunk - st.trunkPivot.rotation.x) * Math.min(1, dt * 6.5);
+        if (st.engineBay) {
+          st.engineBay.visible = Math.abs(st.trunkPivot.rotation.x) > 0.05 || propsRef.current.trunkOpen;
+        }
+      }
+
+      const cy = 0.72 + Math.sin(pitch) * distance;
+      const horiz = Math.cos(pitch) * distance;
+      camera.position.set(Math.sin(yaw) * horiz, cy, Math.cos(yaw) * horiz);
+      camera.lookAt(0, 0.56, 0.12);
+
+      renderer.render(scene, camera);
+    };
+    rafId = requestAnimationFrame(animate);
+
+    return () => {
+      alive = false;
+      cancelAnimationFrame(rafId);
+      ro.disconnect();
+      el.removeEventListener('pointerdown', onPointerDown);
+      el.removeEventListener('pointermove', onPointerMove);
+      el.removeEventListener('pointerup', onPointerUp);
+      el.removeEventListener('pointercancel', onPointerUp);
+      el.removeEventListener('wheel', onWheel);
+      if (sceneStateRef.current.currentCar) {
+        disposeObject3D(sceneStateRef.current.currentCar);
+      }
+      disposeObject3D(scene);
+      disposables.forEach((d) => d.dispose());
+      envTex.dispose();
+      renderer.dispose();
+    };
+  }, []);
+
+  useEffect(() => {
+    const st = sceneStateRef.current;
+    const isModelChange = st.currentModelKey !== props.modelKey;
+    st.currentModelKey = props.modelKey;
+    st.rebuildCar(isModelChange);
+  }, [
+    props.modelKey,
+    props.partModel,
+    props.paintHex,
+    props.rimHex,
+    props.finish,
+    props.rimStyle,
+    props.glassTint,
+    props.neonHex,
+    props.kit,
+    props.spoiler,
+    props.engineBlock,
+    props.turbo,
+    props.airFilter,
+    props.livery,
+    props.wheelScale,
+    props.tireWidthScale,
+    props.frontBumper,
+    props.rearBumper,
+    props.mirrorStyle,
+  ]);
+
+  // Smoothly swing camera to show off the rear engine bay when opening Coffre or front hood when opening Capot
+  useEffect(() => {
+    if (props.trunkOpen) sceneStateRef.current.targetYaw = Math.PI - 0.52;
+  }, [props.trunkOpen]);
+
+  useEffect(() => {
+    if (props.hoodOpen) sceneStateRef.current.targetYaw = 0.56;
+  }, [props.hoodOpen]);
+
+  return <div ref={containerRef} className="w-full h-full" />;
+}

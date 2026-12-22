@@ -1,4 +1,4 @@
-import { buildRaceCity } from './raceCity';
+import { buildRaceCity, type RaceCityController } from './raceCity';
 import * as THREE from 'three';
 import {
   createPbrMaterial,
@@ -540,10 +540,16 @@ export function raceTrackSpec(theme: TrackThemeId, level: number, mode: 'car' | 
     const lz = Math.sin(theta) * rr * stretchZ;
     const wx = 115 + lx * cosR - lz * sinR;
     const wz = lx * sinR + lz * cosR;
-    // Keep every circuit grounded smoothly so tires never drop into a void
+    // Keep every circuit grounded smoothly AND include a dramatic elevated overpass bridge span!
+    const bridgeWave = Math.max(0, Math.sin(theta * 2 - 1.1));
+    const hasBridge = style === 'city_gp' || style === 'speed' || style === 'circuit';
+    const bridgeLift = hasBridge && theta > Math.PI * 0.65 && theta < Math.PI * 1.18
+      ? Math.pow(Math.sin(((theta - Math.PI * 0.65) / (Math.PI * 0.53)) * Math.PI), 1.4) * 14.5
+      : 0;
     const h = city
-      ? 0.08 + Math.min(1.8, elevAmp * 0.45) * (0.5 + 0.5 * Math.sin(2 * theta + elevPhase))
-      : 0.15 + elevAmp * (0.5 + 0.5 * Math.sin(2 * theta + elevPhase)) + (style === 'touge' ? 1.5 * Math.sin(3 * theta + p3) ** 2 : 0);
+      ? 0.08 + Math.min(1.6, elevAmp * 0.4) * (0.5 + 0.5 * Math.sin(2 * theta + elevPhase)) + bridgeLift
+      : 0.15 + elevAmp * (0.5 + 0.5 * Math.sin(2 * theta + elevPhase)) + (style === 'touge' ? 1.5 * Math.sin(3 * theta + p3) ** 2 : 0) + bridgeLift * 0.72;
+    void bridgeWave;
     points.push([wx, Math.max(0.05, h), wz]);
   }
 
@@ -633,6 +639,7 @@ export interface BuiltSplineTrack {
   surfaceHeight: (centerY: number, lateral: number, x?: number, z?: number) => number;
   bridgeWidth: (centerY: number) => number | null;
   isSandAtU: (u: number) => boolean;
+  updateDecor?: (dt: number, elapsed: number, playerPos?: THREE.Vector3, playerSpeed?: number) => void;
   svgPath: string;
   worldToMap: (x: number, z: number) => [number, number];
 }
@@ -673,10 +680,10 @@ export function buildSplineTrack(
   const obstacles: TrackObstacle[] = [];
   const shoulderW = 28;
 
-  const deckBlend = (y: number) => (spec.raceMode ? THREE.MathUtils.smoothstep(y, 26, 30) : 0);
-  const widthAt = (y: number) => THREE.MathUtils.lerp(shoulderW, 2.4, deckBlend(y));
-  const outerHeight = (y: number) => THREE.MathUtils.lerp(terrainY, y - 0.25, deckBlend(y));
-  const bridgeWidth = (y: number) => (spec.raceMode && y >= 30 ? roadHalfWidth + 1.6 : null);
+  const deckBlend = (y: number) => (spec.raceMode ? THREE.MathUtils.smoothstep(y, 5.2, 7.6) : 0);
+  const widthAt = (y: number) => THREE.MathUtils.lerp(shoulderW, 2.2, deckBlend(y));
+  const outerHeight = (y: number) => THREE.MathUtils.lerp(terrainY, y - 0.35, deckBlend(y));
+  const bridgeWidth = (y: number) => (spec.raceMode && y >= 6.8 ? roadHalfWidth + 1.55 : null);
 
   const mountainous = !!spec.raceMode && (spec.id === 'alpine' || spec.id === 'summit' || spec.id === 'forest' || spec.id === 'desert');
   const terrainAt = (x: number, z: number) => {
@@ -846,36 +853,66 @@ export function buildSplineTrack(
   group.add(shoulderMesh);
 
   if (spec.raceMode) {
-    const concrete = new THREE.MeshStandardMaterial({ color: 0x777b80, roughness: 0.86 });
-    const steel = new THREE.MeshStandardMaterial({ color: 0x8c969d, roughness: 0.48, metalness: 0.65 });
+    const concrete = new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.86 });
+    const steel = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.38, metalness: 0.72 });
+    const lampMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
     const beam = new THREE.BoxGeometry(1, 1, 1);
     const addBeam = (a: THREE.Vector3, b: THREE.Vector3, width: number, mat: THREE.Material) => {
+      const len = a.distanceTo(b);
+      if (len < 0.05) return;
       const mesh = new THREE.Mesh(beam, mat);
       mesh.position.copy(a).add(b).multiplyScalar(0.5);
-      mesh.scale.set(width, a.distanceTo(b), width);
+      mesh.scale.set(width, len, width);
       mesh.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize());
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
       group.add(mesh);
     };
-    const step = Math.max(1, Math.round((sampleCount * 12) / length));
+    const step = Math.max(1, Math.round((sampleCount * 10) / length));
+    let pierCounter = 0;
     for (let i = 0; i < sampleCount; i += step) {
       const a = samples[i];
       const b = samples[(i + step) % sampleCount];
-      if (a.pos.y < 30 || b.pos.y < 30) continue;
+      if (a.pos.y < 6.4 && b.pos.y < 6.4) continue;
+      // Solid concrete deck underside slab so the bridge has realistic thickness
+      const deckA = a.pos.clone().addScaledVector(up, -0.58);
+      const deckB = b.pos.clone().addScaledVector(up, -0.58);
+      const deckMesh = new THREE.Mesh(beam, concrete);
+      deckMesh.position.copy(deckA).add(deckB).multiplyScalar(0.5);
+      deckMesh.scale.set((roadHalfWidth + 1.5) * 2, 1.15, deckA.distanceTo(deckB) + 0.35);
+      deckMesh.rotation.y = Math.atan2(b.pos.x - a.pos.x, b.pos.z - a.pos.z);
+      group.add(deckMesh);
+
       for (const side of [-1, 1]) {
-        const x = a.pos.clone().addScaledVector(a.right, side * (roadHalfWidth + 1.6));
-        const y = b.pos.clone().addScaledVector(b.right, side * (roadHalfWidth + 1.6));
-        x.y += 0.85;
-        y.y += 0.85;
-        addBeam(x, y, 0.24, steel);
-        addBeam(x.clone().addScaledVector(up, -1.13), y.clone().addScaledVector(up, -1.13), 0.50, concrete);
-        addBeam(x.clone().addScaledVector(up, -0.85), x, 0.18, steel);
+        const x = a.pos.clone().addScaledVector(a.right, side * (roadHalfWidth + 1.45));
+        const y = b.pos.clone().addScaledVector(b.right, side * (roadHalfWidth + 1.45));
+        // Concrete parapet curb + upper steel guardrail
+        addBeam(x.clone().addScaledVector(up, 0.45), y.clone().addScaledVector(up, 0.45), 0.44, concrete);
+        addBeam(x.clone().addScaledVector(up, 1.18), y.clone().addScaledVector(up, 1.18), 0.18, steel);
+        addBeam(x.clone().addScaledVector(up, 0.1), x.clone().addScaledVector(up, 1.25), 0.18, steel);
+        // Suspension arch / overhead truss posts + bridge lights
+        if (pierCounter % 3 === 0) {
+          addBeam(x.clone().addScaledVector(up, 1.2), x.clone().addScaledVector(up, 5.2), 0.22, steel);
+          const bulb = new THREE.Mesh(beam, lampMat);
+          bulb.position.copy(x).addScaledVector(up, 5.2).addScaledVector(a.right, -side * 0.6);
+          bulb.scale.set(0.95, 0.16, 0.28);
+          group.add(bulb);
+        }
       }
-      if (Math.floor(i / step) % 4 === 0) {
-        const top = a.pos.clone().addScaledVector(up, -0.4);
-        const bottom = top.clone();
-        bottom.y = terrainY;
-        addBeam(bottom, top, 3.2, concrete);
+      // Twin concrete support piers anchored strictly BELOW terrainY so bridge never floats!
+      if (pierCounter % 3 === 0) {
+        for (const side of [-0.55, 0.55]) {
+          const top = a.pos.clone().addScaledVector(a.right, side * roadHalfWidth).addScaledVector(up, -0.8);
+          const bottom = top.clone();
+          bottom.y = terrainY - 2.5;
+          addBeam(bottom, top, 1.65, concrete);
+        }
+        // Crosshead girder beam beneath deck
+        const leftTop = a.pos.clone().addScaledVector(a.right, -(roadHalfWidth + 0.6)).addScaledVector(up, -1.1);
+        const rightTop = a.pos.clone().addScaledVector(a.right, roadHalfWidth + 0.6).addScaledVector(up, -1.1);
+        addBeam(leftTop, rightTop, 1.25, concrete);
       }
+      pierCounter++;
     }
   }
 
@@ -1162,6 +1199,7 @@ export function buildSplineTrack(
   gantry.add(lineMesh);
   group.add(gantry);
 
+  let cityController: RaceCityController | null = null;
   if (spec.raceMode) {
     const urban = spec.hasBuildings || spec.id === 'city_night' || spec.id === 'cyber_ring' || spec.id === 'harbor';
     const dummy = new THREE.Object3D();
@@ -1173,7 +1211,7 @@ export function buildSplineTrack(
       return dummy.matrix;
     };
     if (urban) {
-      buildRaceCity(group, samples, length, roadHalfWidth, spec.raceVariant ?? 0, isNightCity, terrainY, surfaceHeight, obstacles, isAlive, isSoftwareGl);
+      cityController = buildRaceCity(group, samples, length, roadHalfWidth, spec.raceVariant ?? 0, isNightCity, terrainY, surfaceHeight, obstacles, isAlive, isSoftwareGl);
     } else {
       const count = Math.floor(length / 15) * 2;
       const post = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 0.78, 0.10), new THREE.MeshStandardMaterial({ color: 0xe6e1d3, roughness: 0.85 }), count);
@@ -1416,6 +1454,7 @@ export function buildSplineTrack(
     surfaceHeight,
     bridgeWidth,
     isSandAtU,
+    updateDecor: cityController ? cityController.update : undefined,
     svgPath,
     worldToMap,
   };

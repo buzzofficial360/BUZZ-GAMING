@@ -1,8 +1,8 @@
 export type GraphicsQuality = 'auto' | 'low' | 'medium' | 'high' | 'ultra';
 export type DifficultyLevel = 'easy' | 'normal' | 'hard' | 'expert';
-export type RaceMode = 'race' | 'timetrial' | 'checkpoints';
-export type TimeOfDay = 'auto' | 'day' | 'sunset' | 'night';
-export type WeatherMode = 'clear' | 'rain' | 'fog';
+export type RaceMode = 'race' | 'drift' | 'drag' | 'timetrial' | 'freeroam' | 'checkpoints';
+export type TimeOfDay = 'auto' | 'sunrise' | 'day' | 'sunset' | 'night';
+export type WeatherMode = 'clear' | 'rain' | 'fog' | 'aurora';
 
 export type Drivetrain = 'FWD' | 'RWD' | 'AWD';
 export type CarCategory =
@@ -38,6 +38,7 @@ export interface CarSpec {
   engineNote: string;
   defaultPaintIdx: number;
   defaultSpoiler: 'none' | 'sport' | 'gt';
+  previewImage?: string;
 }
 
 // Original European & global supercar/compact lineup (zero copyrighted brands)
@@ -456,6 +457,46 @@ export const CAR_CATALOG: CarSpec[] = [
   { id: 'raid_canyon_gt', label: 'Canyon Raid GT', category: 'Tout-terrain', unlockLevel: 1, speedMult: 1.06, accelMult: 1.10, gripMult: 1.18, brakeMult: 1.08, handlingMult: 1.06, driftControl: 1.18, weightKg: 1890, powerHp: 720, drivetrain: 'AWD', enginePitch: 0.81, engineNote: 'Cross-GT sable et asphalte', defaultPaintIdx: 6, defaultSpoiler: 'sport' },
 ];
 
+// Direct mapping of all 25 user-uploaded studio .webp photos to matching vehicles in CAR_CATALOG
+export const UPLOADED_CAR_IMAGES: Record<string, string> = {
+  // Supercars & Hypercars
+  eclair_w16: '/assets/aistudio/hypercar_a71cef04.webp',
+  noir_phantom: '/assets/aistudio/wedge-supercar_0b88abb8.webp',
+  valkyrie_aero: '/assets/aistudio/gt-race-supercar_c77dd79c.webp',
+  stealth_proto: '/assets/aistudio/electric-hypercar_811e4453.webp',
+  carbon_fury: '/assets/aistudio/electric-super-gt_3f08989e.webp',
+  apex_proto: '/assets/aistudio/endurance-prototype_206d13f3.webp',
+  formula_open: '/assets/aistudio/formula-racer_df0b9352.webp',
+  mistral_w12: '/assets/aistudio/electric-sports-saloon_69d114fa.webp',
+  corsa_monza: '/assets/aistudio/v12-grand-tourer_0293681d.webp',
+  toro_veloce: '/assets/aistudio/front-engine-track-supercar_a73619e3.webp',
+  rs_turbo_v8: '/assets/aistudio/american-v8-supercar_5918eed2.webp',
+  obsidian_gt: '/assets/aistudio/gt-race-car_3542e6d1.webp',
+  shadow_v8: '/assets/aistudio/black-sports-car_0b88abb8.webp',
+  solaris_rs: '/assets/aistudio/orange-sports-car_7a6a4019.webp',
+  emerald_v12: '/assets/aistudio/v12-grand-coupe_9794da4c.webp',
+  // Saloons, Muscle, Drag, Rally, SUV, Classic, Kart
+  berline_elan: '/assets/aistudio/four-door-super-saloon_64cda9a0.webp',
+  city_phantom: '/assets/aistudio/super-saloon_3e539ab6.webp',
+  muscle_500: '/assets/aistudio/drag-coupe_4e9145aa.webp',
+  classic_gt: '/assets/aistudio/classic-v8-fastback_d35b23bd.webp',
+  heritage_70: '/assets/aistudio/classic-formula-racer_095d9b3d.webp',
+  citadine_gt: '/assets/aistudio/pocket-rocket-hatch_5aec4ff7.webp',
+  rally_grb: '/assets/aistudio/rally-car_2ae8abee.webp',
+  alpine_rally_rs: '/assets/aistudio/rally-hatchback_1f986fef.webp',
+  suv_apex: '/assets/aistudio/super-suv_bb7fb222.webp',
+  kart_gp: '/assets/aistudio/racing-kart_f5814155.webp',
+};
+
+// Apply uploaded studio preview images directly onto CAR_CATALOG entries
+for (const car of CAR_CATALOG) {
+  const img = UPLOADED_CAR_IMAGES[car.id];
+  if (img) car.previewImage = img;
+}
+
+// Strictly ONLY the 25 cars & supercars provided by the user's uploaded photos
+export const UPLOADED_CAR_CATALOG: CarSpec[] = CAR_CATALOG.filter((c) => Boolean(UPLOADED_CAR_IMAGES[c.id]));
+
 export const ENGINE_BLOCKS: Array<{
   id: EngineBlockId;
   label: string;
@@ -571,20 +612,24 @@ export const DIFFICULTY_META: Record<
 
 export const RACE_MODE_META: Record<RaceMode, { label: string; description: string }> = {
   race: { label: 'Course', description: 'Départ sur grille contre 3 à 5 pilotes IA.' },
+  drift: { label: 'Drift', description: 'Enchaînez les glissades pour exploser le score.' },
+  drag: { label: 'Drag 400m', description: 'Duel départ arrêté sur ligne droite turbo.' },
   timetrial: { label: 'Chrono', description: 'Tour rapide seul contre votre record.' },
+  freeroam: { label: 'Balade', description: 'Roulez librement sans limite de tours.' },
   checkpoints: { label: 'Portes', description: 'Franchissez les portiques avant la fin du chrono.' },
 };
 
 export const GRAPHICS_META: Record<GraphicsQuality, { label: string; description: string }> = {
-  auto: { label: 'Auto', description: 'Ajusté automatiquement selon l’appareil.' },
-  low: { label: 'Faible', description: 'Fluidité maximale sur smartphone.' },
-  medium: { label: 'Moyen', description: 'Équilibre netteté / autonomie.' },
-  high: { label: 'Élevé', description: 'Ombres, détails et reflets riches.' },
-  ultra: { label: 'Ultra', description: 'Densité et résolution maximales PC.' },
+  auto: { label: 'Auto', description: 'Optimisé automatiquement selon votre écran et appareil.' },
+  low: { label: 'Fluide', description: 'Idéal smartphone modeste / lent (FPS max, léger).' },
+  medium: { label: 'Moyen', description: 'Équilibre netteté et fluidité sur smartphone.' },
+  high: { label: 'Élevé', description: 'Smartphone performant ou PC : ombres et détails riches.' },
+  ultra: { label: 'Ultra PC', description: 'Résolution et effets maximaux pour PC puissant.' },
 };
 
 export const TIME_META: Record<TimeOfDay, string> = {
   auto: 'Circuit',
+  sunrise: 'Aube',
   day: 'Jour',
   sunset: 'Crépuscule',
   night: 'Nuit',
@@ -594,6 +639,7 @@ export const WEATHER_META: Record<WeatherMode, string> = {
   clear: 'Sec',
   rain: 'Pluie',
   fog: 'Brume',
+  aurora: 'Aurore',
 };
 
 export interface ResolvedGraphics {
@@ -730,13 +776,13 @@ export function loadRacingMeta(): RacingMetaSettings {
       difficulty: ['easy', 'normal', 'hard', 'expert'].includes(parsed.difficulty ?? '')
         ? (parsed.difficulty as DifficultyLevel)
         : 'normal',
-      mode: ['race', 'timetrial', 'checkpoints'].includes(parsed.mode ?? '')
+      mode: ['race', 'drift', 'drag', 'timetrial', 'freeroam', 'checkpoints'].includes(parsed.mode ?? '')
         ? (parsed.mode as RaceMode)
         : 'race',
-      timeOfDay: ['auto', 'day', 'sunset', 'night'].includes(parsed.timeOfDay ?? '')
+      timeOfDay: ['auto', 'sunrise', 'day', 'sunset', 'night'].includes(parsed.timeOfDay ?? '')
         ? (parsed.timeOfDay as TimeOfDay)
         : 'auto',
-      weather: ['clear', 'rain', 'fog'].includes(parsed.weather ?? '')
+      weather: ['clear', 'rain', 'fog', 'aurora'].includes(parsed.weather ?? '')
         ? (parsed.weather as WeatherMode)
         : 'clear',
       graphics: ['auto', 'low', 'medium', 'high', 'ultra'].includes(parsed.graphics ?? '')

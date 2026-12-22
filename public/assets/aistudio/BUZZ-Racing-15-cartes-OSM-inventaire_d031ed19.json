@@ -1,0 +1,126 @@
+{
+  "description": "Inventaire des sources cartographiques effectivement téléchargées, vérifiées par ouverture GDAL (15/15) et par somme de contrôle éditeur lorsqu’elle était disponible (12/15). Données pas encore intégrées au jeu.",
+  "attribution": "© OpenStreetMap contributors; BBBike; Geofabrik. ODbL: https://www.openstreetmap.org/copyright",
+  "maps": [
+    {
+      "city": "Barcelone",
+      "file": "Barcelona.osm.pbf",
+      "bytes": 73895168,
+      "provider_md5": "6e327b95cdf465772e805be02c569384",
+      "validated_gdal": true,
+      "source": "https://download.bbbike.org/osm/bbbike/Barcelona/Barcelona.osm.pbf"
+    },
+    {
+      "city": "Berlin",
+      "file": "Berlin.osm.pbf",
+      "bytes": 184008359,
+      "provider_md5": "f07a3337fd431a97fcb4adc1ab8bc285",
+      "validated_gdal": true,
+      "source": "https://download.bbbike.org/osm/bbbike/Berlin/Berlin.osm.pbf"
+    },
+    {
+      "city": "Bruges",
+      "file": "Bruegge.osm.pbf",
+      "bytes": 24055236,
+      "provider_md5": null,
+      "validated_gdal": true,
+      "source": "https://download.bbbike.org/osm/bbbike/Bruegge/Bruegge.osm.pbf"
+    },
+    {
+      "city": "Bruxelles",
+      "file": "Bruessel.osm.pbf",
+      "bytes": 81638890,
+      "provider_md5": "7f9ba1d7fbefd08220e51474679f99ab",
+      "validated_gdal": true,
+      "source": "https://download.bbbike.org/osm/bbbike/Bruessel/Bruessel.osm.pbf"
+    },
+    {
+      "city": "Istanbul",
+      "file": "Istanbul.osm.pbf",
+      "bytes": 48126888,
+      "provider_md5": "d7614264f32cfdecb28c24fb75d8214e",
+      "validated_gdal": true,
+      "source": "https://download.bbbike.org/osm/bbbike/Istanbul/Istanbul.osm.pbf"
+    },
+    {
+      "city": "Lisbonne",
+      "file": "Lisbon.osm.pbf",
+      "bytes": 71066530,
+      "provider_md5": "eb23a1ae382b5fff1b8040b76b7c8efa",
+      "validated_gdal": true,
+      "source": "https://download.bbbike.org/osm/bbbike/Lisbon/Lisbon.osm.pbf"
+    },
+    {
+      "city": "Londres",
+      "file": "London.osm.pbf",
+      "bytes": 202584976,
+      "provider_md5": null,
+      "validated_gdal": true,
+      "source": "https://download.bbbike.org/osm/bbbike/London/London.osm.pbf"
+    },
+    {
+      "city": "Marseille",
+      "file": "Marseille.osm.pbf",
+      "bytes": 44598076,
+      "provider_md5": null,
+      "validated_gdal": true,
+      "source": "https://download.bbbike.org/osm/bbbike/Marseille/Marseille.osm.pbf"
+    },
+    {
+      "city": "Miami",
+      "file": "Miami.osm.pbf",
+      "bytes": 18956404,
+      "provider_md5": "f2e9c2e376597a0af49946231d9cb95a",
+      "validated_gdal": true,
+      "source": "https://download.bbbike.org/osm/bbbike/Miami/Miami.osm.pbf"
+    },
+    {
+      "city": "New York",
+      "file": "NewYork.osm.pbf",
+      "bytes": 154028862,
+      "provider_md5": "eb8d4d16f60b707cd17a87fb7960290d",
+      "validated_gdal": true,
+      "source": "https://download.bbbike.org/osm/bbbike/NewYork/NewYork.osm.pbf"
+    },
+    {
+      "city": "Paris",
+      "file": "Paris.osm.pbf",
+      "bytes": 244889973,
+      "provider_md5": "4b6f9730503c2af69b1fe438cb03e24e",
+      "validated_gdal": true,
+      "source": "https://download.bbbike.org/osm/bbbike/Paris/Paris.osm.pbf"
+    },
+    {
+      "city": "Rotterdam",
+      "file": "Rotterdam.osm.pbf",
+      "bytes": 89549792,
+      "provider_md5": "07297dd95ab7eeab262922e3d41e4c87",
+      "validated_gdal": true,
+      "source": "https://download.bbbike.org/osm/bbbike/Rotterdam/Rotterdam.osm.pbf"
+    },
+    {
+      "city": "San Francisco",
+      "file": "SanFrancisco.osm.pbf",
+      "bytes": 33734320,
+      "provider_md5": "d321bcf46e594fb345644d43808be0f6",
+      "validated_gdal": true,
+      "source": "https://download.bbbike.org/osm/bbbike/SanFrancisco/SanFrancisco.osm.pbf"
+    },
+    {
+      "city": "Tokyo",
+      "file": "Tokyo.osm.pbf",
+      "bytes": 93171715,
+      "provider_md5": "3bb54ed96a915bb5f0151877c441ee24",
+      "validated_gdal": true,
+      "source": "https://download.bbbike.org/osm/bbbike/Tokyo/Tokyo.osm.pbf"
+    },
+    {
+      "city": "Dubrovnik (extrait Croatie)",
+      "file": "croatia-latest.osm.pbf",
+      "bytes": 203104076,
+      "provider_md5": "519bf3fae09cd135da3b69c16cfded2f",
+      "validated_gdal": true,
+      "source": "https://download.geofabrik.de/europe/croatia/croatia-261221.osm.pbf"
+    }
+  ]
+}

@@ -23,6 +23,7 @@ export interface RaceAudioEngine {
   checkpointChime: () => void;
   lapChime: (finalLap: boolean) => void;
   impact: (intensity: number) => void;
+  horn: () => void;
   finishFanfare: (won: boolean) => void;
   dispose: () => void;
 }
@@ -279,6 +280,10 @@ export function createRaceAudio(): RaceAudioEngine {
       const s = Math.min(1.5, Math.max(0.25, intensity));
       quickTone(150 * (0.85 + s * 0.2), 34, 0.22, 'sawtooth', 0.45 * Math.min(1, s));
       quickTone(480, 110, 0.12, 'square', 0.22 * Math.min(1, s), 0.01);
+    },
+    horn() {
+      quickTone(392, 392, 0.28, 'sawtooth', 0.18, 0);
+      quickTone(494, 494, 0.28, 'sawtooth', 0.15, 0);
     },
     finishFanfare(won) {
       if (won) {

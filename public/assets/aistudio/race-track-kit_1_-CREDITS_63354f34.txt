@@ -1,0 +1,19 @@
+Credit lines for Race Track Kit (CC BY 4.0). Copy the lines for the models you use.
+
+"Race Track Straight" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Race Track Curve" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Race Track Banked Curve" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Race Track Chicane" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Race Track Start Finish" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Race Track Loop" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Race Track Jump Ramp" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Race Track Slope" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Race Track Bridge" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Race Track Crossroads" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Race Track Tunnel" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Race Checkpoint Arch" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Race Grandstand" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Race Pit Garage" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+
+If you use the whole pack, one line is enough:
+"Race Track Kit" by vinish.dev (https://vinish.dev/free-3d-models/race-track-kit/), CC BY 4.0

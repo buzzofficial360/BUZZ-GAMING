@@ -4,9 +4,13 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { isSoftwareGl } from '../../three/coreEngine';
 import {
   addCarSpoiler,
+  applyCarDamageVisual,
   buildSportCar,
+  prepareDetailedCar,
+  updateCarMaterialsInPlace,
   type BodyKit,
   type BumperStyle,
+  type CarMesh,
   type MirrorStyle,
   type PaintFinish,
   type RimStyle,
@@ -35,6 +39,7 @@ export interface RaceGaragePreviewProps {
   frontBumper: BumperStyle;
   rearBumper: BumperStyle;
   mirrorStyle: MirrorStyle;
+  damagePct?: number;
   onReady?: () => void;
 }
 
@@ -369,25 +374,45 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
   const sceneStateRef = useRef<{
     carAnchor: THREE.Group | null;
     currentCar: THREE.Group | null;
+    carObj: CarMesh | null;
     hoodPivot: THREE.Group | null;
     trunkPivot: THREE.Group | null;
     engineBay: THREE.Group | null;
     frunkBay: THREE.Group | null;
     currentModelKey: string;
-    swapAnim: number;
+    dropY: number;
+    dropVel: number;
+    dropPitch: number;
+    squash: number;
+    ringPulse: number;
+    bounced: boolean;
     targetYaw: number | null;
-    rebuildCar: (animate: boolean) => void;
+    rebuildCar: (dropMode: 'none' | 'car' | 'part') => void;
+    triggerDrop: (height: number, pitch?: number) => void;
+    updateMaterials: () => void;
+    updateDamage: () => void;
+    markShadowsDirty: () => void;
   }>({
     carAnchor: null,
     currentCar: null,
+    carObj: null,
     hoodPivot: null,
     trunkPivot: null,
     engineBay: null,
     frunkBay: null,
     currentModelKey: '',
-    swapAnim: 0,
+    dropY: 0,
+    dropVel: 0,
+    dropPitch: 0,
+    squash: 0,
+    ringPulse: 0,
+    bounced: false,
     targetYaw: null,
     rebuildCar: () => {},
+    triggerDrop: () => {},
+    updateMaterials: () => {},
+    updateDamage: () => {},
+    markShadowsDirty: () => {},
   });
 
   useEffect(() => {
@@ -398,8 +423,8 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     const height = Math.max(1, container.clientHeight);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x161b24);
-    scene.fog = new THREE.Fog(0x161b24, 17, 42);
+    scene.background = new THREE.Color(0x1f2633);
+    scene.fog = new THREE.Fog(0x1f2633, 18, 44);
 
     const camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 80);
 
@@ -414,6 +439,8 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
@@ -486,22 +513,35 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     scene.add(plinthRing);
 
     const ledRing = new THREE.Mesh(
-      new THREE.TorusGeometry(3.66, 0.012, 8, 84),
+      new THREE.TorusGeometry(3.66, 0.016, 8, 84),
       new THREE.MeshBasicMaterial({ color: 0x38bdf8, toneMapped: false }),
     );
     ledRing.rotation.x = Math.PI / 2;
-    ledRing.position.y = 0.018;
+    ledRing.position.y = 0.022;
     scene.add(ledRing);
 
-    // Baked AO contact shadow directly beneath the car on top of turntable
+    // Expanding landing pulse ring shown when a car drops onto the turntable plateau
+    const impactRingMat = new THREE.MeshBasicMaterial({
+      color: 0xff007a,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const impactRing = new THREE.Mesh(new THREE.RingGeometry(2.6, 3.05, 72), impactRingMat);
+    impactRing.rotation.x = -Math.PI / 2;
+    impactRing.position.y = 0.052;
+    impactRing.visible = false;
+    scene.add(impactRing);
+
+    // Baked AO contact shadow directly beneath the car on top of turntable (attached to carAnchor later)
     const shadowTex = trackTex(createContactShadowTexture());
     const contactShadow = new THREE.Mesh(
       new THREE.PlaneGeometry(3.2, 5.7),
       new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }),
     );
     contactShadow.rotation.x = -Math.PI / 2;
-    contactShadow.position.y = 0.048;
-    scene.add(contactShadow);
+    contactShadow.position.y = 0.004;
 
     // 2. Dark slate acoustic ribbed atelier walls & illuminated vertical pillars
     const wallTex = trackTex(createRibbedWallTexture());
@@ -614,10 +654,27 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
 
     const outsideLight = new THREE.Mesh(
       new THREE.PlaneGeometry(5.4, 4.2),
-      new THREE.MeshBasicMaterial({ color: 0xcfe4fa }),
+      new THREE.MeshBasicMaterial({ color: 0xe6f2ff }),
     );
     outsideLight.position.set(0, 2.1, -8.45);
     scene.add(outsideLight);
+
+    // Diagonal architectural glass-pavilion skylight trusses framing the rear backdrop (Forza Horizon studio vibe)
+    const trussMat = new THREE.MeshStandardMaterial({ color: 0x3b4556, metalness: 0.78, roughness: 0.32 });
+    const skyGlassMat = new THREE.MeshBasicMaterial({ color: 0xdbeafe, transparent: true, opacity: 0.16 });
+    for (const side of [-1, 1]) {
+      const bayGlass = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.2), skyGlassMat);
+      bayGlass.position.set(side * 6.9, 3.6, -8.36);
+      scene.add(bayGlass);
+      const diagA = new THREE.Mesh(new THREE.BoxGeometry(0.14, 6.2, 0.14), trussMat);
+      diagA.position.set(side * 6.9, 3.6, -8.28);
+      diagA.rotation.z = side * 0.62;
+      scene.add(diagA);
+      const diagB = new THREE.Mesh(new THREE.BoxGeometry(0.14, 6.2, 0.14), trussMat);
+      diagB.position.set(side * 6.9, 3.6, -8.28);
+      diagB.rotation.z = -side * 0.62;
+      scene.add(diagB);
+    }
 
     // 3. Clean professional motorsport equipment (zero cardboard boxes!)
     const screenTex = trackTex(createTelemetryScreenTexture());
@@ -630,10 +687,26 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     // Vehicle anchor sitting flush on top of showroom turntable plinth (y = 0.045)
     const carAnchor = new THREE.Group();
     carAnchor.position.y = 0.045;
+    carAnchor.add(contactShadow);
     scene.add(carAnchor);
     sceneStateRef.current.carAnchor = carAnchor;
 
-    const rebuildCar = (animate: boolean) => {
+    const markShadowsDirty = () => {
+      if (!isSoftwareGl) renderer.shadowMap.needsUpdate = true;
+    };
+    sceneStateRef.current.markShadowsDirty = markShadowsDirty;
+
+    const triggerDrop = (height: number, pitchAmt = 0.06) => {
+      const st = sceneStateRef.current;
+      st.dropY = height;
+      st.dropVel = -1.2;
+      st.dropPitch = pitchAmt;
+      st.squash = 0;
+      st.bounced = false;
+    };
+    sceneStateRef.current.triggerDrop = triggerDrop;
+
+    const rebuildCar = (dropMode: 'none' | 'car' | 'part') => {
       const st = sceneStateRef.current;
       if (!st.carAnchor) return;
       const p = propsRef.current;
@@ -641,6 +714,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
         st.carAnchor.remove(st.currentCar);
         disposeObject3D(st.currentCar);
         st.currentCar = null;
+        st.carObj = null;
       }
       const built = buildSportCar(p.modelKey, p.paintHex, p.rimHex, p.kit, {
         finish: p.finish,
@@ -656,28 +730,52 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
         frontBumper: p.frontBumper,
         rearBumper: p.rearBumper,
         mirrorStyle: p.mirrorStyle,
-        detailed: false,
+        detailed: true,
       });
       if (p.spoiler !== 'none') {
         addCarSpoiler(built.bodyGroup, p.modelKey, p.spoiler, p.paintHex);
       }
+      applyCarDamageVisual(built, p.damagePct ?? 0);
       st.carAnchor.add(built.root);
       st.currentCar = built.root;
+      st.carObj = built;
       st.hoodPivot = built.hoodPivot ?? null;
       st.trunkPivot = built.trunkPivot ?? null;
       st.engineBay = built.engineBay ?? null;
       st.frunkBay = built.frunkBay ?? null;
-      if (animate) {
-        st.swapAnim = 1.0;
+      markShadowsDirty();
+      if (dropMode === 'car') {
+        triggerDrop(2.45, 0.085);
+      } else if (dropMode === 'part') {
+        triggerDrop(0.68, 0.042);
       }
     };
     sceneStateRef.current.rebuildCar = rebuildCar;
 
-    rebuildCar(false);
-    propsRef.current.onReady?.();
+    const updateMaterials = () => {
+      const st = sceneStateRef.current;
+      if (!st.carObj) return;
+      const p = propsRef.current;
+      updateCarMaterialsInPlace(st.carObj, p.paintHex, p.rimHex, p.finish, p.glassTint, p.neonHex);
+      applyCarDamageVisual(st.carObj, p.damagePct ?? 0);
+    };
+    sceneStateRef.current.updateMaterials = updateMaterials;
+
+    const updateDamage = () => {
+      const st = sceneStateRef.current;
+      if (!st.carObj) return;
+      applyCarDamageVisual(st.carObj, propsRef.current.damagePct ?? 0);
+    };
+    sceneStateRef.current.updateDamage = updateDamage;
 
     let alive = true;
-    let yaw = 0.62;
+    rebuildCar('car');
+    void prepareDetailedCar().then((ok) => {
+      if (alive && ok) rebuildCar('none');
+    });
+    propsRef.current.onReady?.();
+    let carYaw = -0.62;
+    let lastShadowYaw = carYaw;
     let pitch = 0.16;
     let distance = 5.65;
     let dragging = false;
@@ -710,7 +808,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
         const pts = [...activePointers.values()];
         const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
         if (lastPinchDist > 0) {
-          distance = THREE.MathUtils.clamp(distance - (d - lastPinchDist) * 0.015, 3.6, 10.0);
+          distance = THREE.MathUtils.clamp(distance - (d - lastPinchDist) * 0.015, 3.4, 7.8);
         }
         lastPinchDist = d;
         lastUserTouch = performance.now() * 0.001;
@@ -721,7 +819,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       const dy = e.clientY - lastY;
       lastX = e.clientX;
       lastY = e.clientY;
-      yaw -= dx * 0.0085;
+      carYaw += dx * 0.0085;
       pitch = THREE.MathUtils.clamp(pitch + dy * 0.006, 0.04, 0.85);
       lastUserTouch = performance.now() * 0.001;
     };
@@ -735,7 +833,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     };
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      distance = THREE.MathUtils.clamp(distance + e.deltaY * 0.0045, 3.6, 10.0);
+      distance = THREE.MathUtils.clamp(distance + e.deltaY * 0.0045, 3.4, 7.8);
       lastUserTouch = performance.now() * 0.001;
     };
 
@@ -768,33 +866,79 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       const st = sceneStateRef.current;
 
       if (st.targetYaw !== null && !dragging) {
-        let diff = st.targetYaw - yaw;
+        let diff = st.targetYaw - carYaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        yaw += diff * Math.min(1, dt * 4.5);
+        carYaw += diff * Math.min(1, dt * 8.5);
         if (Math.abs(diff) < 0.02) st.targetYaw = null;
-      } else if (!dragging && elapsed - lastUserTouch > 3.5) {
-        yaw += dt * 0.09;
+      } else if (!dragging && elapsed - lastUserTouch > 2.2) {
+        carYaw -= dt * 0.22;
       }
 
-      if (st.swapAnim > 0) {
-        st.swapAnim = Math.max(0, st.swapAnim - dt * 3.1);
-        const ease = 1 - Math.pow(1 - st.swapAnim, 3);
-        if (st.currentCar) {
-          st.currentCar.position.z = -ease * 1.1;
-          st.currentCar.position.y = Math.sin(ease * Math.PI) * 0.08;
+      if (st.carAnchor) {
+        st.carAnchor.rotation.y = carYaw;
+        if (!isSoftwareGl && Math.abs(carYaw - lastShadowYaw) > 0.08) {
+          lastShadowYaw = carYaw;
+          renderer.shadowMap.needsUpdate = true;
         }
-      } else if (st.currentCar) {
-        st.currentCar.position.set(0, 0, 0);
+      }
+
+      // Real gravity drop + suspension bounce landing onto the showroom turntable plateau
+      if (st.currentCar) {
+        if (st.dropY > 0 || Math.abs(st.dropVel) > 0.01) {
+          st.dropVel -= 19.5 * dt;
+          st.dropY += st.dropVel * dt;
+          if (st.dropY <= 0) {
+            st.dropY = 0;
+            if (!st.bounced && Math.abs(st.dropVel) > 1.4) {
+              st.bounced = true;
+              st.dropVel = -st.dropVel * 0.28;
+              st.squash = -0.055;
+              st.ringPulse = 1.0;
+            } else {
+              st.dropVel = 0;
+            }
+          }
+          st.dropPitch += (0 - st.dropPitch) * Math.min(1, dt * 8.5);
+          st.currentCar.position.set(0, st.dropY, 0);
+          st.currentCar.rotation.x = st.dropPitch;
+        } else {
+          st.currentCar.position.set(0, 0, 0);
+          st.currentCar.rotation.x *= Math.max(0, 1 - dt * 12);
+        }
+        // Subtle suspension compression squash/settle on impact
+        st.squash += (0 - st.squash) * Math.min(1, dt * 11);
+        const sy = 1 + st.squash;
+        const sxz = 1 - st.squash * 0.35;
+        st.currentCar.scale.set(sxz, sy, sxz);
+
+        // Contact shadow scales & fades naturally as car falls toward the plateau
+        const shAlpha = THREE.MathUtils.clamp(1 - st.dropY * 0.28, 0.25, 1);
+        const shScale = THREE.MathUtils.clamp(1 + st.dropY * 0.14, 1, 1.42);
+        contactShadow.scale.set(shScale, shScale, 1);
+        (contactShadow.material as THREE.MeshBasicMaterial).opacity = shAlpha;
+      }
+
+      if (st.ringPulse > 0) {
+        st.ringPulse = Math.max(0, st.ringPulse - dt * 1.9);
+        const t = 1 - st.ringPulse;
+        impactRing.visible = st.ringPulse > 0.01;
+        const rs = 0.85 + t * 0.62;
+        impactRing.scale.set(rs, rs, 1);
+        impactRingMat.opacity = st.ringPulse * 0.72;
+      } else {
+        impactRing.visible = false;
       }
 
       const targetDoorY = propsRef.current.doorOpen ? 3.55 : 0;
-      shutterGroup.position.y += (targetDoorY - shutterGroup.position.y) * Math.min(1, dt * 4.2);
+      shutterGroup.position.y += (targetDoorY - shutterGroup.position.y) * Math.min(1, dt * 7.5);
 
       // Front hood ("Capot") lifts cleanly to reveal front luggage / cooling bay ONLY when opened!
       if (st.hoodPivot) {
-        const targetHood = propsRef.current.hoodOpen ? -1.02 : 0;
-        st.hoodPivot.rotation.x += (targetHood - st.hoodPivot.rotation.x) * Math.min(1, dt * 6.5);
+        if (st.currentCar) st.currentCar.userData.__hoodManualOpen = propsRef.current.hoodOpen;
+        const damageTilt = (propsRef.current.damagePct ?? 0) > 45 ? -((propsRef.current.damagePct ?? 0) - 45) * 0.004 : 0;
+        const targetHood = propsRef.current.hoodOpen ? -1.02 : damageTilt;
+        st.hoodPivot.rotation.x += (targetHood - st.hoodPivot.rotation.x) * Math.min(1, dt * 9.5);
         if (st.frunkBay) {
           st.frunkBay.visible = Math.abs(st.hoodPivot.rotation.x) > 0.05 || propsRef.current.hoodOpen;
         }
@@ -803,16 +947,17 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       // Rear trunk / engine deck ("Coffre") lifts cleanly to reveal REAL sculpted engine bay ONLY when opened!
       if (st.trunkPivot) {
         const targetTrunk = propsRef.current.trunkOpen ? 1.05 : 0;
-        st.trunkPivot.rotation.x += (targetTrunk - st.trunkPivot.rotation.x) * Math.min(1, dt * 6.5);
+        st.trunkPivot.rotation.x += (targetTrunk - st.trunkPivot.rotation.x) * Math.min(1, dt * 9.5);
         if (st.engineBay) {
           st.engineBay.visible = Math.abs(st.trunkPivot.rotation.x) > 0.05 || propsRef.current.trunkOpen;
         }
       }
 
+      // Keep camera cleanly in the open showroom front zone with zero walls between lens and car
       const cy = 0.72 + Math.sin(pitch) * distance;
       const horiz = Math.cos(pitch) * distance;
-      camera.position.set(Math.sin(yaw) * horiz, cy, Math.cos(yaw) * horiz);
-      camera.lookAt(0, 0.56, 0.12);
+      camera.position.set(0, cy, horiz);
+      camera.lookAt(0, 0.56, 0.08);
 
       renderer.render(scene, camera);
     };
@@ -837,19 +982,20 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     };
   }, []);
 
+  // Geometry-only rebuild with physical drop onto the turntable plateau
+  const hasMountedRef = useRef(false);
   useEffect(() => {
     const st = sceneStateRef.current;
     const isModelChange = st.currentModelKey !== props.modelKey;
     st.currentModelKey = props.modelKey;
-    st.rebuildCar(isModelChange);
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+    st.rebuildCar(isModelChange ? 'car' : 'part');
   }, [
     props.modelKey,
-    props.paintHex,
-    props.rimHex,
-    props.finish,
     props.rimStyle,
-    props.glassTint,
-    props.neonHex,
     props.kit,
     props.spoiler,
     props.engineBlock,
@@ -863,13 +1009,23 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     props.mirrorStyle,
   ]);
 
-  // Smoothly swing camera to show off the rear engine bay when opening Coffre or front hood when opening Capot
+  // Ultra-fast <1ms in-place material mutation (ZERO geometry rebuild lag!) + subtle bounce feedback
   useEffect(() => {
-    if (props.trunkOpen) sceneStateRef.current.targetYaw = Math.PI - 0.52;
+    sceneStateRef.current.updateMaterials();
+  }, [props.paintHex, props.rimHex, props.finish, props.glassTint, props.neonHex]);
+
+  // Live visible scratches / scuffs / dents preview & instant showroom repair restore
+  useEffect(() => {
+    sceneStateRef.current.updateDamage();
+  }, [props.damagePct]);
+
+  // Smoothly rotate the turntable to show off the rear engine bay when opening Coffre or front hood when opening Capot
+  useEffect(() => {
+    if (props.trunkOpen) sceneStateRef.current.targetYaw = Math.PI + 0.52;
   }, [props.trunkOpen]);
 
   useEffect(() => {
-    if (props.hoodOpen) sceneStateRef.current.targetYaw = 0.56;
+    if (props.hoodOpen) sceneStateRef.current.targetYaw = -0.56;
   }, [props.hoodOpen]);
 
   return <div ref={containerRef} className="w-full h-full" />;

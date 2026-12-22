@@ -1,0 +1,15 @@
+Credit lines for City Kit (CC BY 4.0). Copy the lines for the models you use.
+
+"Road, Straight" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Road, Crossroads" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Road, T Junction" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Road, Bend" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Sidewalk Block" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Street Light" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Traffic Signal" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Fire Hydrant" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Apartment Block 01" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Apartment Block 02" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+
+If you use the whole pack, one line is enough:
+"City Kit" by vinish.dev (https://vinish.dev/free-3d-models/city-kit/), CC BY 4.0

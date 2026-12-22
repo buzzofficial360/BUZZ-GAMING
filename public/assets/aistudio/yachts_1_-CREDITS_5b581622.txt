@@ -1,0 +1,17 @@
+Credit lines for Yachts (CC BY 4.0). Copy the lines for the models you use.
+
+"Motor Yacht" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Superyacht" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Sport Yacht" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Explorer Yacht" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Classic Commuter Yacht" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Power Catamaran" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Cruising Sloop" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Classic Ketch" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Racing Trimaran" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Sailing Catamaran" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Gulet" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+"Yacht Tender" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+
+If you use the whole pack, one line is enough:
+"Yachts" by vinish.dev (https://vinish.dev/free-3d-models/yachts/), CC BY 4.0
