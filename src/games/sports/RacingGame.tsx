@@ -483,6 +483,8 @@ export function RacingGame({
   const [garage, setGarage] = useState<GarageConfig>(() => loadGarageConfig());
   const [meta, setMeta] = useState<RacingMetaSettings>(() => loadRacingMeta());
   const [phase, setPhase] = useState<'hub' | 'garage' | 'race'>('hub');
+  const [hubStep, setHubStep] = useState<'mode' | 'city' | 'track' | 'setup'>('mode');
+  const [freeChoice, setFreeChoice] = useState(false);
   const [tab, setTab] = useState<'cars' | 'style' | 'workshop' | 'race' | 'multi'>('cars');
   const [selectedLevel, setSelectedLevel] = useState<number>(() => {
     if (typeof window !== 'undefined') {
@@ -2321,24 +2323,30 @@ export function RacingGame({
             hubCategory !== 'drag',
           );
 
-    const launchCityRoam = (cityId: string) => {
-      setSelectedCityId(cityId);
-      updateMeta({ mode: 'freeroam' });
+    const chooseMode = (cid: typeof hubCategory, free = false) => {
+      setHubCategory(cid);
+      setFreeChoice(free);
+      updateMeta({ mode: free ? 'freeroam' : cid === 'drift' ? 'drift' : cid === 'drag' ? 'drag' : 'race' });
+      setCircuitQuery('');
+      setCircuitFilter(cid === 'mountain' ? 'touge' : cid === 'rally' || cid === 'drift' ? 'drift' : cid === 'circuit' ? 'circuit' : cid === 'country' ? 'speed' : 'all');
+      setHubStep(cid === 'cities' ? 'city' : 'track');
+    };
+    const enterGarage = () => {
       setMpRaceActive(false);
       setLocalPaused(false);
-      setPhase('race');
+      setTab('cars');
+      setPhase('garage');
     };
-
-    const launchUrbanRace = (u: UrbanCircuitSpec) => {
-      setSelectedCityId(u.cityId);
-      setSelectedUrbanId(u.id);
-      setSelectedLevel(u.trackLevel);
-      updateMeta({ mode: 'race' });
-      setMpRaceActive(false);
-      setLocalPaused(false);
-      setPhase('race');
-    };
-
+    const modes: Array<{id: typeof hubCategory; label: string; image: string; free?: boolean}> = [
+      {id:'cities',label:'Exploration libre',image:'classic-v8-fastback_d35b23bd.webp',free:true},
+      {id:'cities',label:'Courses en ville',image:'gt-race-supercar_c77dd79c.webp'},
+      {id:'circuit',label:'Circuit auto',image:'gt-race-car_3542e6d1.webp'},
+      {id:'drift',label:'Drift',image:'black-sports-car_0b88abb8.webp'},
+      {id:'rally',label:'Rallye',image:'rally-car_2ae8abee.webp'},
+      {id:'drag',label:'Drag 400 m',image:'drag-coupe_4e9145aa.webp'},
+      {id:'mountain',label:'Montagne',image:'rally-hatchback_1f986fef.webp'},
+      {id:'country',label:'Campagne',image:'classic-v8-fastback_d35b23bd.webp'},
+    ];
     return (
       <div className="hub-shell">
         <div className="hub-topbar">
@@ -2355,37 +2363,14 @@ export function RacingGame({
           </div>
         </div>
 
-        <div className="hub-cat-strip">
-          {([
-            ['cities', 'Villes & Libre (15)'],
-            ['circuit', 'Circuit Auto'],
-            ['mountain', 'Montagne'],
-            ['country', 'Campagne'],
-            ['rally', 'Rallye'],
-            ['drift', 'Drift'],
-            ['drag', 'Drag 400m'],
-          ] as Array<[typeof hubCategory, string]>).map(([cid, clbl]) => (
-            <button
-              key={cid}
-              type="button"
-              className={`hub-chip${hubCategory === cid ? ' active' : ''}`}
-              onClick={() => {
-                setHubCategory(cid);
-                if (cid === 'drift') updateMeta({ mode: 'drift' });
-                else if (cid === 'drag') updateMeta({ mode: 'drag' });
-                else if (cid === 'circuit' || cid === 'mountain' || cid === 'country' || cid === 'rally') {
-                  updateMeta({ mode: 'race' });
-                  setCircuitFilter(cid === 'mountain' ? 'touge' : cid === 'rally' ? 'drift' : cid === 'circuit' ? 'circuit' : 'speed');
-                }
-              }}
-            >
-              {clbl}
-            </button>
-          ))}
+        <div className="buzz-step-nav">
+          {hubStep !== 'mode' && <button type="button" className="hub-btn-secondary" onClick={() => setHubStep(hubStep === 'setup' ? (freeChoice ? 'city' : 'track') : hubStep === 'track' && hubCategory === 'cities' ? 'city' : 'mode')}>← Retour</button>}
+          <span>{hubStep === 'mode' ? '1 · Mode de jeu' : hubStep === 'city' ? '2 · Destination' : hubStep === 'track' ? '3 · Parcours' : '4 · Réglages'}</span>
         </div>
-
-        <div className="hub-body">
-          <div className="hub-col">
+        {hubStep === 'mode' && <div className="buzz-step-content"><div className="buzz-swipe">{modes.map((m,i) => <button key={i} type="button" className="buzz-mode-card" onClick={() => chooseMode(m.id, !!m.free)}><img src={'/assets/aistudio/'+m.image} alt=""/><strong>{m.label}</strong></button>)}</div><p>Glissez horizontalement pour découvrir les modes.</p></div>}
+        {hubStep === 'city' && <div className="buzz-step-content"><div className="buzz-swipe">{CITY_CATALOG.map(city => <button key={city.id} type="button" className="buzz-mode-card" onClick={() => {setSelectedCityId(city.id); const route=URBAN_CIRCUITS.find(u=>u.cityId===city.id); if(route){setSelectedUrbanId(route.id);setSelectedLevel(route.trackLevel);} setHubStep(freeChoice?'setup':'track');}}><img alt="" src={getTrackPreviewBanner({key:'step_'+city.id,skyTop:city.palette.skyTop,skyBottom:city.palette.skyBottom,accent:city.palette.accent,landmarkStyle:city.landmarkStyle,label:city.name,sublabel:city.landmarkName,modeTag:city.code})}/><strong>{city.name}</strong></button>)}</div></div>}
+        <div className="hub-body buzz-step-body" hidden={hubStep !== 'track' && hubStep !== 'setup'}>
+          <div className="hub-col" hidden={hubStep !== 'setup'}>
             {/* GT / ACC / Forza Preview Banner + Real SVG Minimap */}
             <div className="hub-banner-card">
               <img src={bannerUrl} alt={activeCity.name} className="hub-banner-img" />
@@ -2482,55 +2467,15 @@ export function RacingGame({
             </section>
           </div>
 
-          <div className="hub-col">
+          <div className="hub-col" hidden={hubStep !== 'track'}>
             {hubCategory === 'cities' ? (
               <>
-                <section className="hub-section-box">
-                  <div className="hub-section-head">
-                    <span>15 Villes (75 circuits + Libre)</span>
-                    <span>{activeCity.code}</span>
-                  </div>
-                  <div className="hub-city-grid">
-                    {CITY_CATALOG.map((city) => (
-                      <button
-                        key={city.id}
-                        type="button"
-                        className={`hub-chip${selectedCityId === city.id ? ' active' : ''}`}
-                        onClick={() => {
-                          setSelectedCityId(city.id);
-                          const firstRoute = URBAN_CIRCUITS.find((u) => u.cityId === city.id);
-                          if (firstRoute) {
-                            setSelectedUrbanId(firstRoute.id);
-                            setSelectedLevel(firstRoute.trackLevel);
-                          }
-                        }}
-                      >
-                        {city.name}
-                      </button>
-                    ))}
-                  </div>
-                </section>
-
                 <section className="hub-section-box">
                   <div className="hub-section-head">
                     <span>{activeCity.name} — Entraînement &amp; 5 Parcours</span>
                     <span>{activeCity.landmarkName}</span>
                   </div>
                   <div className="hub-circuit-list">
-                    <button
-                      type="button"
-                      className="ws-car-card active"
-                      style={{ padding: '10px 12px', borderColor: '#facc15', background: '#fef9c3' }}
-                      onClick={() => launchCityRoam(activeCity.id)}
-                    >
-                      <div style={{ textAlign: 'left' }}>
-                        <div style={{ fontSize: 12, fontWeight: 900, color: '#0f172a' }}>Exploration Libre · Entraînement ({activeCity.name})</div>
-                        <div style={{ fontSize: 10, fontWeight: 700, color: '#475569' }}>
-                          Sans chrono · Trafic, feux, piétons, tunnel &amp; {activeCity.landmarkName}
-                        </div>
-                      </div>
-                      <div className="ws-car-hp" style={{ color: '#0f172a' }}>LIBRE</div>
-                    </button>
                     {cityRoutes.map((u) => (
                       <button
                         key={u.id}
@@ -2541,7 +2486,7 @@ export function RacingGame({
                           setSelectedUrbanId(u.id);
                           setSelectedLevel(u.trackLevel);
                         }}
-                        onDoubleClick={() => launchUrbanRace(u)}
+
                       >
                         <div style={{ textAlign: 'left' }}>
                           <div style={{ fontSize: 11, fontWeight: 900, color: '#0f172a' }}>{u.name}</div>
@@ -2608,39 +2553,10 @@ export function RacingGame({
           </div>
         </div>
 
-        <div className="hub-footer">
-          <div className="hub-summary">
-            <div className="hub-summary-main">
-              {hubCategory === 'cities' ? activeUrban.name : trackSpec.name}
-            </div>
-            <div className="hub-summary-sub">
-              {controlsCfg.transmission === 'manual' ? 'Manuelle' : 'Auto'} · {controlsCfg.steeringAssist ? 'Dir. assistée' : 'Dir. directe'} · {GRAPHICS_META[meta.graphics].label} · {UPLOADED_CAR_CATALOG.length} voitures
-            </div>
-          </div>
-          <div className="hub-actions">
-            <button type="button" className="hub-btn-secondary" onClick={() => launchCityRoam(selectedCityId)}>
-              Libre
-            </button>
-            <button type="button" className="hub-btn-secondary" onClick={() => setPhase('garage')}>
-              Garage →
-            </button>
-            <button
-              type="button"
-              className="hub-btn-primary"
-              onClick={() => {
-                if (hubCategory === 'cities') {
-                  launchUrbanRace(activeUrban);
-                } else {
-                  setMpRaceActive(false);
-                  setLocalPaused(false);
-                  setPhase('race');
-                }
-              }}
-            >
-              Lancer la course
-            </button>
-          </div>
-        </div>
+        {(hubStep === 'track' || hubStep === 'setup') && <div className="hub-footer">
+          <div className="hub-summary"><div className="hub-summary-main">{freeChoice ? activeCity.name + ' · Libre' : hubCategory === 'cities' ? activeUrban.name : trackSpec.name}</div></div>
+          <button type="button" className="hub-btn-primary" onClick={() => hubStep === 'track' ? setHubStep('setup') : enterGarage()}>{hubStep === 'track' ? 'Continuer →' : 'Garage →'}</button>
+        </div>}
       </div>
     );
   }
