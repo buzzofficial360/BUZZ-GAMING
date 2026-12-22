@@ -1,0 +1,1207 @@
+/* BUZZ Motorsport — Immersive 3D Showroom Garage & Racing HUD */
+
+.race-garage-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(290px, 326px);
+  background: #141922;
+  color: #f1f5f9;
+  overflow: hidden;
+  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+.race-garage-shell.panel-hidden {
+  grid-template-columns: 1fr;
+}
+
+.race-garage-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 220px;
+  overflow: hidden;
+  background: #141922;
+}
+
+.race-garage-topbar {
+  position: absolute;
+  top: 14px;
+  left: 18px;
+  right: 16px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.race-garage-brand {
+  pointer-events: none;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.42);
+}
+
+.race-garage-kicker {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #e0f2fe;
+}
+
+.race-garage-title {
+  font-family: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(21px, 2.4vw, 30px);
+  font-weight: 800;
+  line-height: 1.05;
+  color: #ffffff;
+  margin-top: 2px;
+}
+
+.race-garage-subtitle {
+  font-size: 11px;
+  font-weight: 600;
+  color: #f1f5f9;
+  margin-top: 2px;
+}
+
+.race-garage-stage-actions {
+  pointer-events: auto;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.ws-stage-btn {
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(15, 23, 36, 0.72);
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.ws-stage-btn:hover {
+  background: rgba(15, 23, 36, 0.9);
+  border-color: rgba(56, 189, 248, 0.8);
+}
+
+.ws-stage-btn.active {
+  background: rgba(2, 132, 199, 0.88);
+  border-color: #7dd3fc;
+  color: #ffffff;
+}
+
+.race-garage-bottom-hint {
+  position: absolute;
+  left: 18px;
+  right: 16px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.ws-quick-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(68px, 1fr));
+  gap: 8px;
+  background: rgba(8, 14, 24, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 10px;
+  padding: 7px 11px;
+}
+
+.ws-qstat-label {
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+
+.ws-qstat-val {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 14px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.ws-orbit-hint {
+  font-size: 11px;
+  color: #f8fafc;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+}
+
+/* Side workshop panel — sleek pro motorsport atelier UI */
+.race-garage-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: linear-gradient(180deg, rgba(13, 18, 28, 0.96), rgba(9, 13, 21, 0.98));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-left: 1px solid rgba(148, 163, 184, 0.18);
+  box-shadow: -12px 0 36px rgba(0, 0, 0, 0.42);
+  overflow: hidden;
+}
+
+.ws-panel-head {
+  padding: 13px 14px 11px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(255, 255, 255, 0.02);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ws-credits {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fbbf24;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(251, 191, 36, 0.34);
+  border-radius: 8px;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+
+.ws-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(7, 11, 18, 0.92);
+}
+
+.ws-tab {
+  min-height: 42px;
+  padding: 0 3px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+
+.ws-tab:hover {
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.ws-tab.active {
+  color: #38bdf8;
+  border-bottom-color: #38bdf8;
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.04), rgba(56, 189, 248, 0.12));
+}
+
+.ws-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ws-section-title {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #94a3b8;
+  margin-bottom: 6px;
+}
+
+.ws-car-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ws-car-card {
+  width: 100%;
+  text-align: left;
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(15, 24, 38, 0.85);
+  color: #e2e8f0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.ws-car-card:hover {
+  border-color: rgba(56, 189, 248, 0.55);
+  background: rgba(20, 34, 54, 0.92);
+}
+
+.ws-car-card.active {
+  border-color: #38bdf8;
+  background: rgba(2, 132, 199, 0.2);
+}
+
+.ws-car-name {
+  font-weight: 700;
+  font-size: 13px;
+  color: #f8fafc;
+}
+
+.ws-car-meta {
+  font-size: 11px;
+  color: #94a3b8;
+  margin-top: 2px;
+}
+
+.ws-car-hp {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: #38bdf8;
+  white-space: nowrap;
+}
+
+.ws-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ws-field-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.ws-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ws-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ws-choice {
+  min-height: 36px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(15, 24, 38, 0.85);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+
+.ws-choice:hover {
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #f8fafc;
+}
+
+.ws-choice.active {
+  border-color: #38bdf8;
+  background: rgba(2, 132, 199, 0.24);
+  color: #e0f2fe;
+}
+
+.ws-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.ws-swatch {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 2px solid rgba(148, 163, 184, 0.35);
+  cursor: pointer;
+  transition: transform 120ms ease, border-color 120ms ease;
+}
+
+.ws-swatch:hover {
+  transform: scale(1.08);
+}
+
+.ws-swatch.active {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px #0d1522, 0 0 0 4px #38bdf8;
+}
+
+/* Stat bars */
+.ws-stats-box {
+  background: rgba(9, 16, 27, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 9px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ws-stat-row {
+  display: grid;
+  grid-template-columns: 92px 1fr 48px;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.ws-stat-track {
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(148, 163, 184, 0.18);
+  overflow: hidden;
+}
+
+.ws-stat-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #0284c7, #38bdf8);
+  transition: width 220ms ease;
+}
+
+.ws-stat-num {
+  text-align: right;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.ws-upgrade-card {
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  background: rgba(15, 24, 38, 0.85);
+  border-radius: 9px;
+  padding: 9px 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ws-upgrade-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.ws-upgrade-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.ws-upgrade-pips {
+  display: flex;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+.ws-pip {
+  width: 16px;
+  height: 5px;
+  border-radius: 2px;
+  background: rgba(148, 163, 184, 0.25);
+}
+
+.ws-pip.on {
+  background: #38bdf8;
+}
+
+.ws-buy-btn {
+  min-height: 36px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid #38bdf8;
+  background: rgba(2, 132, 199, 0.24);
+  color: #e0f2fe;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ws-buy-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  border-color: rgba(148, 163, 184, 0.3);
+  background: rgba(30, 41, 59, 0.5);
+  color: #94a3b8;
+}
+
+.ws-records-card {
+  background: rgba(9, 16, 27, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 9px;
+  padding: 10px 12px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  text-align: center;
+}
+
+.ws-rec-val {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 15px;
+  font-weight: 800;
+  color: #38bdf8;
+}
+
+.ws-rec-lbl {
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.ws-panel-footer {
+  padding: 11px 14px;
+  border-top: 1px solid rgba(148, 163, 184, 0.18);
+  background: #09101b;
+}
+
+.ws-launch-btn {
+  width: 100%;
+  min-height: 46px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #0284c7, #2563eb);
+  color: #ffffff;
+  font-family: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: filter 140ms ease, transform 120ms ease;
+}
+
+.ws-launch-btn:hover {
+  filter: brightness(1.1);
+}
+
+.ws-launch-btn:active {
+  transform: scale(0.99);
+}
+
+/* Racing controls */
+.race-touch-pad {
+  position: absolute;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 25;
+}
+
+.race-touch-cluster {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  pointer-events: none;
+}
+
+.race-touch-btn {
+  pointer-events: auto;
+  min-width: 56px;
+  min-height: 54px;
+  border-radius: 12px;
+  border: 1px solid rgba(226, 232, 240, 0.34);
+  background: rgba(10, 18, 30, 0.72);
+  color: #f8fafc;
+  font-size: 13px;
+  font-weight: 800;
+  user-select: none;
+  touch-action: none;
+  -webkit-user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+}
+
+.race-touch-btn.active {
+  background: rgba(2, 132, 199, 0.85);
+  border-color: #7dd3fc;
+}
+
+.race-touch-btn.gas {
+  min-width: 68px;
+  min-height: 76px;
+  background: rgba(16, 185, 129, 0.35);
+  border-color: rgba(52, 211, 153, 0.7);
+}
+
+.race-touch-btn.gas.active {
+  background: rgba(16, 185, 129, 0.86);
+}
+
+.race-touch-btn.brake {
+  min-width: 60px;
+  min-height: 58px;
+  background: rgba(220, 38, 38, 0.32);
+  border-color: rgba(248, 113, 113, 0.65);
+}
+
+.race-touch-btn.brake.active {
+  background: rgba(220, 38, 38, 0.88);
+}
+
+.race-touch-btn.nos {
+  min-width: 58px;
+  min-height: 54px;
+  background: rgba(14, 165, 233, 0.32);
+  border-color: rgba(56, 189, 248, 0.75);
+}
+
+.race-touch-btn.nos.active {
+  background: rgba(14, 165, 233, 0.9);
+}
+
+.race-touch-btn.steer {
+  min-width: 66px;
+  min-height: 66px;
+  font-size: 20px;
+}
+
+.race-touch-btn.brake.drift {
+  background: rgba(255, 0, 122, 0.88);
+  border-color: #ff7ab8;
+  box-shadow: 0 0 18px rgba(255, 0, 122, 0.45);
+}
+
+/* Analog virtual steering thumbstick for mobile */
+.race-joystick-zone {
+  pointer-events: auto;
+  position: relative;
+  width: 126px;
+  height: 126px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(15, 23, 36, 0.56) 0%, rgba(10, 16, 28, 0.78) 100%);
+  border: 2px solid rgba(148, 163, 184, 0.42);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.race-joystick-track {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(148, 163, 184, 0.25);
+  pointer-events: none;
+}
+
+.race-joystick-knob {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  background: linear-gradient(145deg, #38bdf8, #0284c7);
+  border: 2px solid rgba(255, 255, 255, 0.78);
+  box-shadow: 0 4px 14px rgba(2, 132, 199, 0.55);
+  pointer-events: none;
+  transition: transform 40ms linear;
+}
+
+.race-gyro-pill {
+  pointer-events: auto;
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  background: rgba(10, 18, 30, 0.76);
+  color: #e0f2fe;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Portrait / narrow tablet responsive garage stack */
+@media (max-width: 860px) {
+  .race-garage-shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(210px, 42%) minmax(0, 58%);
+  }
+
+  .race-garage-panel {
+    border-left: none;
+    border-top: 1px solid rgba(148, 163, 184, 0.24);
+  }
+
+  .ws-quick-stats {
+    grid-template-columns: repeat(4, minmax(52px, 1fr));
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  .ws-qstat-val {
+    font-size: 12px;
+  }
+
+  .ws-orbit-hint {
+    display: none;
+  }
+}
+
+/* Phone landscape compact side panel */
+@media (max-height: 500px) and (orientation: landscape) {
+  .race-garage-shell {
+    grid-template-columns: minmax(0, 1fr) 310px;
+    grid-template-rows: 1fr;
+  }
+
+  .race-garage-panel {
+    border-top: none;
+    border-left: 1px solid rgba(148, 163, 184, 0.24);
+  }
+
+  .race-garage-topbar {
+    top: 8px;
+    left: 10px;
+    right: 10px;
+  }
+
+  .race-garage-title {
+    font-size: 17px;
+  }
+
+  .ws-scroll {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .ws-panel-footer {
+    padding: 8px 10px;
+  }
+
+  .ws-launch-btn {
+    min-height: 40px;
+    font-size: 14px;
+  }
+
+  .ws-quick-stats {
+    display: none;
+  }
+}
+
+/* =========================================================
+   Forza-Inspired Fullscreen Showroom Car Picker (.hz-*)
+   ========================================================= */
+.hz-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(155deg, rgba(28, 30, 46, 0.97) 0%, rgba(44, 24, 58, 0.96) 55%, rgba(20, 26, 42, 0.98) 100%);
+  color: #f8fafc;
+  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  overflow: hidden;
+}
+
+.hz-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 16px 6px;
+}
+
+.hz-brand-ribbon {
+  background: #facc15;
+  color: #0f172a;
+  font-family: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  padding: 5px 14px;
+  border-radius: 3px;
+  text-transform: uppercase;
+}
+
+.hz-top-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.hz-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(248, 250, 252, 0.95);
+  color: #0f172a;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 3px;
+  letter-spacing: 0.03em;
+}
+
+.hz-meta-cr {
+  background: #0f172a;
+  color: #ffffff;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+
+.hz-meta-pts {
+  background: #facc15;
+  color: #0f172a;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+
+.hz-pi-mini {
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 2px;
+}
+
+.hz-meta-car {
+  white-space: nowrap;
+}
+
+/* Category Filter Strip with Bright Magenta Active Tab */
+.hz-filter-bar {
+  display: flex;
+  align-items: stretch;
+  overflow-x: auto;
+  background: #f8fafc;
+  margin: 0 16px;
+  border-radius: 3px;
+  scrollbar-width: none;
+}
+
+.hz-filter-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.hz-filter-tab {
+  flex: 1 0 auto;
+  min-height: 34px;
+  padding: 0 14px;
+  border: none;
+  border-right: 1px solid #e2e8f0;
+  background: transparent;
+  color: #1e293b;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.hz-filter-tab:last-child {
+  border-right: none;
+}
+
+.hz-filter-tab:hover {
+  background: #f1f5f9;
+}
+
+.hz-filter-tab.active {
+  background: #ff007a;
+  color: #ffffff;
+}
+
+/* Split Main Body */
+.hz-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 238px minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 16px;
+  overflow: hidden;
+}
+
+.hz-focus-panel {
+  display: flex;
+  flex-direction: column;
+  background: rgba(15, 18, 34, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  overflow-y: auto;
+}
+
+.hz-emblem-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 12px 10px 10px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.10), rgba(15, 18, 34, 0.0));
+}
+
+.hz-focus-cat {
+  margin-top: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #cbd5e1;
+}
+
+.hz-focus-name {
+  margin-top: 2px;
+  font-family: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  font-size: 16px;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.1;
+}
+
+.hz-focus-sub {
+  margin-top: 3px;
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+.hz-rarity-bar {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #ffffff;
+  padding: 4px 8px;
+}
+
+.hz-stats-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 12px 10px;
+}
+
+.hz-stat-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.hz-stat-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #e2e8f0;
+}
+
+.hz-stat-val {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  color: #ffffff;
+}
+
+.hz-stat-track {
+  height: 5px;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 1px;
+  overflow: hidden;
+}
+
+.hz-stat-fill {
+  height: 100%;
+  transition: width 180ms ease;
+}
+
+.hz-pi-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.hz-pi-badge {
+  display: inline-flex;
+  align-items: stretch;
+  border-radius: 2px;
+  overflow: hidden;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-weight: 900;
+  font-size: 12px;
+}
+
+.hz-pi-cls {
+  color: #ffffff;
+  padding: 2px 7px;
+}
+
+.hz-pi-num {
+  background: #f8fafc;
+  color: #0f172a;
+  padding: 2px 7px;
+}
+
+.hz-dt-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #f8fafc;
+}
+
+.hz-focus-actions {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 12px;
+}
+
+.hz-select-btn {
+  min-height: 40px;
+  border: none;
+  border-radius: 3px;
+  background: #ff007a;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.hz-select-btn:hover {
+  filter: brightness(1.1);
+}
+
+.hz-back-btn {
+  min-height: 32px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 3px;
+  background: transparent;
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+
+.hz-back-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Right 2-row horizontal scrollable white card grid */
+.hz-grid-wrap {
+  min-width: 0;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 6px;
+}
+
+.hz-card-grid {
+  display: grid;
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(195px, 224px);
+  gap: 10px;
+  height: 100%;
+  padding-right: 12px;
+}
+
+.hz-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: #ffffff;
+  color: #0f172a;
+  border: 3px solid transparent;
+  border-radius: 3px;
+  padding: 0;
+  overflow: hidden;
+  cursor: pointer;
+  text-align: center;
+  transition: transform 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.hz-card:hover {
+  transform: translateY(-2px);
+}
+
+.hz-card.focused {
+  border-color: #ff007a;
+  box-shadow: 0 0 0 2px #00e5ff, 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
+.hz-card-head {
+  padding: 7px 8px 2px;
+}
+
+.hz-card-title {
+  font-family: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 900;
+  color: #0f172a;
+  line-height: 1.05;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hz-card-sub {
+  margin-top: 2px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #64748b;
+}
+
+.hz-card-img-box {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  background: #ffffff;
+}
+
+.hz-card-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.hz-card-loading {
+  font-size: 11px;
+  font-weight: 800;
+  color: #94a3b8;
+}
+
+.hz-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #ffffff;
+}
+
+.hz-bottom-hints {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 6px 16px 8px;
+  background: rgba(10, 12, 24, 0.72);
+  font-size: 11px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+/* Mobile portrait responsive showroom */
+@media (max-width: 720px) {
+  .hz-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .hz-focus-panel {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  .hz-emblem-box {
+    flex-direction: row;
+    text-align: left;
+    padding: 2px;
+    gap: 8px;
+  }
+
+  .hz-emblem-box svg,
+  .hz-focus-sub,
+  .hz-rarity-bar,
+  .hz-stats-list,
+  .hz-pi-row,
+  .hz-bottom-hints {
+    display: none;
+  }
+
+  .hz-focus-actions {
+    flex-direction: row;
+    margin-top: 0;
+    padding: 0;
+  }
+
+  .hz-select-btn {
+    min-height: 34px;
+    padding: 0 12px;
+    font-size: 11px;
+  }
+
+  .hz-back-btn {
+    min-height: 34px;
+    padding: 0 10px;
+  }
+
+  .hz-grid-wrap {
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .hz-card-grid {
+    grid-template-rows: auto;
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-columns: auto;
+    height: auto;
+    padding-right: 0;
+  }
+
+  .hz-card {
+    min-height: 138px;
+  }
+}
+

@@ -1,0 +1,2883 @@
+BUZZ360 GAMING V7 — EXTRACTION POUR GEMINI
+Source : BUZZ360-Gaming-complet-V7.zip
+Ce document rassemble des fichiers sources d'origine, non modifiés, avec leur chemin d'origine.
+Ne pas coller l'ensemble dans un fichier de code : chaque section représente un fichier individuel.
+Mission : travailler exclusivement sur RacingGame (jeu automobile), son garage et son aperçu catalogue.
+Les fichiers communs sont inclus comme contexte ; ne pas casser les motos ni les autres jeux.
+Conserver leurs interfaces publiques ou créer des modules spécifiques au jeu automobile si nécessaire.
+Les ressources binaires GLB, images et sons, le reste du dépôt et les autres jeux ne sont pas inclus.
+Les modifications doivent être fournies avec les chemins d'origine pour être réintégrées dans le dépôt complet.
+
+INVENTAIRE RESSOURCES BINAIRES (chemins et taille, pas le contenu)
+public/assets/models/sedan_sports.glb — 189920 octets
+public/assets/models/birch_tree_1.glb — 98204 octets
+public/assets/models/pine_tree_3.glb — 131548 octets
+public/assets/models/runner_coin.glb — 32256 octets
+public/assets/models/chess_set/chess_set.bin — 1732220 octets
+public/assets/models/chess_set/textures/chess_set_pieces_black_diff_1k.jpg — 480796 octets
+public/assets/models/chess_set/textures/chess_set_board_arm_1k.jpg — 756404 octets
+public/assets/models/chess_set/textures/chess_set_pieces_black_arm_1k.jpg — 833327 octets
+public/assets/models/chess_set/textures/chess_set_pieces_black_nor_gl_1k.jpg — 421230 octets
+public/assets/models/chess_set/textures/chess_set_pieces_white_diff_1k.jpg — 590948 octets
+public/assets/models/chess_set/textures/chess_set_pieces_white_nor_gl_1k.jpg — 443642 octets
+public/assets/models/chess_set/textures/chess_set_pieces_white_arm_1k.jpg — 841156 octets
+public/assets/models/chess_set/textures/chess_set_board_nor_gl_1k.jpg — 227381 octets
+public/assets/models/chess_set/textures/chess_set_board_diff_1k.jpg — 602985 octets
+public/assets/models/chess_set/chess_set_1k.gltf — 53740 octets
+public/assets/models/athlete.glb — 2930032 octets
+public/assets/models/cone.glb — 29100 octets
+public/assets/models/concept_car.glb — 11778688 octets
+public/assets/models/fish_2.glb — 63620 octets
+public/assets/models/barrel/Barrel_01.bin — 81756 octets
+public/assets/models/barrel/Barrel_01_1k.gltf — 2711 octets
+public/assets/models/barrel/textures/Barrel_01_explosive_arm_1k.jpg — 243594 octets
+public/assets/models/barrel/textures/Barrel_01_explosive_diff_1k.jpg — 179308 octets
+public/assets/models/barrel/textures/Barrel_01_explosive_nor_gl_1k.jpg — 185578 octets
+public/assets/models/bush_1.glb — 21348 octets
+public/assets/models/kart_oopi.glb — 248468 octets
+public/assets/models/motorcycle.glb — 107324 octets
+public/assets/models/building_2.glb — 631096 octets
+public/assets/models/kart_oodi.glb — 243248 octets
+public/assets/models/kart_oobi.glb — 263780 octets
+public/assets/models/fish_1.glb — 70268 octets
+public/assets/models/hatchback_sports.glb — 210092 octets
+public/assets/models/flamingo.glb — 77428 octets
+public/assets/models/streetlight.glb — 135776 octets
+public/assets/models/fish_3.glb — 81508 octets
+public/assets/models/cactus_1.glb — 30312 octets
+public/assets/models/rock_1.glb — 5516 octets
+public/assets/models/paddock_tents.glb — 178252 octets
+public/assets/models/paddock_forest.glb — 200028 octets
+public/assets/models/building_3.glb — 353968 octets
+public/assets/models/kart_ooli.glb — 245644 octets
+public/assets/models/pine_tree_1.glb — 106060 octets
+public/assets/models/race_car.glb — 179560 octets
+public/assets/models/race_future.glb — 185448 octets
+public/assets/models/wheel_racing.glb — 41520 octets
+public/assets/models/palm_tree_1.glb — 100824 octets
+public/assets/models/rock_4.glb — 8884 octets
+public/assets/models/building_4.glb — 426488 octets
+public/assets/models/shark.glb — 77732 octets
+public/assets/aistudio/PHOTO_JEU_882cb344.png — 1177973 octets
+public/assets/aistudio/VOITURE_d212557a.png — 810854 octets
+public/assets/hdri/night_city.hdr — 1820806 octets
+public/assets/hdri/studio.hdr — 1615248 octets
+public/assets/hdri/sunset.hdr — 1190247 octets
+public/assets/hdri/day_sky.hdr — 1435119 octets
+public/assets/.gitkeep — 1 octets
+public/assets/textures/wood/rough.jpg — 691712 octets
+public/assets/textures/wood/nor.jpg — 414945 octets
+public/assets/textures/wood/diff.jpg — 579182 octets
+public/assets/textures/marble/rough.jpg — 91848 octets
+public/assets/textures/marble/nor.jpg — 110230 octets
+public/assets/textures/marble/diff.jpg — 305029 octets
+public/assets/textures/brick/rough.jpg — 391526 octets
+public/assets/textures/brick/nor.jpg — 1121130 octets
+public/assets/textures/brick/diff.jpg — 1032279 octets
+public/assets/textures/sand/rough.jpg — 205159 octets
+public/assets/textures/sand/nor.jpg — 665488 octets
+public/assets/textures/sand/diff.jpg — 490916 octets
+public/assets/textures/rock/rough.jpg — 423974 octets
+public/assets/textures/rock/nor.jpg — 1454589 octets
+public/assets/textures/rock/diff.jpg — 812635 octets
+public/assets/textures/concrete/rough.jpg — 445997 octets
+public/assets/textures/concrete/nor.jpg — 734532 octets
+public/assets/textures/concrete/diff.jpg — 598800 octets
+public/assets/textures/grass/rough.jpg — 362214 octets
+public/assets/textures/grass/nor.jpg — 904956 octets
+public/assets/textures/grass/diff.jpg — 666655 octets
+public/assets/textures/asphalt/rough.jpg — 459197 octets
+public/assets/textures/asphalt/nor.jpg — 832851 octets
+public/assets/textures/asphalt/diff.jpg — 858925 octets
+========================================================================
+FICHIER ORIGINAL : src/components/CatalogItem.tsx
+SHA256 : 9fc52c82efb60d6ecc9259a705fab9ccb00d722bae89c53a21807117873514f8
+========================================================================
+import { useState, type PointerEvent } from 'react';
+import { buzzAudio } from '../core/audio';
+import type { GameDefinition, GameProgress, GameId } from '../core/types';
+
+const icons = import.meta.glob('../assets/gaming-icons/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const fallback: Partial<Record<GameId,string>> = {
+  racing:'🏎️',moto:'🏍️',football:'⚽',tennis:'🎾',pingpong:'🏓',golf:'⛳',
+  bowling:'🎳',flipper:'🕹️',billard:'🎱',candy:'🍬',echecs:'♞',dames:'🔴',
+  oxo:'❌',solitaire:'🃏',puissance4:'🔵',sudoku:'🔢',
+};
+interface CatalogItemProps {
+  game: GameDefinition;
+  progress: GameProgress;
+  onSelect: (game: GameDefinition) => void;
+}
+export function CatalogItem({game,progress,onSelect}:CatalogItemProps){
+  const [failed,setFailed]=useState(false);
+  const src=icons[`../assets/gaming-icons/${game.id}.webp`];
+  const move=(e:PointerEvent<HTMLButtonElement>)=>{
+    if(e.pointerType!=='mouse')return;
+    const r=e.currentTarget.getBoundingClientRect();
+    const x=(e.clientX-r.left)/r.width-.5, y=(e.clientY-r.top)/r.height-.5;
+    e.currentTarget.style.setProperty('--tilt-x',`${-y*13}deg`);
+    e.currentTarget.style.setProperty('--tilt-y',`${x*16}deg`);
+    e.currentTarget.style.setProperty('--shift-x',`${x*8}px`);
+  };
+  const reset=(e:PointerEvent<HTMLButtonElement>)=>{
+    e.currentTarget.style.setProperty('--tilt-x','0deg');
+    e.currentTarget.style.setProperty('--tilt-y','0deg');
+    e.currentTarget.style.setProperty('--shift-x','0px');
+  };
+  return(
+    <button className="gaming-item" type="button"
+      aria-label={`Lancer ${game.name} — niveau ${progress.highestUnlocked}`}
+      onClick={()=>{buzzAudio.click();onSelect(game);}}
+      onPointerEnter={e=>{if(e.pointerType==='mouse')buzzAudio.hover();}}
+      onPointerMove={move} onPointerLeave={reset} onPointerCancel={reset}
+      style={{'--float-delay':`${-(game.index%9)*.54}s`,'--game-glow':game.accentHex} as React.CSSProperties}>
+      <span className="gaming-item-art">
+        <span className="gaming-item-aura" aria-hidden="true"/>
+        <span className="gaming-item-shadow" aria-hidden="true"/>
+        <span className="gaming-item-float">
+          <span className="gaming-item-tilt">
+            {src&&!failed?<img src={src} alt="" draggable={false} loading={game.index<11?'eager':'lazy'} decoding="async" onError={()=>setFailed(true)}/>:<span aria-hidden="true" className="gaming-item-fallback">{fallback[game.id]??'🎮'}</span>}
+          </span>
+        </span>
+      </span>
+      <span className="gaming-item-name">{game.name}</span>
+      <span className="gaming-item-level">{progress.completedLevels.length? `${progress.completedLevels.length}/${game.totalLevels} niveaux`:`Niveau ${progress.highestUnlocked}`}</span>
+    </button>
+  );
+}
+
+--- FIN DU FICHIER : src/components/CatalogItem.tsx ---
+
+========================================================================
+FICHIER ORIGINAL : src/components/GameShell.tsx
+SHA256 : ea72a20c05758babce69b53e8882416bab6c1e7542df3472b35b2d81ccaee290
+========================================================================
+import { useEffect, useState } from 'react';
+import {
+  ArrowLeft,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  HelpCircle,
+  Layers,
+  Lock,
+  Pause,
+  Play,
+  RotateCcw,
+  Trophy,
+  Volume2,
+  VolumeX,
+  X,
+} from 'lucide-react';
+import { buzzAudio } from '../core/audio';
+import { GameDefinition, GameProgress, GameResult, HudState } from '../core/types';
+import { BuzzBoltIcon } from './BuzzBoltIcon';
+
+interface GameShellProps {
+  game: GameDefinition;
+  progress: GameProgress;
+  level: number;
+  paused: boolean;
+  muted: boolean;
+  hud: HudState;
+  result: (GameResult & {
+    coinsEarned: number;
+    isNewBest: boolean;
+    newlyUnlockedRewards: string[];
+  }) | null;
+  onTogglePause: () => void;
+  onToggleMute: () => void;
+  onRestart: () => void;
+  onSelectLevel: (level: number) => void;
+  onExit: () => void;
+  children: React.ReactNode;
+}
+
+export function GameShell({
+  game,
+  progress,
+  level,
+  paused,
+  muted,
+  hud,
+  result,
+  onTogglePause,
+  onToggleMute,
+  onRestart,
+  onSelectLevel,
+  onExit,
+  children,
+}: GameShellProps) {
+  const [showTutorial, setShowTutorial] = useState(false);
+  const [showLevels, setShowLevels] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' || e.key.toLowerCase() === 'p') {
+        if (showTutorial) {
+          setShowTutorial(false);
+        } else if (showLevels) {
+          setShowLevels(false);
+        } else if (!result) {
+          onTogglePause();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onTogglePause, result, showLevels, showTutorial]);
+
+  const formatTimer = (sec: number) => {
+    const s = Math.max(0, Math.ceil(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${m}:${String(r).padStart(2, '0')}`;
+  };
+
+  return (
+    <div className="fixed inset-0 z-40 w-screen h-screen overflow-hidden bg-[#0b1320] text-white select-none">
+      {/* Full-screen 3D game canvas container */}
+      <div className="absolute inset-0 z-0">{children}</div>
+
+      {/* Top-Left ultra-compact HUD strip (solid rgba, NO backdrop-filter over WebGL) */}
+      <div className="pointer-events-none absolute top-2 left-2 sm:top-2.5 sm:left-3 z-20 flex flex-wrap items-center gap-1.5 max-w-[66vw]">
+        <div className="rounded-lg bg-[#08101d]/68 border border-white/12 px-2.5 py-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] leading-tight tabular-nums shadow">
+          <span className="inline-flex items-center gap-1 font-display font-semibold text-white whitespace-nowrap">
+            <BuzzBoltIcon className="w-3 h-3 shrink-0" />
+            {game.name}
+          </span>
+          <span className="text-sky-300 font-mono whitespace-nowrap">N{level}</span>
+          <span className="text-white font-mono whitespace-nowrap">
+            {hud.score.toLocaleString('fr-FR')} pts
+          </span>
+          {hud.secondaryValue !== undefined && (
+            <span className="text-sky-200 font-mono whitespace-nowrap">
+              {hud.secondaryLabel ? `${hud.secondaryLabel} ` : ''}
+              {hud.secondaryValue}
+            </span>
+          )}
+          {hud.timerSeconds !== undefined && (
+            <span
+              className={`font-mono whitespace-nowrap ${
+                hud.timerSeconds <= 10 ? 'text-rose-400 font-semibold' : 'text-amber-300'
+              }`}
+            >
+              {formatTimer(hud.timerSeconds)}
+            </span>
+          )}
+          {hud.lives !== undefined && (
+            <span className="text-rose-300 font-mono whitespace-nowrap">
+              ♥{hud.lives}
+            </span>
+          )}
+          {hud.combo !== undefined && hud.combo > 1 && (
+            <span className="text-emerald-300 font-mono font-semibold whitespace-nowrap">
+              ×{hud.combo}
+            </span>
+          )}
+        </div>
+        {hud.objectiveText && (
+          <div className="hidden md:block rounded-md bg-[#08101d]/58 border border-white/10 px-2 py-0.5 text-[10px] text-sky-100/90 truncate max-w-[260px]">
+            {hud.objectiveText}
+          </div>
+        )}
+      </div>
+
+      {/* Top-Right compact utility icons */}
+      <div className="absolute top-2 right-2 sm:top-2.5 sm:right-3 z-20 flex items-center gap-1">
+        <button
+          type="button"
+          onClick={() => {
+            buzzAudio.click();
+            setShowLevels(true);
+          }}
+          title="Choisir un niveau (1 à 100)"
+          className="h-8 px-2 rounded-lg bg-[#08101d]/68 hover:bg-[#13223b]/90 border border-white/12 text-[11px] font-medium text-white/90 flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+        >
+          <Layers className="w-3.5 h-3.5 text-sky-300" />
+          <span className="hidden sm:inline">{level}/100</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            buzzAudio.click();
+            setShowTutorial(true);
+          }}
+          title="Tutoriel rapide"
+          className="w-8 h-8 rounded-lg bg-[#08101d]/68 hover:bg-[#13223b]/90 border border-white/12 text-white flex items-center justify-center transition-colors cursor-pointer"
+          aria-label="Tutoriel"
+        >
+          <HelpCircle className="w-3.5 h-3.5 text-sky-300" />
+        </button>
+        <button
+          type="button"
+          onClick={onToggleMute}
+          title={muted ? 'Activer le son' : 'Couper le son'}
+          className="w-8 h-8 rounded-lg bg-[#08101d]/68 hover:bg-[#13223b]/90 border border-white/12 text-white flex items-center justify-center transition-colors cursor-pointer"
+          aria-label={muted ? 'Activer le son' : 'Couper le son'}
+        >
+          {muted ? <VolumeX className="w-3.5 h-3.5 text-slate-300" /> : <Volume2 className="w-3.5 h-3.5 text-emerald-300" />}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            buzzAudio.click();
+            onTogglePause();
+          }}
+          title="Pause (P ou Échap)"
+          className="w-8 h-8 rounded-lg bg-[#08101d]/68 hover:bg-[#13223b]/90 border border-white/12 text-white flex items-center justify-center transition-colors cursor-pointer"
+          aria-label={paused ? 'Reprendre' : 'Pause'}
+        >
+          {paused ? <Play className="w-3.5 h-3.5 text-emerald-300" /> : <Pause className="w-3.5 h-3.5 text-white" />}
+        </button>
+      </div>
+
+      {/* Bottom-left small Return button (user requirement) */}
+      <button
+        type="button"
+        onClick={() => {
+          buzzAudio.click();
+          onExit();
+        }}
+        className="absolute bottom-2.5 left-2.5 sm:bottom-3 sm:left-3 z-30 h-7 px-2.5 rounded-md bg-[#08101d]/68 hover:bg-[#13223b]/90 border border-white/15 text-[11px] font-medium text-white/95 flex items-center gap-1 transition-colors cursor-pointer"
+        aria-label="Retour au catalogue"
+      >
+        <ArrowLeft className="w-3 h-3 text-sky-300" />
+        <span>Retour</span>
+      </button>
+
+      {/* Top-center minimal transient status hint */}
+      {hud.statusText && (
+        <div className="pointer-events-none absolute top-11 sm:top-11 left-1/2 -translate-x-1/2 z-20 rounded-md bg-[#08101d]/72 border border-sky-400/25 px-3 py-0.5 text-[11px] font-medium text-sky-100 whitespace-nowrap">
+          {hud.statusText}
+        </div>
+      )}
+
+      {/* Pause Overlay */}
+      {paused && !result && !showTutorial && !showLevels && (
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#060d18]/78 px-4">
+          <div className="w-full max-w-sm rounded-2xl bg-[#101c2f] border border-white/15 p-6 shadow-2xl text-center">
+            <h2 className="font-display text-2xl font-bold text-white">Pause</h2>
+            <p className="mt-1 text-sm text-slate-300">
+              {game.name} · Niveau {level} / 100
+            </p>
+            <div className="mt-6 flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={onTogglePause}
+                className="w-full h-11 rounded-xl bg-[#0077ff] hover:bg-[#0066dd] font-semibold text-sm text-white flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <Play className="w-4 h-4" />
+                Reprendre
+              </button>
+              <button
+                type="button"
+                onClick={onRestart}
+                className="w-full h-11 rounded-xl bg-white/10 hover:bg-white/18 font-medium text-sm text-white flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" />
+                Recommencer le niveau
+              </button>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={level <= 1}
+                  onClick={() => onSelectLevel(level - 1)}
+                  className="flex-1 h-10 rounded-xl bg-white/8 hover:bg-white/15 disabled:opacity-35 text-xs font-medium flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  Niv. préc.
+                </button>
+                <button
+                  type="button"
+                  disabled={level >= 100 || level >= progress.highestUnlocked}
+                  onClick={() => onSelectLevel(level + 1)}
+                  className="flex-1 h-10 rounded-xl bg-white/8 hover:bg-white/15 disabled:opacity-35 text-xs font-medium flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  Niv. suiv.
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowTutorial(true)}
+                className="w-full h-10 rounded-xl bg-white/6 hover:bg-white/14 text-xs font-medium text-sky-200 cursor-pointer"
+              >
+                Voir le tutoriel
+              </button>
+              <button
+                type="button"
+                onClick={onExit}
+                className="w-full h-10 rounded-xl border border-white/15 hover:bg-white/10 text-xs font-medium text-slate-300 cursor-pointer"
+              >
+                Quitter vers le catalogue
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tutorial Overlay */}
+      {showTutorial && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#060d18]/82 px-4">
+          <div className="w-full max-w-md rounded-2xl bg-[#101c2f] border border-white/15 p-6 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-xl font-bold text-white">Tutoriel · {game.name}</h2>
+              <button
+                type="button"
+                onClick={() => setShowTutorial(false)}
+                className="w-8 h-8 rounded-lg hover:bg-white/10 flex items-center justify-center cursor-pointer"
+                aria-label="Fermer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="mt-2 text-sm text-slate-300">{game.shortDescription}</p>
+            <ol className="mt-4 space-y-2.5 text-sm text-slate-100 list-decimal list-inside">
+              {game.tutorialSteps.map((step, i) => (
+                <li key={i} className="leading-relaxed">
+                  {step}
+                </li>
+              ))}
+            </ol>
+            <div className="mt-4 pt-3 border-t border-white/10 text-xs text-sky-300 font-medium">
+              Commandes : {game.controlsSummary}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowTutorial(false)}
+              className="mt-5 w-full h-10 rounded-xl bg-[#0077ff] hover:bg-[#0066dd] font-semibold text-sm text-white cursor-pointer"
+            >
+              Compris
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 100-Level Selector Overlay */}
+      {showLevels && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#060d18]/84 px-4 py-6">
+          <div className="w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl bg-[#101c2f] border border-white/15 p-5 shadow-2xl">
+            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+              <div>
+                <h2 className="font-display text-xl font-bold text-white">{game.name} · 100 niveaux</h2>
+                <p className="text-xs text-slate-300 tabular-nums">
+                  {progress.completedLevels.length} terminés · Débloqué jusqu’au niveau {progress.highestUnlocked}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowLevels(false)}
+                className="w-9 h-9 rounded-lg hover:bg-white/10 flex items-center justify-center cursor-pointer"
+                aria-label="Fermer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="mt-4 grid grid-cols-5 sm:grid-cols-10 gap-2 overflow-y-auto pr-1">
+              {Array.from({ length: 100 }, (_, i) => i + 1).map((lvl) => {
+                const done = progress.completedLevels.includes(lvl);
+                const unlocked = lvl <= progress.highestUnlocked;
+                const active = lvl === level;
+                return (
+                  <button
+                    key={lvl}
+                    type="button"
+                    disabled={!unlocked}
+                    onClick={() => {
+                      buzzAudio.click();
+                      setShowLevels(false);
+                      onSelectLevel(lvl);
+                    }}
+                    className={`h-10 rounded-lg text-xs font-mono font-semibold tabular-nums flex items-center justify-center gap-0.5 transition-colors ${
+                      active
+                        ? 'bg-[#0077ff] text-white ring-2 ring-sky-300 cursor-pointer'
+                        : done
+                          ? 'bg-emerald-600/35 text-emerald-200 border border-emerald-400/40 hover:bg-emerald-600/50 cursor-pointer'
+                          : unlocked
+                            ? 'bg-white/10 text-white hover:bg-white/20 cursor-pointer'
+                            : 'bg-white/4 text-slate-500 cursor-not-allowed'
+                    }`}
+                  >
+                    {done && !active ? <Check className="w-3 h-3" /> : !unlocked ? <Lock className="w-3 h-3" /> : null}
+                    {lvl}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Result / Victory / Defeat Overlay */}
+      {result && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#060d18]/82 px-4">
+          <div className="w-full max-w-sm rounded-2xl bg-[#101c2f] border border-white/15 p-6 shadow-2xl text-center">
+            <div className="mx-auto w-12 h-12 rounded-full flex items-center justify-center bg-white/10">
+              <Trophy className={`w-6 h-6 ${result.won ? 'text-amber-300' : 'text-slate-400'}`} />
+            </div>
+            <h2 className="mt-3 font-display text-2xl font-bold text-white">
+              {result.won ? `Niveau ${level} réussi !` : 'Partie terminée'}
+            </h2>
+            {result.statsLabel && (
+              <p className="mt-1 text-sm text-sky-200">{result.statsLabel}</p>
+            )}
+            <div className="mt-4 py-3 border-y border-white/10 flex justify-around text-center tabular-nums">
+              <div>
+                <div className="text-xs text-slate-400">Score</div>
+                <div className="font-mono text-lg font-bold text-white">{result.score.toLocaleString('fr-FR')}</div>
+              </div>
+              <div>
+                <div className="text-xs text-slate-400">BUZZ Coins</div>
+                <div className="font-mono text-lg font-bold text-amber-300">+{result.coinsEarned}</div>
+              </div>
+            </div>
+            {result.isNewBest && (
+              <p className="mt-3 text-xs font-semibold text-emerald-300">Nouveau record personnel !</p>
+            )}
+            {result.newlyUnlockedRewards.length > 0 && (
+              <div className="mt-3 rounded-xl bg-sky-500/15 border border-sky-400/30 p-2.5 text-xs text-sky-100">
+                Récompense débloquée : {result.newlyUnlockedRewards.join(', ')}
+              </div>
+            )}
+            <div className="mt-5 flex flex-col gap-2.5">
+              {result.won && level < 100 && (
+                <button
+                  type="button"
+                  onClick={() => onSelectLevel(level + 1)}
+                  className="w-full h-11 rounded-xl bg-[#0077ff] hover:bg-[#0066dd] font-semibold text-sm text-white flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  Niveau {level + 1}
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onRestart}
+                className={`w-full h-11 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer ${
+                  result.won && level < 100
+                    ? 'bg-white/10 hover:bg-white/18 text-white'
+                    : 'bg-[#0077ff] hover:bg-[#0066dd] text-white'
+                }`}
+              >
+                <RotateCcw className="w-4 h-4" />
+                Rejouer le niveau {level}
+              </button>
+              <button
+                type="button"
+                onClick={onExit}
+                className="w-full h-10 rounded-xl border border-white/15 hover:bg-white/10 text-xs font-medium text-slate-300 cursor-pointer"
+              >
+                Retour au catalogue
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+--- FIN DU FICHIER : src/components/GameShell.tsx ---
+
+========================================================================
+FICHIER ORIGINAL : src/components/LightTunnel.tsx
+SHA256 : 3e6a10bdb6b22905e44c6d8b82284a2c5a396061af36aa3df7d233946609a337
+========================================================================
+import { useEffect, useRef } from 'react';
+import { buzzAudio } from '../core/audio';
+import { BuzzBoltIcon } from './BuzzBoltIcon';
+
+interface LightTunnelProps { gameName:string; onComplete:()=>void }
+export function LightTunnel({gameName,onComplete}:LightTunnelProps){
+  const complete=useRef(onComplete); complete.current=onComplete;
+  useEffect(()=>{
+    try{buzzAudio.tunnel();}catch{/* Audio unavailable */}
+    const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const timer=window.setTimeout(()=>complete.current(),reduced?150:760);
+    return()=>window.clearTimeout(timer);
+  },[]);
+  return <div className="gaming-tunnel" role="status" aria-label={`Ouverture de ${gameName}`}>
+    <div className="gaming-tunnel-rays" aria-hidden="true"/>
+    <div className="gaming-tunnel-depth" aria-hidden="true">
+      {Array.from({length:10},(_,i)=><span key={i} style={{'--ring-delay':`${i*-.082}s`} as React.CSSProperties}/>)}
+    </div>
+    <div className="gaming-tunnel-center"><BuzzBoltIcon className="gaming-tunnel-bolt"/><p>{gameName}</p></div>
+  </div>;
+}
+
+--- FIN DU FICHIER : src/components/LightTunnel.tsx ---
+
+========================================================================
+FICHIER ORIGINAL : src/components/BuzzBoltIcon.tsx
+SHA256 : 500e253df5a3db76cbb57586393a2402ca0a58ab08f8c5babe84f99cb049c0e4
+========================================================================
+interface BuzzBoltIconProps {
+  className?: string;
+}
+
+export function BuzzBoltIcon({ className = 'w-6 h-6' }: BuzzBoltIconProps) {
+  return (
+    <svg
+      viewBox="0 0 28 32"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="buzzBoltGrad" x1="14" y1="0" x2="14" y2="32" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#00c8ff" />
+          <stop offset="52%" stopColor="#0077ff" />
+          <stop offset="100%" stopColor="#0052d4" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M16.8 1.2L4.2 17.6h8.7L10.4 30.8l13.4-17.2h-8.9L16.8 1.2z"
+        fill="url(#buzzBoltGrad)"
+        stroke="#e0f7ff"
+        strokeWidth="0.9"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+--- FIN DU FICHIER : src/components/BuzzBoltIcon.tsx ---
+
+========================================================================
+FICHIER ORIGINAL : src/components/ProgressionModal.tsx
+SHA256 : 073daa4542684b23ac40e3c2f03122b40d376953f11b3fd81ae901146da8e347
+========================================================================
+import { useState } from 'react';
+import { Award, CheckCircle2, Download, Play, RotateCcw, X } from 'lucide-react';
+import { localBuzz360Adapter } from '../core/buzz360Adapter';
+import { ACTIVE_GAMES_CATALOG, GAME_BY_ID, TOTAL_PLATFORM_LEVELS } from '../core/catalog';
+import { exportProgressJson, getDailyChallenges, getTotalCompletedLevels } from '../core/storage';
+import { BuzzSaveState, GameId } from '../core/types';
+
+interface ProgressionModalProps {
+  save: BuzzSaveState;
+  initialTab: 'daily' | 'progress';
+  onClose: () => void;
+  onLaunchGame: (gameId: GameId, level: number) => void;
+  onResetSave: () => void;
+}
+
+export function ProgressionModal({
+  save,
+  initialTab,
+  onClose,
+  onLaunchGame,
+  onResetSave,
+}: ProgressionModalProps) {
+  const [tab, setTab] = useState<'daily' | 'progress' | 'buzz360'>(initialTab);
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  const dailies = getDailyChallenges(save);
+  const totalCompleted = getTotalCompletedLevels(save);
+  const totalRewards = ACTIVE_GAMES_CATALOG.reduce((sum, g) => sum + g.rewards.length, 0);
+  const socialFeatures = localBuzz360Adapter.getFeatures();
+
+  const handleExport = () => {
+    const json = exportProgressJson(save);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'buzz-gaming-progression.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d1d12]/60 p-4">
+      <div className="w-full max-w-3xl max-h-[86vh] flex flex-col rounded-2xl bg-[#f4faf1] text-[#102116] shadow-2xl border border-[#102116]/12 overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#102116]/10">
+          <div>
+            <h2 className="font-display text-xl font-bold tracking-tight">Progression & BUZZ360</h2>
+            <p className="text-xs text-[#3b5643] tabular-nums">
+              {totalCompleted.toLocaleString('fr-FR')} / {TOTAL_PLATFORM_LEVELS.toLocaleString('fr-FR')} niveaux · {save.coins.toLocaleString('fr-FR')} BUZZ Coins · {save.unlockedRewards.length}/{totalRewards} récompenses
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-9 h-9 rounded-xl hover:bg-[#102116]/8 flex items-center justify-center cursor-pointer"
+            aria-label="Fermer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1 px-6 pt-3 border-b border-[#102116]/10">
+          {[
+            { id: 'daily', label: 'Défis du jour' },
+            { id: 'progress', label: 'Records & Trophées' },
+            { id: 'buzz360', label: 'Intégration BUZZ360' },
+          ].map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id as 'daily' | 'progress' | 'buzz360')}
+              className={`px-3.5 py-2.5 text-sm font-medium border-b-2 transition-colors cursor-pointer whitespace-nowrap ${
+                tab === item.id
+                  ? 'border-[#0077ff] text-[#005fcc]'
+                  : 'border-transparent text-[#3d5745] hover:text-[#102116]'
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+          {tab === 'daily' && (
+            <div className="space-y-3">
+              <p className="text-sm text-[#354f3d]">
+                Trois défis générés chaque jour et sauvegardés localement sur cet appareil.
+              </p>
+              {dailies.map((dc) => {
+                const game = GAME_BY_ID[dc.gameId];
+                return (
+                  <div
+                    key={dc.id}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5 border-b border-[#102116]/10 last:border-b-0"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2 font-semibold text-sm text-[#102116]">
+                        {dc.completed && <CheckCircle2 className="w-4 h-4 text-emerald-600" />}
+                        <span>{dc.title}</span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-[#43604c] tabular-nums">
+                        {game.categoryLabel} · Récompense : +{dc.coinReward} BUZZ Coins
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onLaunchGame(dc.gameId, dc.level);
+                      }}
+                      className="h-9 px-4 rounded-lg bg-[#0077ff] hover:bg-[#0066dd] text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+                    >
+                      <Play className="w-3.5 h-3.5" />
+                      {dc.completed ? 'Rejouer' : 'Lancer'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {tab === 'progress' && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2.5">
+                {ACTIVE_GAMES_CATALOG.map((g) => {
+                  const p = save.games[g.id];
+                  return (
+                    <button
+                      key={g.id}
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onLaunchGame(g.id, p.highestUnlocked);
+                      }}
+                      className="flex items-center justify-between py-2 border-b border-[#102116]/10 text-left hover:text-[#0066dd] transition-colors cursor-pointer"
+                    >
+                      <div>
+                        <div className="text-sm font-semibold">{g.name}</div>
+                        <div className="text-xs text-[#44614d] tabular-nums">
+                          {p.completedLevels.length}/100 niveaux · Record {p.bestScore.toLocaleString('fr-FR')}
+                        </div>
+                      </div>
+                      <span className="text-xs font-mono text-[#0066dd] tabular-nums">
+                        Niv. {p.highestUnlocked}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="pt-2">
+                <h3 className="font-display text-sm font-bold text-[#102116] flex items-center gap-1.5">
+                  <Award className="w-4 h-4 text-[#0077ff]" />
+                  Récompenses débloquées ({save.unlockedRewards.length}/{totalRewards})
+                </h3>
+                <div className="mt-2 text-xs text-[#3f5b47]">
+                  {save.unlockedRewards.length === 0 ? (
+                    <p>Terminez vos premiers niveaux pour débloquer des finitions, véhicules et trophées.</p>
+                  ) : (
+                    <ul className="space-y-1">
+                      {ACTIVE_GAMES_CATALOG.flatMap((g) =>
+                        g.rewards
+                          .filter((r) => save.unlockedRewards.includes(r.id))
+                          .map((r) => (
+                            <li key={r.id}>
+                              <strong className="text-[#102116]">{r.title}</strong> ({g.name}) — {r.description}
+                            </li>
+                          )),
+                      )}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {tab === 'buzz360' && (
+            <div className="space-y-3">
+              <p className="text-sm text-[#354f3d]">
+                BUZZ Gaming est structuré autour de l’adaptateur modulaire <code className="font-mono text-xs">buzz360Adapter.ts</code> pour être branché directement à votre réseau social BUZZ360. Aucun faux classement ni faux utilisateur n’est affiché.
+              </p>
+              <div className="divide-y divide-[#102116]/10">
+                {socialFeatures.map((f) => (
+                  <div key={f.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <div className="font-semibold text-sm text-[#102116]">{f.title}</div>
+                      <p className="text-xs text-[#425f4b]">{f.description}</p>
+                    </div>
+                    <span className="text-xs font-medium text-[#005fcc] whitespace-nowrap shrink-0">
+                      {f.statusLabel}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="px-6 py-3.5 border-t border-[#102116]/10 flex flex-wrap items-center justify-between gap-3 bg-[#ebf5e6]">
+          <button
+            type="button"
+            onClick={handleExport}
+            className="text-xs font-medium text-[#1b3624] hover:text-[#0066dd] flex items-center gap-1.5 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Exporter ma progression (JSON)
+          </button>
+          {!confirmReset ? (
+            <button
+              type="button"
+              onClick={() => setConfirmReset(true)}
+              className="text-xs font-medium text-rose-700 hover:text-rose-800 flex items-center gap-1.5 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              Réinitialiser les données locales
+            </button>
+          ) : (
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-rose-700 font-medium">Confirmer ?</span>
+              <button
+                type="button"
+                onClick={() => {
+                  onResetSave();
+                  setConfirmReset(false);
+                }}
+                className="px-2.5 py-1 rounded bg-rose-700 text-white font-semibold cursor-pointer"
+              >
+                Oui
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmReset(false)}
+                className="px-2.5 py-1 rounded bg-[#102116]/10 text-[#102116] font-medium cursor-pointer"
+              >
+                Annuler
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+--- FIN DU FICHIER : src/components/ProgressionModal.tsx ---
+
+========================================================================
+FICHIER ORIGINAL : src/core/audio.ts
+SHA256 : a84b54310c5a91f1341c6dd110e1fa867ffd5d232680fd8823aa5749a2b03b59
+========================================================================
+class BuzzAudioEngine {
+  private ctx: AudioContext | null = null;
+  private muted = false;
+
+  setMuted(muted: boolean) {
+    this.muted = muted;
+  }
+
+  isMuted() {
+    return this.muted;
+  }
+
+  private ensureContext(): AudioContext | null {
+    if (this.muted) return null;
+    if (typeof window === 'undefined') return null;
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return null;
+      try {
+        this.ctx = new AudioCtx();
+      } catch {
+        return null;
+      }
+    }
+    if (this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    return this.ctx;
+  }
+
+  private tone(
+    freq: number,
+    endFreq: number,
+    duration: number,
+    type: OscillatorType = 'sine',
+    gainPeak = 0.12,
+    delay = 0,
+  ) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (endFreq !== freq) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+    }
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(gainPeak, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  whistle() {
+    this.tone(2360, 2570, 0.13, 'sine', 0.035);
+    this.tone(3100, 2810, 0.09, 'sine', 0.019, 0.012);
+  }
+
+  click() {
+    this.tone(620, 420, 0.06, 'triangle', 0.07);
+  }
+
+  hover() {
+    this.tone(440, 560, 0.04, 'sine', 0.025);
+  }
+
+  tunnel() {
+    this.tone(90, 620, 0.65, 'sawtooth', 0.08);
+    this.tone(180, 980, 0.72, 'sine', 0.09, 0.04);
+    this.tone(880, 1320, 0.28, 'triangle', 0.07, 0.5);
+  }
+
+  hit(strength = 1) {
+    const s = Math.min(1.5, Math.max(0.4, strength));
+    this.tone(240 * s, 95, 0.09, 'triangle', 0.12 * Math.min(1, s));
+  }
+
+  bounce(pitch = 1) {
+    this.tone(360 * pitch, 200 * pitch, 0.07, 'sine', 0.08);
+  }
+
+  coin() {
+    this.tone(987, 987, 0.08, 'sine', 0.09, 0);
+    this.tone(1318, 1318, 0.18, 'sine', 0.1, 0.06);
+  }
+
+  flip() {
+    this.tone(320, 520, 0.055, 'triangle', 0.06);
+  }
+
+  pop(combo = 1) {
+    const mul = Math.min(2, 1 + (combo - 1) * 0.12);
+    this.tone(480 * mul, 740 * mul, 0.1, 'sine', 0.1);
+  }
+
+  crash() {
+    this.tone(160, 42, 0.26, 'sawtooth', 0.14);
+    this.tone(120, 55, 0.22, 'square', 0.07, 0.02);
+  }
+
+  boost() {
+    this.tone(180, 740, 0.28, 'sawtooth', 0.07);
+    this.tone(360, 1080, 0.24, 'sine', 0.07, 0.03);
+  }
+
+  buzz() {
+    this.tone(190, 140, 0.22, 'sawtooth', 0.09);
+  }
+
+  win() {
+    this.tone(523.25, 523.25, 0.12, 'triangle', 0.11, 0);
+    this.tone(659.25, 659.25, 0.12, 'triangle', 0.11, 0.09);
+    this.tone(783.99, 783.99, 0.14, 'triangle', 0.12, 0.18);
+    this.tone(1046.5, 1046.5, 0.32, 'triangle', 0.13, 0.28);
+  }
+
+  lose() {
+    this.tone(349.23, 330, 0.18, 'triangle', 0.1, 0);
+    this.tone(293.66, 261.63, 0.28, 'triangle', 0.1, 0.14);
+  }
+}
+
+export const buzzAudio = new BuzzAudioEngine();
+
+--- FIN DU FICHIER : src/core/audio.ts ---
+
+========================================================================
+FICHIER ORIGINAL : src/core/types.ts
+SHA256 : ddd112b5215bc53744b0d511281d2f03277f9f112f3d41303deaa30b2dcb27f3
+========================================================================
+export type GameCategory = 'sport' | 'strategy' | 'arcade';
+
+export type GameId =
+  // Sport & Simulation (1-10)
+  | 'racing'
+  | 'tennis'
+  | 'football'
+  | 'basket'
+  | 'bowling'
+  | 'billard'
+  | 'golf'
+  | 'pingpong'
+  | 'peche'
+  | 'moto'
+  // Réflexion & Stratégie (11-20)
+  | 'dames'
+  | 'echecs'
+  | 'puissance4'
+  | 'oxo'
+  | 'sudoku'
+  | 'game2048'
+  | 'memory'
+  | 'solitaire'
+  | 'puzzle'
+  | 'labyrinthe'
+  // Arcade & Divertissement (21-30)
+  | 'candy'
+  | 'flipper'
+  | 'snake'
+  | 'runner'
+  | 'cassebriques'
+  | 'bubble'
+  | 'reflexes'
+  | 'quiz'
+  | 'chifoumi'
+  | 'kart';
+
+export interface GameReward {
+  id: string;
+  title: string;
+  unlockLevel: number;
+  kind: 'skin' | 'trophy' | 'theme' | 'vehicle';
+  description: string;
+}
+
+export interface GameDefinition {
+  id: GameId;
+  index: number;
+  name: string;
+  category: GameCategory;
+  categoryLabel: string;
+  shortDescription: string;
+  tutorialSteps: string[];
+  controlsSummary: string;
+  accentHex: string;
+  secondaryHex: string;
+  rewards: GameReward[];
+  hasAI: boolean;
+  totalLevels: number;
+}
+
+export interface GameProgress {
+  gameId: GameId;
+  highestUnlocked: number; // 1..100
+  completedLevels: number[]; // list of completed level numbers
+  bestScore: number;
+  bestLevelScores: Record<number, number>;
+  playCount: number;
+  lastPlayedAt: number | null;
+}
+
+export interface DailyChallenge {
+  id: string;
+  gameId: GameId;
+  title: string;
+  targetScore: number;
+  level: number;
+  coinReward: number;
+  completed: boolean;
+}
+
+export interface BuzzSaveState {
+  version: number;
+  coins: number;
+  muted: boolean;
+  unlockedRewards: string[];
+  games: Record<GameId, GameProgress>;
+  completedDailyDate: string;
+  completedDailyIds: string[];
+}
+
+export interface GameResult {
+  won: boolean;
+  score: number;
+  stars?: 1 | 2 | 3;
+  statsLabel?: string;
+}
+
+export interface HudState {
+  score: number;
+  secondaryLabel?: string;
+  secondaryValue?: string | number;
+  statusText?: string;
+  timerSeconds?: number;
+  lives?: number;
+  maxLives?: number;
+  combo?: number;
+  objectiveText?: string;
+}
+
+export interface GameComponentProps {
+  game: GameDefinition;
+  level: number;
+  paused: boolean;
+  muted: boolean;
+  restartKey: number;
+  onHudChange: (hud: HudState) => void;
+  onFinish: (result: GameResult) => void;
+}
+
+--- FIN DU FICHIER : src/core/types.ts ---
+
+========================================================================
+FICHIER ORIGINAL : src/core/catalog.ts
+SHA256 : 07feecac3e3e5775c5e9bed446e73e72d5ffd73af5c6fcf58464cfcc70b196bc
+========================================================================
+import { GameCategory, GameDefinition, GameId } from './types';
+
+export const CATEGORY_LABELS: Record<'all' | GameCategory, string> = {
+  all: 'Tous',
+  sport: 'Sport',
+  strategy: 'Réflexion',
+  arcade: 'Arcade',
+};
+
+/**
+ * Active curated 16-game catalog requested by BUZZ360 Gaming:
+ * - 10 Très Haute Priorité (jeux phares)
+ * - 6 Haute Priorité
+ * BUZZ Pêche removed; other legacy games temporarily deactivated without deleting their code.
+ */
+export const ACTIVE_GAME_IDS: GameId[] = [
+  // Très haute priorité — Les 10 jeux phares
+  'racing',
+  'moto',
+  'football',
+  'tennis',
+  'pingpong',
+  'golf',
+  'bowling',
+  'flipper',
+  'billard',
+  'candy',
+  // Haute priorité — Les 6 jeux de réflexion
+  'echecs',
+  'dames',
+  'oxo',
+  'solitaire',
+  'puissance4',
+  'sudoku',
+];
+
+export const GAMES_CATALOG: GameDefinition[] = [
+  // === 1-10: SPORT & SIMULATION ===
+  {
+    id: 'racing',
+    index: 1,
+    name: 'BUZZ Racing',
+    category: 'sport',
+    categoryLabel: 'Sport & Simulation',
+    shortDescription: 'Courses automobiles 3D avec dérapages, nitro, adversaires et circuits variés.',
+    tutorialSteps: [
+      'Dirigez le véhicule avec les flèches Gauche/Droite ou A/D (ou boutons tactiles).',
+      'Maintenez Haut ou W pour accélérer et Bas/S pour freiner et déraper.',
+      'Maintenez Espace, N ou Maj pour le NOS (bouton NOS sur mobile). Ctrl pour déraper.',
+      'Terminez la course dans le trio de tête pour débloquer le niveau suivant.',
+    ],
+    controlsSummary: 'Flèches / ZQSD : conduire · Espace : NOS · Ctrl : dérapage',
+    accentHex: '#e11d48',
+    secondaryHex: '#0077ff',
+    hasAI: true,
+    totalLevels: 100,
+    rewards: [
+      { id: 'racing_gt', title: 'Carrosserie GT Cobalt', unlockLevel: 5, kind: 'vehicle', description: 'Finition métallisée cobalt et jantes or.' },
+      { id: 'racing_apex', title: 'Trophée Apex', unlockLevel: 25, kind: 'trophy', description: 'Maître des circuits rapides.' },
+      { id: 'racing_hyper', title: 'Hypercar Éclair', unlockLevel: 60, kind: 'vehicle', description: 'Châssis carbone électrique.' },
+    ],
+  },
+  {
+    id: 'tennis',
+    index: 2,
+    name: 'BUZZ Tennis',
+    category: 'sport',
+    categoryLabel: 'Sport & Simulation',
+    shortDescription: 'Matchs 3D réalistes avec services, revers, smashs et IA progressive.',
+    tutorialSteps: [
+      'Déplacez-vous sur tout votre demi-terrain avec la souris, les flèches, ZQSD ou les boutons tactiles.',
+      'Servez avec Espace, puis frappez à proximité de la balle. F : lift, C : slice, L : lob.',
+      'Approchez du filet pour la volée (V). Une balle haute permet un smash (X ou Maj + Espace).',
+      'Le vent et le revêtement modifient les rebonds. Gagnez le set du niveau ou jouez un match complet.',
+    ],
+    controlsSummary: 'Flèches / ZQSD / Souris : déplacer · Espace : frappe · F/C/L/V/X : autres coups',
+    accentHex: '#c2410c',
+    secondaryHex: '#d9f99d',
+    hasAI: true,
+    totalLevels: 100,
+    rewards: [
+      { id: 'tennis_clay', title: 'Raquette Carbone Pro', unlockLevel: 10, kind: 'skin', description: 'Cordage électrique haute tension.' },
+      { id: 'tennis_slam', title: 'Trophée Grand Chelem', unlockLevel: 50, kind: 'trophy', description: 'Champion des courts.' },
+    ],
+  },
+  {
+    id: 'football',
+    index: 3,
+    name: 'BUZZ Football',
+    category: 'sport',
+    categoryLabel: 'Sport & Simulation',
+    shortDescription: 'Tirs au but et coups francs 3D face à un gardien animé.',
+    tutorialSteps: [
+      'Visez dans la lucarne en glissant ou en déplaçant le curseur.',
+      'Relâchez ou appuyez sur Espace pour tirer avec effet.',
+      'Contournez le mur défensif lors des coups francs.',
+      'Atteignez le nombre de buts requis avant la fin de la série.',
+    ],
+    controlsSummary: 'Glisser / Cliquer et viser : tirer',
+    accentHex: '#15803d',
+    secondaryHex: '#ffffff',
+    hasAI: true,
+    totalLevels: 100,
+    rewards: [
+      { id: 'foot_gold', title: 'Ballon d’Or BUZZ', unlockLevel: 15, kind: 'skin', description: 'Ballon chromé édition finale.' },
+      { id: 'foot_cup', title: 'Coupe Internationale', unlockLevel: 40, kind: 'trophy', description: 'Buteur d’élite.' },
+    ],
+  },
+  {
+    id: 'basket',
+    index: 4,
+    name: 'BUZZ Basket',
+    category: 'sport',
+    categoryLabel: 'Sport & Simulation',
+    shortDescription: 'Terrain parquet réaliste, physique de tir en cloche et défis au panier.',
+    tutorialSteps: [
+      'Ajustez l’angle et la puissance en glissant vers le panier.',
+      'Relâchez pour lancer le ballon avec une courbe parabolique.',
+      'Enchaînez les paniers sans toucher l’arceau (swish) pour des bonus.',
+      'Marquez le score cible avant la fin du chronomètre.',
+    ],
+    controlsSummary: 'Glisser vers le haut / Flèches + Espace : tirer',
+    accentHex: '#ea580c',
+    secondaryHex: '#1e293b',
+    hasAI: false,
+    totalLevels: 100,
+    rewards: [
+      { id: 'basket_fire', title: 'Ballon Flamme Urbaine', unlockLevel: 10, kind: 'skin', description: 'Cuir noir et rainures ambre.' },
+      { id: 'basket_mvp', title: 'Trophée MVP Parquet', unlockLevel: 35, kind: 'trophy', description: 'Précision chirurgicale.' },
+    ],
+  },
+  {
+    id: 'bowling',
+    index: 5,
+    name: 'BUZZ Bowling',
+    category: 'sport',
+    categoryLabel: 'Sport & Simulation',
+    shortDescription: 'Piste en érable verni, physique des 10 quilles et effets de lancer.',
+    tutorialSteps: [
+      'Positionnez la boule sur la piste avec la souris ou les flèches.',
+      'Cliquez et tirez vers l’avant pour régler la puissance et l’effet.',
+      'Visez la poche entre la quille de tête et la quille adjacente pour un strike.',
+      'Atteignez le score objectif sur la série de lancers.',
+    ],
+    controlsSummary: 'Flèches / Souris : position & lancer',
+    accentHex: '#b91c1c',
+    secondaryHex: '#f8fafc',
+    hasAI: false,
+    totalLevels: 100,
+    rewards: [
+      { id: 'bowl_cobalt', title: 'Boule Marbre Cobalt', unlockLevel: 10, kind: 'skin', description: 'Effet de courbe accru.' },
+      { id: 'bowl_perfect', title: 'Trophée 300', unlockLevel: 50, kind: 'trophy', description: 'Maître des strikes.' },
+    ],
+  },
+  {
+    id: 'billard',
+    index: 6,
+    name: 'BUZZ Billard',
+    category: 'sport',
+    categoryLabel: 'Sport & Simulation',
+    shortDescription: 'Table en acajou, billes numérotées, rebonds réalistes et puissance dosée.',
+    tutorialSteps: [
+      'Déplacez la souris autour de la bille blanche pour orienter la queue.',
+      'Maintenez le clic ou le curseur de force pour doser le coup.',
+      'Relâchez pour frapper et empocher toutes les billes de couleur.',
+      'Évitez de mettre la bille blanche dans une poche !',
+    ],
+    controlsSummary: 'Souris : viser · Maintenir clic : puissance',
+    accentHex: '#047857',
+    secondaryHex: '#78350f',
+    hasAI: false,
+    totalLevels: 100,
+    rewards: [
+      { id: 'pool_cloth', title: 'Tapis Bleu Tournoi', unlockLevel: 10, kind: 'theme', description: 'Drap royal de compétition.' },
+      { id: 'pool_master', title: 'Queue Prestige Ébène', unlockLevel: 30, kind: 'skin', description: 'Incrustations nacre et or.' },
+    ],
+  },
+  {
+    id: 'golf',
+    index: 7,
+    name: 'BUZZ Golf',
+    category: 'sport',
+    categoryLabel: 'Sport & Simulation',
+    shortDescription: 'Parcours 3D vallonnés, obstacles, vent et putts de précision.',
+    tutorialSteps: [
+      'Orientez votre tir vers le drapeau avec les flèches ou la souris.',
+      'Ajustez la puissance en maintenant clic ou Espace puis relâchez.',
+      'Évitez le sable (bunkers) et l’eau pour économiser vos coups.',
+      'Entrez la balle dans le trou en moins de coups que le par.',
+    ],
+    controlsSummary: 'Souris / Flèches : viser · Maintenir : puissance',
+    accentHex: '#16a34a',
+    secondaryHex: '#facc15',
+    hasAI: false,
+    totalLevels: 100,
+    rewards: [
+      { id: 'golf_albatross', title: 'Trophée Albatros', unlockLevel: 20, kind: 'trophy', description: 'Longues frappes maîtrisées.' },
+      { id: 'golf_pro', title: 'Club Titane Forgé', unlockLevel: 45, kind: 'skin', description: 'Tête satinée haute précision.' },
+    ],
+  },
+  {
+    id: 'pingpong',
+    index: 8,
+    name: 'BUZZ Ping-Pong',
+    category: 'sport',
+    categoryLabel: 'Sport & Simulation',
+    shortDescription: 'Échanges rapides, raquettes réactives, effets coupés et adversaire IA.',
+    tutorialSteps: [
+      'Déplacez la raquette avec la souris, le doigt ou les flèches.',
+      'Bougez la raquette au moment de l’impact pour donner de l’effet.',
+      'Placez la balle sur les angles opposés pour déborder l’IA.',
+      'Gagnez la manche avant votre adversaire.',
+    ],
+    controlsSummary: 'Souris / Tactile / Flèches : déplacer la raquette',
+    accentHex: '#2563eb',
+    secondaryHex: '#dc2626',
+    hasAI: true,
+    totalLevels: 100,
+    rewards: [
+      { id: 'ping_carbon', title: 'Raquette Éclair Bleu', unlockLevel: 12, kind: 'skin', description: 'Revêtement haute vitesse.' },
+      { id: 'ping_champ', title: 'Trophée Spin Master', unlockLevel: 40, kind: 'trophy', description: 'Roi des réflexes sur table.' },
+    ],
+  },
+  {
+    id: 'peche',
+    index: 9,
+    name: 'BUZZ Pêche',
+    category: 'sport',
+    categoryLabel: 'Sport & Simulation',
+    shortDescription: 'Lac paisible 3D, eau animée, ferrage précis et nombreuses espèces.',
+    tutorialSteps: [
+      'Cliquez ou appuyez sur Espace pour lancer la ligne au bon endroit.',
+      'Surveillez le bouchon : quand il plonge, ferrez immédiatement !',
+      'Maintenez pour mouliner tout en gardant la tension dans la zone verte.',
+      'Atteignez le poids total requis pour passer au niveau suivant.',
+    ],
+    controlsSummary: 'Clic / Espace : lancer, ferrer et mouliner',
+    accentHex: '#0284c7',
+    secondaryHex: '#0d9488',
+    hasAI: false,
+    totalLevels: 100,
+    rewards: [
+      { id: 'fish_gold', title: 'Canne Fibre Dorée', unlockLevel: 10, kind: 'skin', description: 'Équilibrage longue portée.' },
+      { id: 'fish_legend', title: 'Trophée Léviathan', unlockLevel: 35, kind: 'trophy', description: 'Collectionneur des lacs.' },
+    ],
+  },
+  {
+    id: 'moto',
+    index: 10,
+    name: 'BUZZ Moto',
+    category: 'sport',
+    categoryLabel: 'Sport & Simulation',
+    shortDescription: 'Courses de motos 3D, inclinaisons en virage, tremplins et turbo.',
+    tutorialSteps: [
+      'Inclinez votre moto avec Gauche/Droite ou A/D.',
+      'Accélérez avec Haut/Z et maintenez Espace, N ou Maj pour le NOS.',
+      'Passez sur les bandes lumineuses pour gagner de la vitesse.',
+      'Évitez les obstacles et doublez les pilotes rivaux.',
+    ],
+    controlsSummary: 'Flèches / WASD : piloter · Espace : Boost',
+    accentHex: '#0ea5e9',
+    secondaryHex: '#f97316',
+    hasAI: true,
+    totalLevels: 100,
+    rewards: [
+      { id: 'moto_aero', title: 'Carénage Supersonique', unlockLevel: 15, kind: 'vehicle', description: 'Superbike aérodynamique.' },
+      { id: 'moto_gp', title: 'Casque Or GP', unlockLevel: 50, kind: 'trophy', description: 'Vitesse et maîtrise totales.' },
+    ],
+  },
+
+  // === 11-20: RÉFLEXION & STRATÉGIE ===
+  {
+    id: 'dames',
+    index: 11,
+    name: 'BUZZ Dames',
+    category: 'strategy',
+    categoryLabel: 'Réflexion & Stratégie',
+    shortDescription: 'Plateau en bois noble, pions vernis, prises obligatoires et IA évolutive.',
+    tutorialSteps: [
+      'Cliquez sur l’un de vos pions clairs pour afficher les coups valides.',
+      'Cliquez sur une case surlignée pour avancer ou capturer.',
+      'Atteignez la dernière rangée pour promouvoir votre pion en Dame.',
+      'Capturez tous les pions adverses ou bloquez l’IA pour gagner.',
+    ],
+    controlsSummary: 'Clic / Tactile : sélectionner et déplacer',
+    accentHex: '#92400e',
+    secondaryHex: '#fef3c7',
+    hasAI: true,
+    totalLevels: 100,
+    rewards: [
+      { id: 'dames_ebony', title: 'Plateau Ébène & Or', unlockLevel: 10, kind: 'theme', description: 'Finition de maître.' },
+      { id: 'dames_grand', title: 'Trophée Dame Royale', unlockLevel: 40, kind: 'trophy', description: 'Stratège imbattable.' },
+    ],
+  },
+  {
+    id: 'echecs',
+    index: 12,
+    name: 'BUZZ Échecs',
+    category: 'strategy',
+    categoryLabel: 'Réflexion & Stratégie',
+    shortDescription: 'Pièces Staunton sculptées 3D, règles complètes et IA progressive.',
+    tutorialSteps: [
+      'Sélectionnez une pièce blanche pour révéler ses déplacements légaux.',
+      'Jouez en anticipant les menaces sur votre Roi.',
+      'Mettez le Roi adverse échec et mat pour remporter la partie.',
+      'Les niveaux supérieurs proposent des finales corsées et une IA plus forte.',
+    ],
+    controlsSummary: 'Clic / Tactile : déplacer une pièce',
+    accentHex: '#1f2937',
+    secondaryHex: '#d4af37',
+    hasAI: true,
+    totalLevels: 100,
+    rewards: [
+      { id: 'chess_marble', title: 'Échiquier Marbre Bleu', unlockLevel: 10, kind: 'theme', description: 'Veines d’azur et laiton brossé.' },
+      { id: 'chess_gm', title: 'Trophée Grand Maître', unlockLevel: 50, kind: 'trophy', description: 'Excellence tactique.' },
+    ],
+  },
+  {
+    id: 'puissance4',
+    index: 13,
+    name: 'BUZZ Puissance 4',
+    category: 'strategy',
+    categoryLabel: 'Réflexion & Stratégie',
+    shortDescription: 'Grille verticale 3D, jetons rouges et jaunes animés, IA maligne.',
+    tutorialSteps: [
+      'Survolez puis cliquez sur une colonne pour lâcher un jeton.',
+      'Alignez 4 jetons horizontalement, verticalement ou en diagonale.',
+      'Surveillez les alignements adverses pour bloquer l’IA à temps.',
+      'Les niveaux avancés demandent une anticipation plus fine.',
+    ],
+    controlsSummary: 'Clic / Flèches + Espace : lâcher un jeton',
+    accentHex: '#1d4ed8',
+    secondaryHex: '#f59e0b',
+    hasAI: true,
+    totalLevels: 100,
+    rewards: [
+      { id: 'c4_chrome', title: 'Grille Aluminium Brossé', unlockLevel: 15, kind: 'theme', description: 'Structure métallique studio.' },
+      { id: 'c4_tactic', title: 'Trophée Quadruple', unlockLevel: 40, kind: 'trophy', description: 'Roi de la diagonale.' },
+    ],
+  },
+  {
+    id: 'oxo',
+    index: 14,
+    name: 'BUZZ OXO',
+    category: 'strategy',
+    categoryLabel: 'Réflexion & Stratégie',
+    shortDescription: 'Symboles 3D sculptés, choix entre X et O, grilles de 3×3 à 5×5.',
+    tutorialSteps: [
+      'Choisissez votre symbole X ou O avant de lancer la manche.',
+      'Cliquez sur une case libre pour déposer votre sculpture 3D.',
+      'Alignez 3 symboles (ou 4 sur les grandes grilles) pour gagner.',
+      'Affrontez une IA de plus en plus stratège au fil des 100 niveaux.',
+    ],
+    controlsSummary: 'Clic / Tactile : placer votre symbole',
+    accentHex: '#0077ff',
+    secondaryHex: '#eab308',
+    hasAI: true,
+    totalLevels: 100,
+    rewards: [
+      { id: 'oxo_gold', title: 'Symboles Or & Platine', unlockLevel: 12, kind: 'skin', description: 'Finition bijouterie.' },
+      { id: 'oxo_zen', title: 'Trophée Alignement Parfait', unlockLevel: 35, kind: 'trophy', description: 'Précision absolue.' },
+    ],
+  },
+  {
+    id: 'sudoku',
+    index: 15,
+    name: 'BUZZ Sudoku',
+    category: 'strategy',
+    categoryLabel: 'Réflexion & Stratégie',
+    shortDescription: 'Tablette en céramique 3D, grilles valides uniques de 4×4 à 9×9.',
+    tutorialSteps: [
+      'Cliquez sur une case vide de la grille 3D pour la sélectionner.',
+      'Utilisez le clavier numérique (ou la barre en bas) pour inscrire un chiffre.',
+      'Chaque ligne, colonne et sous-bloc doit contenir chaque chiffre une seule fois.',
+      'Activez le mode Notes pour marquer vos hypothèses.',
+    ],
+    controlsSummary: 'Clic : sélectionner · Chiffres : remplir',
+    accentHex: '#0f766e',
+    secondaryHex: '#334155',
+    hasAI: false,
+    totalLevels: 100,
+    rewards: [
+      { id: 'sudoku_jade', title: 'Tablette Jade Studio', unlockLevel: 10, kind: 'theme', description: 'Céramique minérale douce.' },
+      { id: 'sudoku_logic', title: 'Trophée Esprit Logique', unlockLevel: 50, kind: 'trophy', description: 'Maître des grilles.' },
+    ],
+  },
+  {
+    id: 'game2048',
+    index: 16,
+    name: 'BUZZ 2048',
+    category: 'strategy',
+    categoryLabel: 'Réflexion & Stratégie',
+    shortDescription: 'Blocs en relief céramique et métal avec fusions fluides en 3D.',
+    tutorialSteps: [
+      'Glissez ou utilisez les flèches pour faire coulisser tous les blocs.',
+      'Deux blocs identiques qui se rencontrent fusionnent en doublant leur valeur.',
+      'Atteignez la tuile objectif du niveau avant de saturer le plateau.',
+      'Les niveaux avancés introduisent des grilles 5×5 et des cibles exigeantes.',
+    ],
+    controlsSummary: 'Flèches / WASD / Glisser : déplacer les blocs',
+    accentHex: '#d97706',
+    secondaryHex: '#0ea5e9',
+    hasAI: false,
+    totalLevels: 100,
+    rewards: [
+      { id: 'g2048_glass', title: 'Blocs Verre & Laiton', unlockLevel: 10, kind: 'skin', description: 'Reflets ambrés intenses.' },
+      { id: 'g2048_crown', title: 'Trophée 4096', unlockLevel: 40, kind: 'trophy', description: 'Stratège de la fusion.' },
+    ],
+  },
+  {
+    id: 'memory',
+    index: 17,
+    name: 'BUZZ Memory',
+    category: 'strategy',
+    categoryLabel: 'Réflexion & Stratégie',
+    shortDescription: 'Cartes 3D vernies, retournements fluides et mémorisation progressive.',
+    tutorialSteps: [
+      'Cliquez sur deux cartes pour les retourner et révéler leur emblème.',
+      'Si les symboles correspondent, la paire reste visible et rapporte des points.',
+      'Mémorisez les positions pour économiser vos coups et battre le chrono.',
+      'Retrouvez toutes les paires avant la fin des essais.',
+    ],
+    controlsSummary: 'Clic / Tactile : retourner une carte',
+    accentHex: '#4f46e5',
+    secondaryHex: '#06b6d4',
+    hasAI: false,
+    totalLevels: 100,
+    rewards: [
+      { id: 'mem_foil', title: 'Dos de carte Éclair Or', unlockLevel: 10, kind: 'skin', description: 'Dorure géométrique.' },
+      { id: 'mem_mind', title: 'Trophée Mémoire Vive', unlockLevel: 35, kind: 'trophy', description: 'Concentration exemplaire.' },
+    ],
+  },
+  {
+    id: 'solitaire',
+    index: 18,
+    name: 'BUZZ Solitaire',
+    category: 'strategy',
+    categoryLabel: 'Réflexion & Stratégie',
+    shortDescription: 'Tapis feutré émeraude, cartes détaillées et parties gagnables progressives.',
+    tutorialSteps: [
+      'Cliquez sur une carte (ou utilisez le auto-placement) pour la déplacer.',
+      'Empilez les cartes en ordre décroissant en alternant rouge et noir.',
+      'Remplissez les 4 piles de fondation de l’As au Roi par couleur.',
+      'Cliquez sur la pioche en haut à gauche pour révéler de nouvelles cartes.',
+    ],
+    controlsSummary: 'Clic / Double-clic : déplacer ou piocher',
+    accentHex: '#059669',
+    secondaryHex: '#dc2626',
+    hasAI: false,
+    totalLevels: 100,
+    rewards: [
+      { id: 'sol_velvet', title: 'Tapis Velours Saphir', unlockLevel: 10, kind: 'theme', description: 'Table prestige bleu nuit.' },
+      { id: 'sol_royal', title: 'Trophée Patience Royale', unlockLevel: 40, kind: 'trophy', description: 'As de la stratégie.' },
+    ],
+  },
+  {
+    id: 'puzzle',
+    index: 19,
+    name: 'BUZZ Puzzle',
+    category: 'strategy',
+    categoryLabel: 'Réflexion & Stratégie',
+    shortDescription: 'Véritables pièces 3D texturées, biseautées et emboîtables.',
+    tutorialSteps: [
+      'Cliquez et faites glisser les pièces emboîtables vers leur emplacement.',
+      'Relâchez près de la bonne position pour les aimanter avec précision.',
+      'Consultez l’aperçu miniature si vous avez besoin d’un repère.',
+      'Assemblez l’œuvre complète avant la fin du temps imparti.',
+    ],
+    controlsSummary: 'Glisser-déposer : emboîter les pièces',
+    accentHex: '#0284c7',
+    secondaryHex: '#f59e0b',
+    hasAI: false,
+    totalLevels: 100,
+    rewards: [
+      { id: 'puz_frame', title: 'Établi Noyer Verni', unlockLevel: 10, kind: 'theme', description: 'Bois chaud d’atelier.' },
+      { id: 'puz_art', title: 'Trophée Artisan 3D', unlockLevel: 40, kind: 'trophy', description: 'Œil de lynx.' },
+    ],
+  },
+  {
+    id: 'labyrinthe',
+    index: 20,
+    name: 'BUZZ Labyrinthe',
+    category: 'strategy',
+    categoryLabel: 'Réflexion & Stratégie',
+    shortDescription: 'Labyrinthes 3D immersifs avec clés, étoiles et balise de sortie.',
+    tutorialSteps: [
+      'Déplacez la sphère lumineuse avec les flèches ou WASD.',
+      'Ramassez les étoiles et la clé dorée si un portail ferme la sortie.',
+      'Rejoignez le faisceau électrique bleu pour compléter le niveau.',
+      'La taille et les décors évoluent sur les 100 labyrinthes.',
+    ],
+    controlsSummary: 'Flèches / WASD / Pavé tactile : explorer',
+    accentHex: '#10b981',
+    secondaryHex: '#00c2ff',
+    hasAI: false,
+    totalLevels: 100,
+    rewards: [
+      { id: 'maze_sand', title: 'Citadelle de Grès', unlockLevel: 15, kind: 'theme', description: 'Murs sculptés dorés.' },
+      { id: 'maze_explorer', title: 'Trophée Explorateur', unlockLevel: 45, kind: 'trophy', description: 'Sens de l’orientation infaillible.' },
+    ],
+  },
+
+  // === 21-30: ARCADE & DIVERTISSEMENT ===
+  {
+    id: 'candy',
+    index: 21,
+    name: 'BUZZ Candy',
+    category: 'arcade',
+    categoryLabel: 'Arcade & Divertissement',
+    shortDescription: 'Match-3 original en 3D avec gemmes sucrées, combos explosifs et obstacles.',
+    tutorialSteps: [
+      'Cliquez sur deux bonbons adjacents (ou glissez) pour les échanger.',
+      'Alignez 3 bonbons identiques ou plus pour les faire exploser.',
+      'Alignez 4 ou 5 bonbons pour créer des bonbons rayés et éclairs.',
+      'Atteignez l’objectif et brisez la glace avant de manquer de coups.',
+    ],
+    controlsSummary: 'Clic / Glisser : échanger deux bonbons',
+    accentHex: '#ec4899',
+    secondaryHex: '#06b6d4',
+    hasAI: false,
+    totalLevels: 100,
+    rewards: [
+      { id: 'candy_crystal', title: 'Gemmes Cristal Pure', unlockLevel: 12, kind: 'skin', description: 'Éclat translucide accru.' },
+      { id: 'candy_combo', title: 'Trophée Maître Combo', unlockLevel: 50, kind: 'trophy', description: 'Réactions en chaîne parfaites.' },
+    ],
+  },
+  {
+    id: 'flipper',
+    index: 22,
+    name: 'BUZZ Flipper',
+    category: 'arcade',
+    categoryLabel: 'Arcade & Divertissement',
+    shortDescription: 'Cabinet d’arcade 3D incliné, bumpers lumineux, rampes et bille d’acier.',
+    tutorialSteps: [
+      'Maintenez Espace (ou le bouton Lancer) puis relâchez pour propulser la bille.',
+      'Actionnez le batteur gauche avec Gauche/A/Z et le droit avec Droite/D/M.',
+      'Enchaînez les bumpers et cibles pour multiplier votre score.',
+      'Atteignez le score objectif avant de perdre vos billes.',
+    ],
+    controlsSummary: 'A/Gauche & D/Droite : batteurs · Espace : lancer',
+    accentHex: '#f59e0b',
+    secondaryHex: '#00c2ff',
+    hasAI: false,
+    totalLevels: 100,
+    rewards: [
+      { id: 'pin_steel', title: 'Bille Titane Bleue', unlockLevel: 10, kind: 'skin', description: 'Traînée lumineuse froide.' },
+      { id: 'pin_wizard', title: 'Trophée Pinball Wizard', unlockLevel: 40, kind: 'trophy', description: 'Réflexes d’acier.' },
+    ],
+  },
+  {
+    id: 'snake',
+    index: 23,
+    name: 'BUZZ Snake',
+    category: 'arcade',
+    categoryLabel: 'Arcade & Divertissement',
+    shortDescription: 'Serpent articulé 3D aux écailles luisantes dans des jardins et temples.',
+    tutorialSteps: [
+      'Changez de direction avec les flèches, WASD ou le pavé tactile.',
+      'Mangez les pommes rubis et orbes dorés pour grandir et scorer.',
+      'Évitez les murets, les obstacles et votre propre corps.',
+      'Atteignez la longueur cible pour franchir chaque niveau.',
+    ],
+    controlsSummary: 'Flèches / WASD / Glisser : diriger',
+    accentHex: '#10b981',
+    secondaryHex: '#ef4444',
+    hasAI: false,
+    totalLevels: 100,
+    rewards: [
+      { id: 'snake_azure', title: 'Écailles Azur Électrique', unlockLevel: 10, kind: 'skin', description: 'Reflets saphir irisés.' },
+      { id: 'snake_cobra', title: 'Trophée Cobra Royal', unlockLevel: 40, kind: 'trophy', description: 'Agilité exemplaire.' },
+    ],
+  },
+  {
+    id: 'runner',
+    index: 24,
+    name: 'BUZZ Runner',
+    category: 'arcade',
+    categoryLabel: 'Arcade & Divertissement',
+    shortDescription: 'Course 3D dynamique, personnage animé, sauts, glissades et bonus.',
+    tutorialSteps: [
+      'Changez de voie avec Gauche/Droite ou A/D.',
+      'Sautez par-dessus les barrières avec Haut/W/Espace.',
+      'Glissez sous les portiques avec Bas/S.',
+      'Collectez un maximum de BUZZ Coins et atteignez la distance objectif.',
+    ],
+    controlsSummary: 'Flèches / WASD / Glisser : esquiver, sauter, glisser',
+    accentHex: '#0077ff',
+    secondaryHex: '#f59e0b',
+    hasAI: false,
+    totalLevels: 100,
+    rewards: [
+      { id: 'runner_bolt', title: 'Tenue Éclair Sprint', unlockLevel: 10, kind: 'skin', description: 'Armure athlétique bleue.' },
+      { id: 'runner_ultra', title: 'Trophée Ultra Marathon', unlockLevel: 45, kind: 'trophy', description: 'Endurance sans limite.' },
+    ],
+  },
+  {
+    id: 'cassebriques',
+    index: 25,
+    name: 'BUZZ Casse-Briques',
+    category: 'arcade',
+    categoryLabel: 'Arcade & Divertissement',
+    shortDescription: 'Briques 3D biseautées, éclats de particules, bonus et multi-billes.',
+    tutorialSteps: [
+      'Déplacez la raquette courbe avec la souris, le tactile ou les flèches.',
+      'Appuyez sur Espace ou cliquez pour lancer la bille.',
+      'Attrapez les capsules bonus (raquette large, multi-billes, feu).',
+      'Détruisez toutes les briques pour passer à la formation suivante.',
+    ],
+    controlsSummary: 'Souris / Flèches : déplacer · Espace : lancer',
+    accentHex: '#0284c7',
+    secondaryHex: '#f97316',
+    hasAI: false,
+    totalLevels: 100,
+    rewards: [
+      { id: 'brick_plasma', title: 'Raquette Titane', unlockLevel: 10, kind: 'skin', description: 'Finition chromée brossée.' },
+      { id: 'brick_smash', title: 'Trophée Démolition', unlockLevel: 40, kind: 'trophy', description: 'Cent formations brisées.' },
+    ],
+  },
+  {
+    id: 'bubble',
+    index: 26,
+    name: 'BUZZ Bubble',
+    category: 'arcade',
+    categoryLabel: 'Arcade & Divertissement',
+    shortDescription: 'Bulles irisées 3D, trajectoire guidée à rebonds et réactions en chaîne.',
+    tutorialSteps: [
+      'Visez avec la souris ou le doigt en suivant le tracé en pointillés.',
+      'Cliquez ou relâchez pour lancer la bulle.',
+      'Rassemblez 3 bulles ou plus de même couleur pour les éclater.',
+      'Faites chuter les grappes isolées pour nettoyer le plafond.',
+    ],
+    controlsSummary: 'Souris / Tactile : viser et tirer',
+    accentHex: '#0ea5e9',
+    secondaryHex: '#ec4899',
+    hasAI: false,
+    totalLevels: 100,
+    rewards: [
+      { id: 'bub_pearl', title: 'Bulles Nacre Irisée', unlockLevel: 12, kind: 'skin', description: 'Éclat opalescent.' },
+      { id: 'bub_chain', title: 'Trophée Cascade', unlockLevel: 35, kind: 'trophy', description: 'Précision aux rebonds.' },
+    ],
+  },
+  {
+    id: 'reflexes',
+    index: 27,
+    name: 'BUZZ Réflexes',
+    category: 'arcade',
+    categoryLabel: 'Arcade & Divertissement',
+    shortDescription: 'Cibles lumineuses 3D, vitesse foudroyante, leurres et combos.',
+    tutorialSteps: [
+      'Frappez immédiatement les cibles bleu électrique dès qu’elles s’élèvent.',
+      'Ne touchez jamais les cibles rouges (leurres).',
+      'Enchaînez rapidement pour faire monter le multiplicateur de combo.',
+      'Atteignez le score cible avant la fin du chronomètre.',
+    ],
+    controlsSummary: 'Clic / Tactile : frapper les cibles bleues',
+    accentHex: '#0077ff',
+    secondaryHex: '#ef4444',
+    hasAI: false,
+    totalLevels: 100,
+    rewards: [
+      { id: 'ref_chrome', title: 'Dôme Studio Argent', unlockLevel: 10, kind: 'theme', description: 'Reflets brossés haute netteté.' },
+      { id: 'ref_flash', title: 'Trophée Éclair Pur', unlockLevel: 40, kind: 'trophy', description: 'Réactivité hors pair.' },
+    ],
+  },
+  {
+    id: 'quiz',
+    index: 28,
+    name: 'BUZZ Quiz',
+    category: 'arcade',
+    categoryLabel: 'Arcade & Divertissement',
+    shortDescription: 'Plateau télévisé 3D, projecteurs animés, buzzers et 8 thématiques.',
+    tutorialSteps: [
+      'Lisez attentivement la question affichée au centre du plateau.',
+      'Répondez vite en cliquant sur A, B, C ou D (ou touches 1 à 4).',
+      'Les bonnes réponses rapides augmentent votre multiplicateur.',
+      'Atteignez le score requis sur la manche pour avancer.',
+    ],
+    controlsSummary: 'Clic / Touches 1–4 : choisir la réponse',
+    accentHex: '#0284c7',
+    secondaryHex: '#facc15',
+    hasAI: false,
+    totalLevels: 100,
+    rewards: [
+      { id: 'quiz_gold', title: 'Pupitre Finaliste Or', unlockLevel: 10, kind: 'theme', description: 'Lumières chaleureuses de finale.' },
+      { id: 'quiz_genius', title: 'Trophée Champion TV', unlockLevel: 50, kind: 'trophy', description: 'Culture générale d’exception.' },
+    ],
+  },
+  {
+    id: 'chifoumi',
+    index: 29,
+    name: 'BUZZ Chifoumi',
+    category: 'arcade',
+    categoryLabel: 'Arcade & Divertissement',
+    shortDescription: 'Mains 3D articulées et animées dans une arène de duel stratégique.',
+    tutorialSteps: [
+      'Choisissez Pierre, Feuille ou Ciseaux avant la fin du décompte.',
+      'La Pierre bat les Ciseaux, les Ciseaux battent la Feuille, la Feuille bat la Pierre.',
+      'Observez les tendances de l’IA pour anticiper ses coups.',
+      'Remportez la manche pour valider le niveau.',
+    ],
+    controlsSummary: 'Clic / Touches 1–3 : Pierre, Feuille, Ciseaux',
+    accentHex: '#0ea5e9',
+    secondaryHex: '#e11d48',
+    hasAI: true,
+    totalLevels: 100,
+    rewards: [
+      { id: 'chi_bronze', title: 'Sculpture Bronze Satiné', unlockLevel: 10, kind: 'skin', description: 'Mains sculptées bronze.' },
+      { id: 'chi_oracle', title: 'Trophée Mentaliste', unlockLevel: 35, kind: 'trophy', description: 'Instinct redoutable.' },
+    ],
+  },
+  {
+    id: 'kart',
+    index: 30,
+    name: 'BUZZ Kart',
+    category: 'arcade',
+    categoryLabel: 'Arcade & Divertissement',
+    shortDescription: 'Courses de karts colorés 3D, dérapages, boîtes bonus et adversaires.',
+    tutorialSteps: [
+      'Conduisez avec les flèches ou WASD (ou boutons tactiles).',
+      'Passez dans les caisses lumineuses pour récupérer un bonus (Turbo, Bouclier, Onde).',
+      'Activez votre bonus avec Espace et utilisez les rampes de vitesse.',
+      'Terminez devant les rivaux pour débloquer la course suivante.',
+    ],
+    controlsSummary: 'Flèches / WASD : conduire · Espace : Bonus',
+    accentHex: '#ea580c',
+    secondaryHex: '#00c2ff',
+    hasAI: true,
+    totalLevels: 100,
+    rewards: [
+      { id: 'kart_turbo', title: 'Kart Turbo Azur', unlockLevel: 10, kind: 'vehicle', description: 'Double échappement chromé.' },
+      { id: 'kart_king', title: 'Trophée Roi du Circuit', unlockLevel: 50, kind: 'trophy', description: 'Champion incontesté.' },
+    ],
+  },
+];
+
+export const GAME_BY_ID: Record<GameId, GameDefinition> = GAMES_CATALOG.reduce(
+  (acc, game) => {
+    acc[game.id] = game;
+    return acc;
+  },
+  {} as Record<GameId, GameDefinition>,
+);
+
+/** Curated active games shown in the catalog, daily challenges, and progression view. */
+export const ACTIVE_GAMES_CATALOG: GameDefinition[] = ACTIVE_GAME_IDS
+  .map((id) => GAME_BY_ID[id])
+  .filter((g): g is GameDefinition => Boolean(g));
+
+export const TOTAL_PLATFORM_LEVELS = ACTIVE_GAMES_CATALOG.reduce((sum, g) => sum + g.totalLevels, 0);
+
+--- FIN DU FICHIER : src/core/catalog.ts ---
+
+========================================================================
+FICHIER ORIGINAL : src/core/storage.ts
+SHA256 : e0f2e47c2cef9b00f3c95ee6757aaf5cea5001e75017f04e2730de7c4cecca2f
+========================================================================
+import { ACTIVE_GAMES_CATALOG, GAMES_CATALOG } from './catalog';
+import { BuzzSaveState, DailyChallenge, GameId, GameProgress } from './types';
+
+const STORAGE_KEY = 'buzz_gaming_save_v1';
+
+function getTodayKey(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function createEmptyProgress(gameId: GameId): GameProgress {
+  return {
+    gameId,
+    highestUnlocked: 1,
+    completedLevels: [],
+    bestScore: 0,
+    bestLevelScores: {},
+    playCount: 0,
+    lastPlayedAt: null,
+  };
+}
+
+export function createDefaultSave(): BuzzSaveState {
+  const games = {} as Record<GameId, GameProgress>;
+  for (const g of GAMES_CATALOG) {
+    games[g.id] = createEmptyProgress(g.id);
+  }
+  return {
+    version: 1,
+    coins: 0,
+    muted: false,
+    unlockedRewards: [],
+    games,
+    completedDailyDate: getTodayKey(),
+    completedDailyIds: [],
+  };
+}
+
+export function loadSaveState(): BuzzSaveState {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return createDefaultSave();
+    const parsed = JSON.parse(raw) as Partial<BuzzSaveState>;
+    const base = createDefaultSave();
+    base.coins = typeof parsed.coins === 'number' ? parsed.coins : 0;
+    base.muted = typeof parsed.muted === 'boolean' ? parsed.muted : false;
+    base.unlockedRewards = Array.isArray(parsed.unlockedRewards) ? parsed.unlockedRewards : [];
+    const today = getTodayKey();
+    if (parsed.completedDailyDate === today && Array.isArray(parsed.completedDailyIds)) {
+      base.completedDailyDate = today;
+      base.completedDailyIds = parsed.completedDailyIds;
+    } else {
+      base.completedDailyDate = today;
+      base.completedDailyIds = [];
+    }
+    if (parsed.games && typeof parsed.games === 'object') {
+      for (const g of GAMES_CATALOG) {
+        const stored = parsed.games[g.id];
+        if (stored) {
+          base.games[g.id] = {
+            gameId: g.id,
+            highestUnlocked: Math.min(100, Math.max(1, Number(stored.highestUnlocked) || 1)),
+            completedLevels: Array.isArray(stored.completedLevels)
+              ? Array.from(new Set(stored.completedLevels.filter((n) => n >= 1 && n <= 100))).sort((a, b) => a - b)
+              : [],
+            bestScore: Number(stored.bestScore) || 0,
+            bestLevelScores: stored.bestLevelScores && typeof stored.bestLevelScores === 'object' ? stored.bestLevelScores : {},
+            playCount: Number(stored.playCount) || 0,
+            lastPlayedAt: typeof stored.lastPlayedAt === 'number' ? stored.lastPlayedAt : null,
+          };
+        }
+      }
+    }
+    return base;
+  } catch {
+    return createDefaultSave();
+  }
+}
+
+export function saveSaveState(state: BuzzSaveState): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota errors silently
+  }
+}
+
+export interface FinishUpdateResult {
+  nextState: BuzzSaveState;
+  coinsEarned: number;
+  isNewBest: boolean;
+  newlyUnlockedRewards: string[];
+  dailyCompletedId: string | null;
+}
+
+export function recordGameOutcome(
+  current: BuzzSaveState,
+  gameId: GameId,
+  level: number,
+  score: number,
+  won: boolean,
+): FinishUpdateResult {
+  const next: BuzzSaveState = {
+    ...current,
+    unlockedRewards: [...current.unlockedRewards],
+    completedDailyIds: [...current.completedDailyIds],
+    games: { ...current.games },
+  };
+  const prog: GameProgress = {
+    ...next.games[gameId],
+    completedLevels: [...next.games[gameId].completedLevels],
+    bestLevelScores: { ...next.games[gameId].bestLevelScores },
+  };
+
+  prog.playCount += 1;
+  prog.lastPlayedAt = Date.now();
+  const isNewBest = score > prog.bestScore;
+  if (isNewBest) {
+    prog.bestScore = score;
+  }
+  const prevLvlScore = prog.bestLevelScores[level] || 0;
+  if (score > prevLvlScore) {
+    prog.bestLevelScores[level] = score;
+  }
+
+  let coinsEarned = won ? 20 + Math.floor(level * 1.5) : Math.min(10, Math.floor(score / 100));
+  const newlyUnlockedRewards: string[] = [];
+
+  if (won) {
+    if (!prog.completedLevels.includes(level)) {
+      prog.completedLevels.push(level);
+      prog.completedLevels.sort((a, b) => a - b);
+      coinsEarned += 15;
+    }
+    if (level >= prog.highestUnlocked && level < 100) {
+      prog.highestUnlocked = level + 1;
+    }
+    const gameDef = GAMES_CATALOG.find((g) => g.id === gameId);
+    if (gameDef) {
+      for (const reward of gameDef.rewards) {
+        if (prog.completedLevels.length >= reward.unlockLevel && !next.unlockedRewards.includes(reward.id)) {
+          next.unlockedRewards.push(reward.id);
+          newlyUnlockedRewards.push(reward.title);
+          coinsEarned += 50;
+        }
+      }
+    }
+  }
+
+  // Check daily challenges
+  let dailyCompletedId: string | null = null;
+  const dailies = getDailyChallenges(next);
+  for (const dc of dailies) {
+    if (!dc.completed && dc.gameId === gameId && (won || score >= dc.targetScore)) {
+      if (!next.completedDailyIds.includes(dc.id)) {
+        next.completedDailyIds.push(dc.id);
+        coinsEarned += dc.coinReward;
+        dailyCompletedId = dc.id;
+      }
+    }
+  }
+
+  next.coins += coinsEarned;
+  next.games[gameId] = prog;
+  saveSaveState(next);
+
+  return {
+    nextState: next,
+    coinsEarned,
+    isNewBest,
+    newlyUnlockedRewards,
+    dailyCompletedId,
+  };
+}
+
+export function getTotalCompletedLevels(state: BuzzSaveState): number {
+  return ACTIVE_GAMES_CATALOG.reduce((sum, g) => sum + (state.games[g.id]?.completedLevels.length ?? 0), 0);
+}
+
+export function getDailyChallenges(state: BuzzSaveState): DailyChallenge[] {
+  const today = getTodayKey();
+  const seed = today.split('-').reduce((acc, part) => acc * 31 + Number(part), 7);
+  const picked: DailyChallenge[] = [];
+  const usedIndices = new Set<number>();
+
+  for (let i = 0; i < 3; i++) {
+    let idx = (seed + i * 5) % ACTIVE_GAMES_CATALOG.length;
+    while (usedIndices.has(idx)) {
+      idx = (idx + 1) % ACTIVE_GAMES_CATALOG.length;
+    }
+    usedIndices.add(idx);
+    const game = ACTIVE_GAMES_CATALOG[idx];
+    const targetLevel = Math.min(100, Math.max(1, state.games[game.id].highestUnlocked));
+    const targetScore = 250 + i * 150 + targetLevel * 20;
+    const id = `${today}_${game.id}`;
+    picked.push({
+      id,
+      gameId: game.id,
+      title: `Réussir le niveau ${targetLevel} de ${game.name}`,
+      targetScore,
+      level: targetLevel,
+      coinReward: 80 + i * 30,
+      completed: state.completedDailyDate === today && state.completedDailyIds.includes(id),
+    });
+  }
+  return picked;
+}
+
+export function exportProgressJson(state: BuzzSaveState): string {
+  return JSON.stringify(state, null, 2);
+}
+
+export function importProgressJson(json: string): BuzzSaveState | null {
+  try {
+    const parsed = JSON.parse(json) as Partial<BuzzSaveState>;
+    if (!parsed || typeof parsed !== 'object' || !parsed.games) return null;
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+    return loadSaveState();
+  } catch {
+    return null;
+  }
+}
+
+export function resetAllProgress(): BuzzSaveState {
+  const fresh = createDefaultSave();
+  saveSaveState(fresh);
+  return fresh;
+}
+
+--- FIN DU FICHIER : src/core/storage.ts ---
+
+========================================================================
+FICHIER ORIGINAL : src/core/levelConfig.ts
+SHA256 : 0771c6e6a8a936aedee6da26a084743b331393b52f3257d447f171c50d458e49
+========================================================================
+/**
+ * Générateur paramétrique déterministe pour 100 niveaux progressifs par jeu (3 000 niveaux).
+ * Utilisé par l'ensemble des 30 moteurs de jeu pour faire évoluer réellement la difficulté,
+ * les décors, la vitesse, l'IA et les objectifs.
+ */
+export interface LevelCurve {
+  level: number; // 1..100
+  t: number; // 0..1 progression normalisée
+  tier: number; // 1..5 paliers visuels/thématiques
+  aiSkill: number; // 0.18..0.97
+  speedMul: number; // 1.0..2.2
+  targetScore: number;
+  timeLimitSec: number;
+  seed: number;
+}
+
+export function getLevelCurve(level: number, gameSalt = 1): LevelCurve {
+  const clamped = Math.min(100, Math.max(1, Math.floor(level)));
+  const t = (clamped - 1) / 99;
+  const tier = Math.min(5, Math.floor((clamped - 1) / 20) + 1);
+  return {
+    level: clamped,
+    t,
+    tier,
+    aiSkill: 0.18 + t * 0.79,
+    speedMul: 1 + t * 1.15,
+    targetScore: 150 + clamped * 45 + Math.floor(t * t * 600),
+    timeLimitSec: Math.max(30, 120 - Math.floor(t * 50)),
+    seed: (clamped * 2654435761 + gameSalt * 1013904223) >>> 0,
+  };
+}
+
+export function seededRand(seed: number): () => number {
+  let s = seed >>> 0 || 1;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let r = Math.imul(s ^ (s >>> 15), 1 | s);
+    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+--- FIN DU FICHIER : src/core/levelConfig.ts ---
+
+========================================================================
+FICHIER ORIGINAL : src/core/buzz360Adapter.ts
+SHA256 : 7cbf03aeb81de222f75374cf88d3aa8d5fc33cf0fc567fb816b68660e09f6456
+========================================================================
+import { BuzzSaveState, GameId } from './types';
+
+export interface Buzz360FeatureStatus {
+  id: string;
+  title: string;
+  description: string;
+  mode: 'local' | 'ready';
+  statusLabel: string;
+}
+
+/**
+ * Interface d'intégration modulaire pour le futur réseau social BUZZ360.
+ * Aucun faux utilisateur ni faux classement mondial n'est généré localement.
+ * Remplacez ces méthodes par des appels API/WebSocket lors de la connexion à BUZZ360.
+ */
+export interface Buzz360SocialAdapter {
+  readonly isConnected: boolean;
+  getFeatures(): Buzz360FeatureStatus[];
+  syncProgress(state: BuzzSaveState): Promise<{ ok: boolean; mode: 'local' | 'remote' }>;
+  submitScore(gameId: GameId, level: number, score: number): Promise<void>;
+  requestFriendInvite(gameId: GameId): Promise<{ shareText: string }>;
+}
+
+export const localBuzz360Adapter: Buzz360SocialAdapter = {
+  isConnected: false,
+
+  getFeatures() {
+    return [
+      {
+        id: 'daily',
+        title: 'Défis quotidiens',
+        description: 'Trois objectifs renouvelés chaque jour et enregistrés sur cet appareil.',
+        mode: 'local',
+        statusLabel: 'Actif en local',
+      },
+      {
+        id: 'trophies',
+        title: 'Trophées & récompenses',
+        description: 'Débloquez des finitions, véhicules et trophées grâce aux BUZZ Coins et niveaux réussis.',
+        mode: 'local',
+        statusLabel: 'Actif en local',
+      },
+      {
+        id: 'sync',
+        title: 'Sauvegarde sur compte BUZZ360',
+        description: 'Exportation JSON prête ; la synchronisation cloud sera branchée au compte utilisateur.',
+        mode: 'ready',
+        statusLabel: 'Prêt pour intégration',
+      },
+      {
+        id: 'leaderboards',
+        title: 'Classements mondiaux & amis',
+        description: 'Structure de soumission des scores prête pour le serveur BUZZ360 (aucun faux classement).',
+        mode: 'ready',
+        statusLabel: 'Prêt pour intégration',
+      },
+      {
+        id: 'tournaments',
+        title: 'Tournois & multijoueur',
+        description: 'Hooks d’invitations et de rooms prêts pour une connexion temps réel.',
+        mode: 'ready',
+        statusLabel: 'Prêt pour intégration',
+      },
+    ];
+  },
+
+  async syncProgress() {
+    return { ok: true, mode: 'local' };
+  },
+
+  async submitScore() {
+    // Point d'extension pour l'API BUZZ360
+  },
+
+  async requestFriendInvite(gameId: GameId) {
+    const url = typeof window !== 'undefined' ? `${window.location.origin}/#game=${gameId}` : '';
+    return {
+      shareText: `Rejoins-moi sur BUZZ Gaming : ${url}`,
+    };
+  },
+};
+
+--- FIN DU FICHIER : src/core/buzz360Adapter.ts ---
+
+========================================================================
+FICHIER ORIGINAL : src/App.tsx
+SHA256 : b891482b1d2ae6b390335b166e588c9f8272911674c48271209591b0c39813a5
+========================================================================
+import { Suspense, useCallback, useMemo, useState } from 'react';
+import { Search, Volume2, VolumeX, Trophy, Coins, CalendarDays, X } from 'lucide-react';
+import { BuzzBoltIcon } from './components/BuzzBoltIcon';
+import { CatalogItem } from './components/CatalogItem';
+import { GameShell } from './components/GameShell';
+import { LightTunnel } from './components/LightTunnel';
+import { ProgressionModal } from './components/ProgressionModal';
+import { buzzAudio } from './core/audio';
+import { ACTIVE_GAMES_CATALOG, GAME_BY_ID, TOTAL_PLATFORM_LEVELS } from './core/catalog';
+import {
+  getTotalCompletedLevels,
+  loadSaveState,
+  recordGameOutcome,
+  resetAllProgress,
+  saveSaveState,
+} from './core/storage';
+import { BuzzSaveState, GameCategory, GameDefinition, GameId, GameResult, HudState } from './core/types';
+import { GAME_COMPONENTS } from './games/registry';
+
+export default function App() {
+  const [save, setSave] = useState<BuzzSaveState>(() => {
+    const s = loadSaveState();
+    buzzAudio.setMuted(s.muted);
+    return s;
+  });
+
+  const [category, setCategory] = useState<'all' | GameCategory>('all');
+  const [search, setSearch] = useState('');
+  const [modalTab, setModalTab] = useState<'daily' | 'progress' | null>(null);
+
+  // Launch tunnel & active game state
+  const [launchingGame, setLaunchingGame] = useState<{ game: GameDefinition; level: number } | null>(null);
+  const [activeGame, setActiveGame] = useState<{ game: GameDefinition; level: number } | null>(null);
+  const [paused, setPaused] = useState(false);
+  const [restartKey, setRestartKey] = useState(0);
+  const [hud, setHud] = useState<HudState>({ score: 0 });
+  const [result, setResult] = useState<
+    (GameResult & {
+      coinsEarned: number;
+      isNewBest: boolean;
+      newlyUnlockedRewards: string[];
+    }) | null
+  >(null);
+
+  const filteredGames = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return ACTIVE_GAMES_CATALOG.filter((g) => {
+      if (category !== 'all' && g.category !== category) return false;
+      if (q && !g.name.toLowerCase().includes(q) && !g.shortDescription.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+  }, [category, search]);
+
+  const totalCompleted = useMemo(() => getTotalCompletedLevels(save), [save]);
+
+  const handleToggleMute = useCallback(() => {
+    setSave((prev) => {
+      const next = { ...prev, muted: !prev.muted };
+      buzzAudio.setMuted(next.muted);
+      saveSaveState(next);
+      return next;
+    });
+  }, []);
+
+  const handleLaunchGame = useCallback(
+    (gameId: GameId, level?: number) => {
+      const game = GAME_BY_ID[gameId];
+      const targetLevel = level ?? save.games[gameId].highestUnlocked;
+      setModalTab(null);
+      setPaused(false);
+      setResult(null);
+      setHud({ score: 0 });
+      setLaunchingGame({ game, level: targetLevel });
+    },
+    [save.games],
+  );
+
+  const handleTunnelComplete = useCallback(() => {
+    if (launchingGame) {
+      setActiveGame(launchingGame);
+      setLaunchingGame(null);
+      setRestartKey((k) => k + 1);
+    }
+  }, [launchingGame]);
+
+  const handleExitGame = useCallback(() => {
+    setActiveGame(null);
+    setPaused(false);
+    setResult(null);
+  }, []);
+
+  const handleRestart = useCallback(() => {
+    setPaused(false);
+    setResult(null);
+    setHud({ score: 0 });
+    setRestartKey((k) => k + 1);
+  }, []);
+
+  const handleSelectLevel = useCallback((lvl: number) => {
+    setActiveGame((prev) => (prev ? { ...prev, level: lvl } : null));
+    setPaused(false);
+    setResult(null);
+    setHud({ score: 0 });
+    setRestartKey((k) => k + 1);
+  }, []);
+
+  const handleFinish = useCallback(
+    (gameRes: GameResult) => {
+      if (!activeGame) return;
+      const update = recordGameOutcome(
+        save,
+        activeGame.game.id,
+        activeGame.level,
+        gameRes.score,
+        gameRes.won,
+      );
+      setSave(update.nextState);
+      setResult({
+        ...gameRes,
+        coinsEarned: update.coinsEarned,
+        isNewBest: update.isNewBest,
+        newlyUnlockedRewards: update.newlyUnlockedRewards,
+      });
+    },
+    [activeGame, save],
+  );
+
+  const handleResetSave = useCallback(() => {
+    const fresh = resetAllProgress();
+    buzzAudio.setMuted(fresh.muted);
+    setSave(fresh);
+  }, []);
+
+  const ActiveGameComponent = activeGame ? GAME_COMPONENTS[activeGame.game.id] : null;
+
+  return (
+    <div className="gaming-home min-h-screen flex flex-col">
+      <header className="gaming-header">
+        <button type="button" className="gaming-brand" aria-label="BUZZ Gaming, accueil"
+          onClick={()=>{setCategory('all');setSearch('');window.scrollTo({top:0,behavior:'smooth'});}}>
+          <span className="gaming-brand-orbit"><BuzzBoltIcon className="gaming-brand-bolt"/></span>
+          <span>BUZZ <strong>Gaming</strong></span>
+        </button>
+        <div className="gaming-header-actions">
+          <button type="button" onClick={handleToggleMute} className="gaming-icon-button"
+            aria-label={save.muted?'Activer le son':'Couper le son'}>
+            {save.muted?<VolumeX size={19}/>:<Volume2 size={19}/>}
+          </button>
+          <button type="button" onClick={()=>{buzzAudio.click();setModalTab('progress');}} className="gaming-header-action" aria-label="Progression">
+            <Trophy size={18}/><span>Progression</span>
+          </button>
+          <button type="button" onClick={()=>{buzzAudio.click();setModalTab('daily');}} className="gaming-daily" aria-label="Défis du jour">
+            <CalendarDays size={18}/><span>Défis du jour</span>
+          </button>
+        </div>
+      </header>
+
+      <main className="gaming-main flex-1">
+        <section className="gaming-intro">
+          <div className="gaming-intro-copy">
+            <h1>Choisis ton <span>jeu.</span></h1>
+            <p>{ACTIVE_GAMES_CATALOG.length} jeux 3D · {TOTAL_PLATFORM_LEVELS.toLocaleString('fr-FR')} niveaux à découvrir</p>
+          </div>
+          <div className="gaming-stats" aria-label="Ta progression">
+            <button type="button" onClick={()=>setModalTab('progress')}>
+              <Trophy size={21}/><span><b>{totalCompleted.toLocaleString('fr-FR')}<small> / {TOTAL_PLATFORM_LEVELS.toLocaleString('fr-FR')}</small></b><small>Niveaux terminés</small></span>
+            </button>
+            <span className="gaming-stat-divider" aria-hidden="true"/>
+            <button type="button" onClick={()=>setModalTab('progress')}>
+              <Coins size={21}/><span><b>{save.coins.toLocaleString('fr-FR')}</b><small>BUZZ Coins</small></span>
+            </button>
+          </div>
+        </section>
+
+        <div className="gaming-toolbar">
+          <nav className="gaming-filters" aria-label="Catégories de jeux">
+            {([{id:'all',label:'Tous les jeux'},{id:'sport',label:'Sport'},{id:'strategy',label:'Réflexion'},{id:'arcade',label:'Arcade'}] as const).map(item=>(
+              <button type="button" key={item.id} aria-pressed={category===item.id}
+                onClick={()=>{buzzAudio.click();setCategory(item.id);}}
+                className={category===item.id?'is-active':''}>{item.label}</button>
+            ))}
+          </nav>
+          <label className="gaming-search">
+            <Search size={18} aria-hidden="true"/>
+            <input aria-label="Rechercher un jeu" type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Rechercher un jeu"/>
+            {search&&<button type="button" aria-label="Effacer la recherche" onClick={()=>setSearch('')}><X size={17}/></button>}
+          </label>
+        </div>
+
+        {filteredGames.length===0?(
+          <div className="gaming-empty">
+            <Search size={32}/><p>Aucun jeu ne correspond à « {search} ».</p>
+            <button type="button" onClick={()=>{setSearch('');setCategory('all');}}>Voir tous les jeux</button>
+          </div>
+        ):(
+          <section aria-label="Jeux BUZZ Gaming" className="gaming-grid">
+            {filteredGames.map(game=>(
+              <CatalogItem key={game.id} game={game} progress={save.games[game.id]}
+                onSelect={g=>handleLaunchGame(g.id)}/>
+            ))}
+          </section>
+        )}
+      </main>
+
+      <footer className="gaming-footer">
+        <span>BUZZ Gaming · {ACTIVE_GAMES_CATALOG.length} jeux · {TOTAL_PLATFORM_LEVELS.toLocaleString('fr-FR')} niveaux</span>
+        <button type="button" onClick={()=>setModalTab('progress')}>Sauvegarde & progression</button>
+      </footer>
+
+      {/* Progression & BUZZ360 Modal */}
+      {modalTab && (
+        <ProgressionModal
+          save={save}
+          initialTab={modalTab}
+          onClose={() => setModalTab(null)}
+          onLaunchGame={(gameId, level) => handleLaunchGame(gameId, level)}
+          onResetSave={handleResetSave}
+        />
+      )}
+
+      {/* Electric Blue Light Tunnel Launch Transition */}
+      {launchingGame && (
+        <LightTunnel
+          gameName={launchingGame.game.name}
+          onComplete={handleTunnelComplete}
+        />
+      )}
+
+      {/* Full-Screen Active Game Shell */}
+      {activeGame && ActiveGameComponent && (
+        <GameShell
+          game={activeGame.game}
+          progress={save.games[activeGame.game.id]}
+          level={activeGame.level}
+          paused={paused}
+          muted={save.muted}
+          hud={hud}
+          result={result}
+          onTogglePause={() => setPaused((p) => !p)}
+          onToggleMute={handleToggleMute}
+          onRestart={handleRestart}
+          onSelectLevel={handleSelectLevel}
+          onExit={handleExitGame}
+        >
+          <Suspense
+            fallback={
+              <div className="w-full h-full flex items-center justify-center bg-[#091220] text-sky-200 text-sm">
+                Chargement de {activeGame.game.name}…
+              </div>
+            }
+          >
+            <ActiveGameComponent
+              game={activeGame.game}
+              level={activeGame.level}
+              paused={paused}
+              muted={save.muted}
+              restartKey={restartKey}
+              onHudChange={setHud}
+              onFinish={handleFinish}
+            />
+          </Suspense>
+        </GameShell>
+      )}
+    </div>
+  );
+}
+
+--- FIN DU FICHIER : src/App.tsx ---
+
+========================================================================
+FICHIER ORIGINAL : src/index.css
+SHA256 : 69e412d3dfc6129b2f220681ed869c6ded88374afb07d4c983e138c34f661c52
+========================================================================
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-buzz-bg: #e5f3df;
+  --color-buzz-ink: #102116;
+  --color-buzz-blue: #0077ff;
+  --color-buzz-cyan: #00c2ff;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #e5f3df;
+    color: #102116;
+    font-family: var(--font-sans);
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+  }
+}
+
+.game-item-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: transparent;
+  border: none;
+  outline: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.game-item-stage:hover,
+.game-item-stage:focus-visible {
+  transform: translateY(-6px);
+}
+
+.game-item-stage:focus-visible .game-item-name {
+  color: #005fcc;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.game-item-halo {
+  position: absolute;
+  inset: 14% 12% 20% 12%;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 50% 58%, rgba(0, 140, 255, 0.38) 0%, rgba(0, 194, 255, 0.16) 42%, rgba(229, 243, 223, 0) 74%);
+  opacity: 0;
+  transform: scale(0.84);
+  transition: opacity 280ms cubic-bezier(0.16, 1, 0.3, 1), transform 340ms cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.game-item-stage:hover .game-item-halo,
+.game-item-stage:focus-visible .game-item-halo {
+  opacity: 1;
+  transform: scale(1.12);
+}
+
+.game-item-floor-shadow {
+  position: absolute;
+  bottom: 18%;
+  left: 50%;
+  width: 62%;
+  height: 12%;
+  transform: translateX(-50%);
+  border-radius: 9999px;
+  background: radial-gradient(ellipse at center, rgba(16, 33, 22, 0.22) 0%, rgba(16, 33, 22, 0.08) 45%, rgba(16, 33, 22, 0) 75%);
+  transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1), opacity 280ms ease;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.game-item-stage:hover .game-item-floor-shadow,
+.game-item-stage:focus-visible .game-item-floor-shadow {
+  transform: translateX(-50%) scaleX(0.9);
+  opacity: 0.65;
+}
+
+.game-item-model {
+  position: relative;
+  z-index: 1;
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1), filter 320ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.game-item-stage:hover .game-item-model,
+.game-item-stage:focus-visible .game-item-model {
+  transform: translateY(-8px) scale(1.06);
+  filter: drop-shadow(0 14px 22px rgba(0, 119, 255, 0.28));
+}
+
+@keyframes buzz-float {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-9px);
+  }
+}
+
+.animate-buzz-float {
+  animation: buzz-float 3.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-buzz-float,
+  .game-item-stage,
+  .game-item-model,
+  .game-item-halo {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.game-item-stage:active .game-item-halo { opacity: 1; transform: scale(1.12); }
+
+/* BUZZ Gaming 2026 — borderless, sage-green console catalog. */
+.gaming-home{
+  background:radial-gradient(ellipse at 87% 2%,#d1e8e8 0%,transparent 42%),radial-gradient(ellipse at 2% 55%,#d0e7c9 0%,transparent 55%),linear-gradient(180deg,#e8f4e3 0%,#e5f3df 57%,#dcebd7 100%);
+  color:#112719; min-width:0;
+}
+.gaming-header{width:min(100%,1500px);margin:0 auto;padding:20px 46px;display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid #21492b13;}
+.gaming-brand{display:flex;align-items:center;gap:12px;color:#183522;font-family:var(--font-display);font-size:clamp(20px,2.4vw,27px);font-weight:800;letter-spacing:-.9px;white-space:nowrap;cursor:pointer}
+.gaming-brand strong{color:#0065ce;font-weight:800}
+.gaming-brand-orbit{position:relative;display:grid;place-items:center;isolation:isolate;width:48px;height:48px;border-radius:50%;background:radial-gradient(circle,#ecfcff 0%,#c9eeff 65%,#74c5ff 100%);box-shadow:0 0 0 1px #007bff,0 0 14px #009dff85,0 0 25px #009dff32,inset 0 0 9px #35a9ff}
+.gaming-brand-orbit::after{content:"";position:absolute;inset:-4px;border:1px solid #43b9ff9e;border-radius:50%;box-shadow:0 0 13px #009dff6b;animation:brand-pulse 3.2s ease-in-out infinite;z-index:-1}
+.gaming-brand-bolt{width:26px;height:30px;filter:drop-shadow(0 1px 5px #0097ff8c)}
+@keyframes brand-pulse{0%,100%{opacity:.55;transform:scale(.97)}50%{opacity:1;transform:scale(1.09)}}
+.gaming-header-actions{display:flex;align-items:center;gap:13px;font-size:13px;font-weight:700}
+.gaming-header-actions button{display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;transition:background .2s,transform .2s,color .2s}
+.gaming-header-actions button:hover{transform:translateY(-2px)}
+.gaming-icon-button{width:40px;height:40px;border-radius:50%;background:#ffffff70;color:#284f38;border:1px solid #19492a16}
+.gaming-header-action{height:40px;padding:0 10px;color:#315b41}
+.gaming-daily{height:42px;padding:0 17px;border-radius:24px;color:white;background:#16372a;box-shadow:0 4px 12px #16372a1a}
+.gaming-daily:hover{background:#005fbf}
+.gaming-main{width:min(100%,1420px);margin:0 auto;padding:36px 46px 55px}
+.gaming-intro{display:flex;justify-content:space-between;align-items:end;gap:24px;padding-bottom:24px}
+.gaming-intro h1{font-family:var(--font-display);font-size:clamp(41px,5.25vw,68px);font-weight:800;letter-spacing:-.065em;line-height:1.04;margin:0;color:#153921}
+.gaming-intro h1 span{color:#006ace}
+.gaming-intro p{font-size:15px;color:#406149;font-weight:500;margin-top:12px}
+.gaming-stats{display:flex;align-items:center;gap:21px;padding:11px 0 4px;flex-shrink:0}
+.gaming-stats button{display:flex;align-items:center;gap:10px;text-align:left;color:#1f6039;cursor:pointer}
+.gaming-stats button:hover{color:#006ace}
+.gaming-stats button span{display:flex;flex-direction:column;gap:3px}
+.gaming-stats b{font-size:20px;font-weight:800;line-height:1.05;letter-spacing:-.7px;color:#163d27}
+.gaming-stats small{font-size:11px;color:#496b51;font-weight:600;letter-spacing:0}
+.gaming-stat-divider{height:36px;width:1px;background:#1a492b23}
+.gaming-toolbar{display:flex;justify-content:space-between;align-items:center;gap:18px;border-top:1px solid #21492b1f;border-bottom:1px solid #21492b1f;padding:14px 0}
+.gaming-filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gaming-filters button{font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer;color:#43694b;padding:10px 19px;border-radius:24px;transition:background .2s,color .2s}
+.gaming-filters button:hover{background:#ffffff94;color:#0f5237}
+.gaming-filters button.is-active{background:#0067cd;color:#fff;box-shadow:0 4px 12px #006ace24}
+.gaming-search{display:flex;align-items:center;gap:9px;color:#3c6650;min-width:220px;background:#f8fff8b8;border:1px solid #35624320;border-radius:24px;padding:0 15px;height:42px;transition:border-color .2s,box-shadow .2s}
+.gaming-search:focus-within{border-color:#008bff;box-shadow:0 0 0 3px #008bff15}
+.gaming-search input{outline:none;border:none;background:none;min-width:0;flex:1;font-size:13px;color:#173b25;width:215px}
+.gaming-search input::placeholder{color:#56735b}
+.gaming-search input::-webkit-search-cancel-button{display:none}
+.gaming-search button{display:grid;place-items:center;cursor:pointer}
+.gaming-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));column-gap:clamp(12px,3vw,42px);row-gap:24px;padding:28px 0 6px}
+.gaming-item{--tilt-x:0deg;--tilt-y:0deg;--shift-x:0px;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;border:0;background:transparent;padding:0 5px 10px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-tap-highlight-color:transparent;text-align:center;isolation:isolate}
+.gaming-item-art{width:100%;height:auto;aspect-ratio:1.22;max-width:255px;position:relative;display:grid;place-items:center;perspective:700px}
+.gaming-item-shadow{position:absolute;bottom:10%;left:18%;right:18%;height:13%;border-radius:50%;background:radial-gradient(ellipse,#16341e32,transparent 71%);filter:blur(3px);transition:transform .35s,opacity .35s;z-index:-1}
+.gaming-item-aura{position:absolute;inset:9% 7% 3%;background:radial-gradient(ellipse,color-mix(in srgb,var(--game-glow,#007bff) 29%, transparent),transparent 68%);opacity:0;transform:scale(.7);transition:opacity .3s,transform .45s;z-index:-1}
+.gaming-item-float{display:grid;place-items:center;width:100%;height:100%;position:relative;animation:gaming-icon-float 4.8s ease-in-out infinite;animation-delay:var(--float-delay,0s)}
+.gaming-item-tilt{display:grid;place-items:center;width:100%;height:100%;transform:translateX(var(--shift-x)) rotateX(var(--tilt-x)) rotateY(var(--tilt-y));transform-style:preserve-3d;transition:transform .24s cubic-bezier(.16,1,.3,1),filter .3s}
+.gaming-item-tilt img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 12px 9px #23492a1f);pointer-events:none}
+.gaming-item-fallback{font-size:clamp(64px,11vw,120px);line-height:1.2}
+.gaming-item-name{margin-top:5px;font-family:var(--font-display);font-size:clamp(15px,1.8vw,22px);font-weight:800;letter-spacing:-.035em;color:#173820;line-height:1.22;transition:color .25s}
+.gaming-item-level{font-size:12px;color:#52735a;font-weight:600;margin-top:5px;font-variant-numeric:tabular-nums}
+.gaming-item:focus-visible{outline:2px solid #0086ff;outline-offset:6px;border-radius:18px}
+@media (hover:hover) and (pointer:fine){
+  .gaming-item:hover .gaming-item-tilt{transform:translate3d(var(--shift-x),-9px,20px) rotateX(var(--tilt-x)) rotateY(var(--tilt-y)) scale(1.095);filter:drop-shadow(0 11px 14px #007eff32)}
+  .gaming-item:hover .gaming-item-aura,.gaming-item:focus-visible .gaming-item-aura{opacity:1;transform:scale(1.14)}
+  .gaming-item:hover .gaming-item-shadow{transform:scale(.86);opacity:.62}
+  .gaming-item:hover .gaming-item-name{color:#006bd8}
+}
+.gaming-item:active .gaming-item-tilt{transform:scale(.96)}
+@keyframes gaming-icon-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.gaming-empty{padding:80px 20px;min-height:320px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:15px;color:#52735a;text-align:center}
+.gaming-empty button{color:#006bd8;font-weight:700;cursor:pointer}
+.gaming-footer{width:min(100%,1420px);margin:0 auto;display:flex;justify-content:space-between;gap:12px;padding:20px 46px 26px;border-top:1px solid #21492b18;color:#52735a;font-size:12px}
+.gaming-footer button{font-weight:700;cursor:pointer}
+.gaming-footer button:hover{color:#006bd8}
+.gaming-tunnel{position:fixed;inset:0;z-index:50;overflow:hidden;background:radial-gradient(ellipse at 50% 50%,#b4eaff 0%,#0877ed 7%,#06346a 24%,#030916 72%);display:grid;place-items:center;isolation:isolate}
+.gaming-tunnel-depth{position:absolute;inset:0;display:grid;place-items:center;perspective:500px;pointer-events:none}
+.gaming-tunnel-depth span{position:absolute;width:min(78vw,78vh);aspect-ratio:1;border:3px solid #adf4ff;border-radius:50%;box-shadow:0 0 22px 4px #00b3ff,0 0 60px #137aff,inset 0 0 30px #147bff;animation:gaming-tunnel-ring .82s linear infinite;animation-delay:var(--ring-delay)}
+.gaming-tunnel-rays{position:absolute;inset:-70%;background:repeating-conic-gradient(from 25deg at 50% 50%,transparent 0deg 9deg,#46b9ff22 10deg,#9ce9ff9c 10.2deg,transparent 10.5deg 18deg);mask-image:radial-gradient(circle,transparent 7%,#000 29%);animation:tunnel-rays .76s ease-in both}
+.gaming-tunnel-center{position:relative;z-index:2;display:grid;justify-items:center;gap:16px;text-align:center;padding:20px;color:white;text-shadow:0 0 20px #007aff}
+.gaming-tunnel-center p{font-family:var(--font-display);font-size:clamp(25px,4vw,40px);font-weight:800;letter-spacing:-.04em}
+.gaming-tunnel-bolt{width:75px;height:85px;filter:drop-shadow(0 0 15px #00d9ff);animation:tunnel-bolt .76s ease forwards}
+@keyframes gaming-tunnel-ring{0%{transform:scale(.025) rotate(-12deg);opacity:0}15%{opacity:1}90%{opacity:.85}100%{transform:scale(2.7) rotate(13deg);opacity:0}}
+@keyframes tunnel-rays{from{transform:scale(.7) rotate(5deg);opacity:.45}to{transform:scale(1.4) rotate(-15deg);opacity:1}}
+@keyframes tunnel-bolt{from{transform:scale(.62);opacity:.5}70%{transform:scale(1.12);opacity:1}to{transform:scale(1.5);opacity:.85}}
+@media(max-width:900px){.gaming-header,.gaming-main,.gaming-footer{padding-left:24px;padding-right:24px}.gaming-grid{grid-template-columns:repeat(3,minmax(0,1fr));column-gap:14px;row-gap:23px}.gaming-intro h1{font-size:clamp(38px,6.5vw,57px)}.gaming-filters button{padding:9px 13px}.gaming-search input{width:142px}.gaming-stats{gap:12px}}
+@media(max-width:600px){
+  .gaming-header{padding:14px 16px;gap:8px}.gaming-brand{font-size:20px;gap:9px}.gaming-brand-orbit{width:38px;height:38px}.gaming-brand-bolt{width:21px;height:24px}
+  .gaming-header-actions{gap:6px}.gaming-header-actions button{width:35px;height:35px;padding:0;border-radius:50%}.gaming-header-action{background:#ffffff72;border:1px solid #19492a16}.gaming-header-actions span{display:none}
+  .gaming-main{padding:25px 16px 35px}.gaming-intro{display:block;padding-bottom:18px}.gaming-intro h1{font-size:43px}.gaming-intro p{margin-top:8px;font-size:13px}
+  .gaming-stats{justify-content:flex-start;gap:16px;margin-top:17px;padding:0}.gaming-stats b{font-size:17px}.gaming-stats small{font-size:10px}.gaming-stat-divider{height:30px}
+  .gaming-toolbar{display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:12px 0}.gaming-filters{justify-content:space-between;gap:2px;flex-wrap:nowrap}.gaming-filters button{padding:8px 11px;font-size:11.5px}.gaming-search{height:39px;width:100%}.gaming-search input{width:100%}
+  .gaming-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 9px;padding-top:20px}.gaming-item{padding:0 2px 6px}.gaming-item-art{aspect-ratio:1.05}.gaming-item-name{font-size:16px;margin-top:1px}.gaming-item-level{font-size:11px;margin-top:3px}.gaming-footer{flex-direction:column;padding:17px 16px;text-align:center}
+}
+@media(prefers-reduced-motion:reduce){.gaming-item-float,.gaming-brand-orbit::after,.gaming-tunnel-depth span,.gaming-tunnel-rays,.gaming-tunnel-bolt{animation:none!important}.gaming-item-tilt,.gaming-item-aura,.gaming-item-shadow{transition:none!important;transform:none!important}}
+/* Reserve the art frame independently of the image's intrinsic dimensions. */
+.gaming-item-float,.gaming-item-tilt{position:absolute;inset:0;min-width:0;min-height:0}
+.gaming-item-tilt img{min-width:0;min-height:0;max-width:100%;max-height:100%}
+.gaming-item-name{margin-top:10px}
+
+--- FIN DU FICHIER : src/index.css ---
+
+========================================================================
+FICHIER ORIGINAL : package.json
+SHA256 : de23e7034e9c5fa23defb31a91d8ba0cb2d84b5e3e14372af1a24388b55eab00
+========================================================================
+{
+  "name": "react-example",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port=3000 --host=0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview",
+    "clean": "rm -rf dist server.js",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@google/genai": "^2.4.0",
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^6.1.1",
+    "dotenv": "^17.2.3",
+    "express": "^4.21.2",
+    "lucide-react": "^0.546.0",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1",
+    "three": "^0.187.0",
+    "vite": "^8.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "autoprefixer": "^10.4.21",
+    "esbuild": "^0.25.0",
+    "tailwindcss": "^4.3.3",
+    "tsx": "^4.21.0",
+    "typescript": "^7.0.2",
+    "@types/express": "^4.17.21"
+  }
+}
+
+--- FIN DU FICHIER : package.json ---
+
+========================================================================
+FICHIER ORIGINAL : public/assets/CREDITS.md
+SHA256 : 99dbad7a5a3559bb4722565af1e07449448f4ef41f7ce9da19774d379bcdb688
+========================================================================
+# BUZZ Gaming — Ressources 3D, Textures PBR & HDRI locales
+
+Toutes les ressources présentes dans `/public/assets/` sont hébergées localement (aucune dépendance CDN externe ni API payante) et proviennent de collections libres compatibles avec un usage commercial.
+
+## Environnements HDRI (Poly Haven — CC0 1.0)
+- `hdri/day_sky.hdr` — `kloofendal_48d_partly_cloudy_puresky` (1k HDR, CC0)
+- `hdri/sunset.hdr` — `belfast_sunset_puresky` (1k HDR, CC0)
+- `hdri/night_city.hdr` — `blaubeuren_night` (1k HDR, CC0)
+- `hdri/studio.hdr` — `studio_small_09` (1k HDR, CC0)
+
+## Textures PBR (Poly Haven — CC0 1.0, cartes Diffuse + Normal GL + Roughness 1k)
+- `textures/asphalt/` — `asphalt_track` (CC0)
+- `textures/grass/` — `aerial_grass_rock` (CC0)
+- `textures/rock/` — `aerial_rocks_01` (CC0)
+- `textures/sand/` — `aerial_sand` (CC0)
+- `textures/wood/` — `american_walnut_veneer` (CC0)
+- `textures/brick/` — `brick_wall_02` (CC0)
+- `textures/concrete/` — `concrete_layers_02` (CC0)
+- `textures/marble/` — `marble_01` (CC0)
+
+## Modèles 3D GLB / GLTF
+### Poly Haven (CC0 1.0)
+- `models/chess_set/chess_set_1k.gltf` — Jeu d'échecs sculpté complet (32 pièces + plateau)
+- `models/barrel/Barrel_01_1k.gltf` — Tonneau texturé PBR
+
+### Kenney (CC0 1.0)
+- `models/race_car.glb`, `race_future.glb`, `sedan_sports.glb`, `hatchback_sports.glb`, `wheel_racing.glb`, `cone.glb` — Kenney Car Kit
+- `models/kart_oobi.glb`, `kart_oodi.glb`, `kart_ooli.glb`, `kart_oopi.glb` — Kenney Car Kit
+- `models/motorcycle.glb`, `paddock_tents.glb`, `paddock_forest.glb` — Kenney Starter Kit Racing
+- `models/runner_coin.glb` — Kenney Starter Kit 3D Platformer
+
+### Quaternius (CC0 1.0 via `trebeljahr/quaternius-showcase`, MIT)
+- `models/pine_tree_1.glb`, `pine_tree_3.glb`, `birch_tree_1.glb`, `palm_tree_1.glb`, `cactus_1.glb`, `rock_1.glb`, `rock_4.glb`, `bush_1.glb` — Nature Pack
+- `models/building_2.glb`, `building_3.glb`, `building_4.glb` — Buildings Pack 2
+- `models/streetlight.glb` — Street Pack
+- `models/fish_1.glb`, `fish_2.glb`, `fish_3.glb`, `shark.glb` — Fish Pack (avec animation `Swim`)
+
+### Khronos Group glTF Sample Assets
+- `models/concept_car.glb` — `CarConcept` (voiture sportive conceptuelle détaillée avec intérieur, vitres, freins, phares et carrosserie clearcoat) — `KhronosGroup/glTF-Sample-Assets`
+
+### Three.js Examples (MIT)
+- `models/athlete.glb` — `Xbot.glb` (personnage articulé avec animations `idle`, `walk`, `run`, etc.)
+- `models/flamingo.glb` — `Flamingo.glb` (oiseau animé `flamingo_flyA_`)
+
+### BUZZ Racing V7 — dix silhouettes dérivées du modèle CarConcept
+Le modèle « CarConcept », créé par Eric Chadwick, Darmstadt Graphics Group GmbH (2024), est réutilisé sous licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source : KhronosGroup/glTF-Sample-Assets, https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept . Modifications BUZZ : dix variantes de carrosserie obtenues par déformation des panneaux, proportions, matériaux, nouvelles roues, kits aérodynamiques et effets lumineux. Sans affiliation à un constructeur.
+
+--- FIN DU FICHIER : public/assets/CREDITS.md ---

@@ -1,0 +1,1605 @@
+BUZZ360 GAMING V7 — EXTRACTION POUR GEMINI
+Source : BUZZ360-Gaming-complet-V7.zip
+Ce document rassemble des fichiers sources d'origine, non modifiés, avec leur chemin d'origine.
+Ne pas coller l'ensemble dans un fichier de code : chaque section représente un fichier individuel.
+Mission : travailler exclusivement sur RacingGame (jeu automobile), son garage et son aperçu catalogue.
+Les fichiers communs sont inclus comme contexte ; ne pas casser les motos ni les autres jeux.
+Conserver leurs interfaces publiques ou créer des modules spécifiques au jeu automobile si nécessaire.
+Les ressources binaires GLB, images et sons, le reste du dépôt et les autres jeux ne sont pas inclus.
+Les modifications doivent être fournies avec les chemins d'origine pour être réintégrées dans le dépôt complet.
+
+========================================================================
+FICHIER ORIGINAL : src/three/trackBuilder.ts
+SHA256 : 8f84f5828e8842839f86d8af19cf75bf4b5d7db78220fd0d3864b8d156545358
+========================================================================
+import {buildRaceCity} from './raceCity';
+import * as THREE from 'three';
+import {
+  createPbrMaterial,
+  loadModelClone,
+  type HdriKey,
+  type ModelKey,
+  type PbrTextureKey,
+} from './assetLoader';
+import { buildOrganicMountainRing } from './terrainBuilder';
+
+export type TrackThemeId =
+  | 'alpine'
+  | 'coastal'
+  | 'city_night'
+  | 'desert'
+  | 'forest'
+  | 'harbor'
+  | 'cyber_ring'
+  | 'summit';
+
+export interface TrackThemeSpec {
+  id: TrackThemeId;
+  name: string;
+  hdri: HdriKey;
+  bgHex: number;
+  fogHex: number;
+  fogNear: number;
+  fogFar: number;
+  groundPbr: PbrTextureKey;
+  groundTint: number;
+  mountainPbr: PbrTextureKey;
+  mountainTint: number;
+  roadWidth: number;
+  curbA: number;
+  curbB: number;
+  shoulderPbr: PbrTextureKey;
+  shoulderTint: number;
+  landmark?: 'eiffel' | 'ny_skyline' | 'chicago_skyline' | 'tokyo_tower' | 'london_skyline';
+  treeModels: ModelKey[];
+  hasBuildings?: boolean;
+  hasStreetlights?: boolean;
+  hasSea?: boolean;
+  points: [number, number, number][];
+  raceVariant?: number;
+  raceMode?: 'car' | 'moto';
+}
+
+export const TRACK_THEMES: Record<TrackThemeId, TrackThemeSpec> = {
+  alpine: {
+    id: 'alpine',
+    name: 'Alpes · Col du Furka',
+    hdri: 'day_sky',
+    bgHex: 0x8dbce6,
+    fogHex: 0xb7d4ec,
+    fogNear: 140,
+    fogFar: 580,
+    groundPbr: 'grass',
+    groundTint: 0x8ea97c,
+    shoulderPbr: 'rock',
+    shoulderTint: 0xa7a296,
+    mountainPbr: 'rock',
+    mountainTint: 0x9aa4ad,
+    roadWidth: 16.5,
+    curbA: 0x888888,
+    curbB: 0x888888,
+    treeModels: ['pine_tree_1', 'pine_tree_3', 'birch_tree_1'],
+    points: [
+      [0, 0, 0],
+      [0, 0, -145],
+      [58, 3, -245],
+      [165, 8, -280],
+      [275, 13, -210],
+      [295, 9, -95],
+      [215, 4, -22],
+      [270, 2, 92],
+      [225, -2, 205],
+      [125, -1, 260],
+      [18, 0, 235],
+      [-72, 1, 185],
+      [-95, 0, 95],
+      [-45, 0, 42],
+    ],
+  },
+  coastal: {
+    id: 'coastal',
+    name: 'Monaco · Côte d’Azur',
+    hdri: 'sunset',
+    bgHex: 0xe69f70,
+    fogHex: 0xe6a87c,
+    fogNear: 140,
+    fogFar: 580,
+    groundPbr: 'sand',
+    groundTint: 0xdcc39b,
+    shoulderPbr: 'concrete',
+    shoulderTint: 0xc8c0b4,
+    mountainPbr: 'rock',
+    mountainTint: 0xb7997f,
+    roadWidth: 17.5,
+    curbA: 0x888888,
+    curbB: 0x888888,
+    treeModels: ['palm_tree_1', 'palm_tree_1', 'bush_1'],
+    hasBuildings: true,
+    hasStreetlights: true,
+    hasSea: true,
+    points: [
+      [0, 0, 0],
+      [0, 0, -165],
+      [82, 3, -265],
+      [205, 5, -260],
+      [310, 1, -175],
+      [330, 0, -45],
+      [255, 0, 62],
+      [300, 2, 175],
+      [215, 4, 270],
+      [95, 2, 285],
+      [-18, 1, 230],
+      [-98, 0, 140],
+      [-65, 0, 48],
+    ],
+  },
+  city_night: {
+    id: 'city_night',
+    name: 'New York · Manhattan',
+    hdri: 'night_city',
+    bgHex: 0x0c1426,
+    fogHex: 0x0f192d,
+    fogNear: 130,
+    fogFar: 520,
+    groundPbr: 'concrete',
+    groundTint: 0x3b4454,
+    shoulderPbr: 'concrete',
+    shoulderTint: 0x626b7a,
+    mountainPbr: 'brick',
+    mountainTint: 0x2a3345,
+    roadWidth: 18.0,
+    curbA: 0x888888,
+    curbB: 0x888888,
+    landmark: 'ny_skyline',
+    treeModels: ['birch_tree_1'],
+    hasBuildings: true,
+    hasStreetlights: true,
+    points: [
+      [0, 0, 0],
+      [0, 0, -185],
+      [92, 0, -265],
+      [225, 0, -265],
+      [295, 0, -165],
+      [215, 0, -75],
+      [285, 0, 28],
+      [285, 0, 155],
+      [205, 0, 245],
+      [85, 0, 245],
+      [-28, 0, 195],
+      [-78, 0, 95],
+    ],
+  },
+  desert: {
+    id: 'desert',
+    name: 'Route 66 · Grand Canyon',
+    hdri: 'sunset',
+    bgHex: 0xd98a5b,
+    fogHex: 0xd8966b,
+    fogNear: 140,
+    fogFar: 580,
+    groundPbr: 'sand',
+    groundTint: 0xcf8c58,
+    shoulderPbr: 'sand',
+    shoulderTint: 0xb87b52,
+    mountainPbr: 'rock',
+    mountainTint: 0x9f5d3f,
+    roadWidth: 16.5,
+    curbA: 0x888888,
+    curbB: 0x888888,
+    treeModels: ['cactus_1', 'rock_1', 'rock_4'],
+    points: [
+      [0, 0, 0],
+      [18, 0, -155],
+      [-48, 3, -265],
+      [75, 8, -320],
+      [215, 6, -265],
+      [295, 1, -145],
+      [210, 0, -25],
+      [285, 3, 105],
+      [220, 5, 225],
+      [105, 2, 265],
+      [-12, 1, 215],
+      [-78, 0, 118],
+    ],
+  },
+  forest: {
+    id: 'forest',
+    name: 'Paris · Champs & Seine',
+    hdri: 'sunset',
+    bgHex: 0xc7a389,
+    fogHex: 0xd1b39e,
+    fogNear: 130,
+    fogFar: 560,
+    groundPbr: 'concrete',
+    groundTint: 0x908b82,
+    shoulderPbr: 'concrete',
+    shoulderTint: 0xb5afa5,
+    mountainPbr: 'brick',
+    mountainTint: 0x7c746a,
+    roadWidth: 18.0,
+    curbA: 0x888888,
+    curbB: 0x888888,
+    landmark: 'eiffel',
+    treeModels: ['birch_tree_1', 'birch_tree_1', 'bush_1'],
+    hasBuildings: true,
+    hasStreetlights: true,
+    hasSea: true,
+    points: [
+      [0, 0, 0],
+      [0, 0, -150],
+      [52, 0, -245],
+      [172, 0, -278],
+      [285, 0, -210],
+      [292, 0, -85],
+      [225, 0, 12],
+      [272, 0, 115],
+      [212, 0, 215],
+      [96, 0, 248],
+      [-15, 0, 205],
+      [-72, 0, 105],
+    ],
+  },
+  harbor: {
+    id: 'harbor',
+    name: 'Chicago · Lakefront Drive',
+    hdri: 'sunset',
+    bgHex: 0xc98b78,
+    fogHex: 0xd19885,
+    fogNear: 135,
+    fogFar: 560,
+    groundPbr: 'concrete',
+    groundTint: 0x6f7782,
+    shoulderPbr: 'grass',
+    shoulderTint: 0x74896c,
+    mountainPbr: 'brick',
+    mountainTint: 0x5c6370,
+    roadWidth: 18.5,
+    curbA: 0x888888,
+    curbB: 0x888888,
+    landmark: 'chicago_skyline',
+    treeModels: ['birch_tree_1', 'bush_1'],
+    hasBuildings: true,
+    hasStreetlights: true,
+    hasSea: true,
+    points: [
+      [0, 0, 0],
+      [0, 0, -210],
+      [110, 0, -285],
+      [265, 0, -285],
+      [315, 0, -185],
+      [315, 0, 15],
+      [225, 0, 95],
+      [285, 0, 205],
+      [165, 0, 290],
+      [20, 0, 290],
+      [-72, 0, 205],
+      [-72, 0, 72],
+    ],
+  },
+  cyber_ring: {
+    id: 'cyber_ring',
+    name: 'Tokyo · Shuto Express',
+    hdri: 'night_city',
+    bgHex: 0x070e20,
+    fogHex: 0x0a1326,
+    fogNear: 130,
+    fogFar: 540,
+    groundPbr: 'concrete',
+    groundTint: 0x263248,
+    shoulderPbr: 'concrete',
+    shoulderTint: 0x455066,
+    mountainPbr: 'brick',
+    mountainTint: 0x1f2d45,
+    roadWidth: 18.5,
+    curbA: 0x888888,
+    curbB: 0x888888,
+    landmark: 'tokyo_tower',
+    treeModels: ['birch_tree_1'],
+    hasBuildings: true,
+    hasStreetlights: true,
+    hasSea: true,
+    points: [
+      [0, 0, 0],
+      [0, 0, -225],
+      [78, 3, -330],
+      [215, 5, -345],
+      [335, 3, -265],
+      [355, 0, -95],
+      [285, 0, 45],
+      [335, 2, 185],
+      [245, 3, 305],
+      [95, 1, 325],
+      [-35, 0, 255],
+      [-92, 0, 125],
+    ],
+  },
+  summit: {
+    id: 'summit',
+    name: 'Londres · Tamise & City',
+    hdri: 'day_sky',
+    bgHex: 0x98b4cb,
+    fogHex: 0xb7c6d4,
+    fogNear: 125,
+    fogFar: 540,
+    groundPbr: 'concrete',
+    groundTint: 0x767d84,
+    shoulderPbr: 'grass',
+    shoulderTint: 0x6f8769,
+    mountainPbr: 'brick',
+    mountainTint: 0x686e75,
+    roadWidth: 17.5,
+    curbA: 0x888888,
+    curbB: 0x888888,
+    landmark: 'london_skyline',
+    treeModels: ['birch_tree_1', 'bush_1'],
+    hasBuildings: true,
+    hasStreetlights: true,
+    hasSea: true,
+    points: [
+      [0, 0, 0],
+      [0, 0, -145],
+      [95, 2, -230],
+      [42, 4, -315],
+      [185, 5, -340],
+      [285, 3, -245],
+      [215, 2, -135],
+      [305, 1, -45],
+      [265, 0, 105],
+      [185, 0, 215],
+      [68, 0, 265],
+      [-35, 0, 215],
+      [-82, 0, 112],
+    ],
+  },
+};
+
+export const TRACK_ORDER: TrackThemeId[] = [
+  'alpine',
+  'coastal',
+  'city_night',
+  'desert',
+  'forest',
+  'harbor',
+  'cyber_ring',
+  'summit',
+];
+
+// Race-only routes. The original Kart order and geometry are preserved.
+export const CAR_TRACK_ORDER: TrackThemeId[]=['city_night','coastal','harbor','alpine','desert','cyber_ring','forest','summit'];
+export const MOTO_TRACK_ORDER: TrackThemeId[]=['alpine','forest','desert','summit','coastal','harbor','city_night','cyber_ring'];
+// Curated, non-overlapping route families. Each has a different rhythm of
+// straight sections, corners, chicanes and elevations; each level warps its
+// own control points deterministically (not merely a new texture).
+const CAR_ROUTES: number[][][]=[
+  [[-1,-.38],[-.98,-.84],[-.55,-.92],[-.12,-.92],[.13,-.65],[.42,-.65],[.74,-.90],[1,-.63],[1,-.18],[.81,.06],[.96,.41],[.75,.85],[.35,.93],[.03,.69],[-.41,.84],[-.84,.77],[-1,.35],[-.95,.00]],
+  [[-1,-.25],[-.92,-.62],[-.58,-.90],[-.13,-1],[.35,-.84],[.58,-.52],[.88,-.43],[1,.03],[.89,.43],[.55,.65],[.18,.92],[-.25,.78],[-.48,.46],[-.87,.52],[-1,.13]],
+  [[-1,-.55],[-.81,-.93],[-.12,-.93],[.22,-.68],[.73,-.72],[.99,-.48],[.94,.04],[.58,.15],[.58,.52],[.91,.73],[.55,.99],[.06,.87],[-.25,.51],[-.77,.76],[-1,.37],[-.73,.03]],
+  [[-1,-.32],[-.81,-.72],[-.53,-.90],[-.1,-.74],[.15,-.97],[.48,-.77],[.44,-.38],[.81,-.49],[.99,-.02],[.64,.20],[.85,.56],[.46,.90],[.10,.74],[-.16,.94],[-.49,.62],[-.39,.24],[-.87,.39],[-.97,.04]]
+];
+const MOTO_ROUTES: number[][][]=[
+  [[-.92,-.29],[-.98,-.68],[-.70,-.92],[-.45,-.66],[-.24,-.91],[.05,-.76],[.21,-.37],[.50,-.62],[.78,-.84],[.96,-.54],[.74,-.21],[.96,.09],[.61,.39],[.82,.70],[.47,.96],[.14,.72],[-.03,.37],[-.31,.68],[-.60,.87],[-.78,.53],[-.54,.21],[-.93,.12]],
+  [[-.98,-.45],[-.78,-.88],[-.42,-.95],[-.16,-.65],[.08,-.85],[.34,-.67],[.63,-.88],[.96,-.56],[.83,-.24],[.57,-.06],[.89,.16],[.73,.48],[.98,.76],[.52,.98],[.16,.78],[-.09,.49],[-.39,.76],[-.68,.64],[-.97,.35],[-.62,.01],[-.85,-.16]],
+  [[-.91,-.15],[-1,-.59],[-.63,-.85],[-.35,-.55],[-.16,-.9],[.16,-.99],[.47,-.65],[.8,-.81],[.98,-.37],[.69,-.02],[.98,.33],[.74,.65],[.43,.46],[.18,.9],[-.16,.99],[-.4,.64],[-.72,.92],[-.96,.48],[-.62,.18]],
+  [[-.97,-.45],[-.83,-.83],[-.49,-.99],[-.23,-.81],[-.13,-.39],[.09,-.61],[.28,-.92],[.65,-.84],[.98,-.50],[.76,-.15],[.91,.16],[.62,.34],[.88,.75],[.50,.98],[.22,.63],[-.10,.82],[-.45,.54],[-.71,.86],[-.99,.53],[-.75,.18],[-.96,-.05]]
+];
+export function raceTrackSpec(theme: TrackThemeId, level: number, mode: 'car' | 'moto'): TrackThemeSpec {
+  const base=TRACK_THEMES[theme], n=Math.max(1,Math.min(100,Math.floor(level)));
+  let seed=n*7919+(mode==='car'?12345:98765);
+  const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+  const layout=(mode==='car'?CAR_ROUTES:MOTO_ROUTES)[(n-1)%4];
+  const city=theme==='city_night'||theme==='cyber_ring'||theme==='harbor';
+  const mountain=theme==='alpine'||theme==='summit'||theme==='forest';
+  const radius=(mode==='car'?470:392)*(1+.045*Math.floor((n-1)/20));
+  const rotation=Math.floor((n-1)/4)*.123 + (mode==='moto'?.47:0);
+  const sx=1+(random()-.5)*.24, sz=1+(random()-.5)*.24;
+  const phase=random()*Math.PI*2;
+  const points: TrackThemeSpec['points']=layout.map(([x,z],i)=>{
+    const u=i/layout.length, a=u*Math.PI*2;
+    const px=x*sx+(random()-.5)*.035, pz=z*sz+(random()-.5)*.035;
+    // Urban roads stay at street height with one elevated interchange. Mountains
+    // have real grade, crests and a bridge across the valley.
+    let h=city? .10+.55*Math.sin(a+phase)**2 + (i===Math.floor(layout.length*.60)?33:i===Math.floor(layout.length*.60)-1||i===Math.floor(layout.length*.60)+1?16:0)
+      : 4+(mountain?13:7)*(1+Math.sin(2*a+phase))+(mode==='moto'?6:4)*Math.sin(3*a+phase);
+    if(!city && (i===Math.floor(layout.length*.30)||i===Math.floor(layout.length*.67)))h+=mode==='moto'?13:10;
+    return [115+radius*(px*Math.cos(rotation)-pz*Math.sin(rotation)),Math.max(0,h),radius*(px*Math.sin(rotation)+pz*Math.cos(rotation))];
+  });
+  const j=Math.floor(layout.length*.45);const a=points[j],b=points[j+1];const span=Math.hypot(b[0]-a[0],b[2]-a[2]);
+  if(span>80 && Math.abs(a[1]-b[1])<12){
+    const local=(offset:number,bump:number):[number,number,number]=>{const t=.5+offset/span;return [THREE.MathUtils.lerp(a[0],b[0],t),THREE.MathUtils.lerp(a[1],b[1],t)+bump,THREE.MathUtils.lerp(a[2],b[2],t)];};
+    const crest=mode==='moto'?1.65:1.15;points.splice(j+1,0,local(-24,0),local(-12,crest*.35),local(0,crest),local(12,crest*.35),local(24,0));
+  }
+  return {...base,points,raceVariant:n,raceMode:mode,roadWidth:mode==='car'?(city?12.4:13.6):(mountain?9.8:10.8),name:`${base.name} · ${mode==='car'?'Auto':'Moto'} ${n}`};
+}
+
+export interface TrackObstacle {
+  x: number;
+  z: number;
+  y: number;
+  radius: number;
+  kind: 'tree' | 'rock' | 'lamp' | 'building';
+  halfX?:number; halfZ?:number; angle?:number; height?:number;
+}
+
+/** Obstacle collision in the same oriented footprint as its visible mesh.
+ *  Return a corrected center and outward normal, including inside-box points. */
+export function obstacleContact(p:THREE.Vector3,o:TrackObstacle,pad:number){
+  if(p.y>o.y+(o.height??3.5)+.2||p.y+1.5<o.y)return null;
+  const dx=p.x-o.x,dz=p.z-o.z;
+  if(o.halfX!==undefined&&o.halfZ!==undefined){
+    const c=Math.cos(o.angle??0),s=Math.sin(o.angle??0),x=c*dx-s*dz,z=s*dx+c*dz;
+    const hx=o.halfX+pad,hz=o.halfZ+pad;
+    if(Math.abs(x)>=hx||Math.abs(z)>=hz)return null;
+    const px=hx-Math.abs(x),pz=hz-Math.abs(z);
+    const nx=px<pz?Math.sign(x)||1:0,nz=px<pz?0:Math.sign(z)||1;
+    const amount=Math.min(px,pz)+.035;
+    return {nx:c*nx+s*nz,nz:-s*nx+c*nz,x:p.x+(c*nx+s*nz)*amount,z:p.z+(-s*nx+c*nz)*amount};
+  }
+  const r=o.radius+pad,d=Math.hypot(dx,dz);if(d>=r)return null;
+  const nx=d>.001?dx/d:1,nz=d>.001?dz/d:0;
+  return {nx,nz,x:o.x+nx*(r+.05),z:o.z+nz*(r+.05)};
+}
+
+export interface BuiltSplineTrack {
+  spec: TrackThemeSpec;
+  curve: THREE.CatmullRomCurve3;
+  length: number;
+  group: THREE.Group;
+  roadHalfWidth: number;
+  obstacles: TrackObstacle[];
+  samples: Array<{
+    u: number;
+    pos: THREE.Vector3;
+    tangent: THREE.Vector3;
+    right: THREE.Vector3;
+  }>;
+  getFrameAtU: (u: number) => {
+    pos: THREE.Vector3;
+    tangent: THREE.Vector3;
+    right: THREE.Vector3;
+  };
+  projectToTrack: (worldPos: THREE.Vector3, hintU?: number) => {
+    u: number;
+    lateral: number;
+    distSq: number;
+    pos: THREE.Vector3;
+    tangent: THREE.Vector3;
+    right: THREE.Vector3;
+  };
+  surfaceHeight: (centerY:number,lateral:number,x?:number,z?:number)=>number;
+  bridgeWidth: (centerY:number)=>number|null;
+  svgPath: string;
+  worldToMap: (x: number, z: number) => [number, number];
+}
+
+export function buildSplineTrack(
+  spec: TrackThemeSpec,
+  anisotropy: number,
+  isAlive: () => boolean,
+  isSoftwareGl: boolean
+): BuiltSplineTrack {
+  const vectors = spec.points.map(([x, y, z]) => new THREE.Vector3(x, y, z));
+  const curve = new THREE.CatmullRomCurve3(vectors,true,spec.raceMode?'centripetal':'catmullrom',.45);
+  if (spec.raceMode) curve.arcLengthDivisions = 2400;
+  const length = curve.getLength();
+  const roadHalfWidth = spec.roadWidth / 2;
+  const urbanRace=!!spec.raceMode&&(spec.id==='city_night'||spec.id==='cyber_ring'||spec.id==='harbor');
+  const terrainY=urbanRace?-.38:-4.2;
+
+  const group = new THREE.Group();
+  const up = new THREE.Vector3(0, 1, 0);
+  const sampleCount = spec.raceMode ? Math.max(900, Math.ceil(length / 2.5)) : 460;
+  const samples: BuiltSplineTrack['samples'] = [];
+  for (let i = 0; i < sampleCount; i++) {
+    const u = i / sampleCount;
+    const pos = curve.getPointAt(u);
+    const tangent = curve.getTangentAt(u).normalize();
+    const right = new THREE.Vector3().crossVectors(tangent, up).normalize();
+    samples.push({ u, pos, tangent, right });
+  }
+
+  // Build smooth open road ribbon + wide natural sloping shoulders (zero racing curbs, zero walls!)
+  const segs = spec.raceMode ? sampleCount : 380;
+  const roadPos: number[] = [];
+  const roadUv: number[] = [];
+  const roadIdx: number[] = [];
+  const shoulderPos: number[] = [];
+  const shoulderUv: number[] = [];
+  const shoulderIdx: number[] = [];
+  const obstacles: TrackObstacle[] = [];
+
+  const shoulderW = 28; // Wide natural grass/gravel/sidewalk shoulder seamlessly meeting the terrain
+
+  // The collision surface and visible shoulder use the same height equation.
+  const deckBlend=(y:number)=>spec.raceMode?THREE.MathUtils.smoothstep(y,26,30):0;
+  const widthAt=(y:number)=>THREE.MathUtils.lerp(shoulderW,2.4,deckBlend(y));
+  const outerHeight=(y:number)=>THREE.MathUtils.lerp(terrainY,y-.25,deckBlend(y));
+  const bridgeWidth=(y:number)=>spec.raceMode&&y>=30?roadHalfWidth+1.6:null;
+  const surfaceHeight=(centerY:number,lateral:number,x?:number,z?:number)=>{
+    const d=Math.abs(lateral)-roadHalfWidth;
+    if(d<=0)return centerY+.03;
+    const width=widthAt(centerY);
+    if(d>=width)return x!==undefined&&z!==undefined?terrainAt(x,z):terrainY;
+    return THREE.MathUtils.lerp(centerY+.01,outerHeight(centerY),d/width);
+  };
+
+  for (let i = 0; i <= segs; i++) {
+    const u = i / segs;
+    const p = curve.getPointAt(u % 1);
+    const tan = curve.getTangentAt(u % 1).normalize();
+    const r = new THREE.Vector3().crossVectors(tan, up).normalize();
+
+    const pL = p.clone().addScaledVector(r, -roadHalfWidth);
+    const pR = p.clone().addScaledVector(r, roadHalfWidth);
+    roadPos.push(pL.x, pL.y + 0.03, pL.z, pR.x, pR.y + 0.03, pR.z);
+    roadUv.push(0,u*(length/(spec.raceMode?10:18)),1,u*(length/(spec.raceMode?10:18)));
+
+    // Wide open shoulders gently tapering into surrounding terrain (no drop-offs, no curbs, no barriers!)
+    const localShoulder = spec.raceMode?widthAt(p.y):shoulderW;
+    const sLOuter = p.clone().addScaledVector(r, -roadHalfWidth - localShoulder);
+    const sROuter = p.clone().addScaledVector(r, roadHalfWidth + localShoulder);
+    shoulderPos.push(
+      sLOuter.x, spec.raceMode?outerHeight(p.y):Math.min(-3.8,p.y-.65), sLOuter.z,
+      pL.x, pL.y + 0.01, pL.z,
+      pR.x, pR.y + 0.01, pR.z,
+      sROuter.x, spec.raceMode?outerHeight(p.y):Math.min(-3.8,p.y-.65), sROuter.z,
+    );
+    const sv = u * (length / 26);
+    shoulderUv.push(0, sv, 1, sv, 0, sv, 1, sv);
+
+    if (i < segs) {
+      const b = i * 2;
+      roadIdx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+      const sb = i * 4;
+      shoulderIdx.push(sb, sb + 1, sb + 4, sb + 1, sb + 5, sb + 4);
+      shoulderIdx.push(sb + 2, sb + 3, sb + 6, sb + 3, sb + 7, sb + 6);
+    }
+  }
+
+  const roadGeo = new THREE.BufferGeometry();
+  roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(roadPos, 3));
+  roadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(roadUv, 2));
+  roadGeo.setIndex(roadIdx);
+  roadGeo.computeVertexNormals();
+  const roadMat = createPbrMaterial('asphalt', {
+    repeatX: 5,
+    repeatY: 5,
+    normalScale: 0.65,
+    fallbackColor: 0x262930,
+    tint: urbanRace?0x777777:0x9299a3,
+    roughness: 0.88,
+    metalness: 0.06,
+    anisotropy,
+    isAlive,
+  });
+  const roadMesh = new THREE.Mesh(roadGeo, roadMat);
+  roadMesh.receiveShadow = true;
+  group.add(roadMesh);
+
+  // Slope-locked road markings texture sharing the exact road ribbon geometry (never floats!)
+  const markCanvas = document.createElement('canvas');
+  markCanvas.width = 256;
+  markCanvas.height = 512;
+  const mg = markCanvas.getContext('2d')!;
+  mg.clearRect(0, 0, 256, 512);
+  // Subtle dark rubber tire-wear grooves for authentic raced-on asphalt look
+  const grooveGrad = mg.createLinearGradient(0, 0, 256, 0);
+  grooveGrad.addColorStop(0.0, 'rgba(0,0,0,0)');
+  grooveGrad.addColorStop(0.24, 'rgba(0,0,0,0.20)');
+  grooveGrad.addColorStop(0.36, 'rgba(0,0,0,0.06)');
+  grooveGrad.addColorStop(0.64, 'rgba(0,0,0,0.06)');
+  grooveGrad.addColorStop(0.76, 'rgba(0,0,0,0.20)');
+  grooveGrad.addColorStop(1.0, 'rgba(0,0,0,0)');
+  mg.fillStyle = grooveGrad;
+  mg.fillRect(0, 0, 256, 512);
+  // Solid white outer edge lines
+  mg.fillStyle = !spec.raceMode && (spec.id === 'city_night' || spec.id === 'cyber_ring') ? 'rgba(186,230,253,0.9)' : 'rgba(248,250,252,0.9)';
+  mg.fillRect(5, 0, 4, 512);
+  mg.fillRect(247, 0, 4, 512);
+  // Dashed center line integrated right into the surface
+  mg.fillStyle = !spec.raceMode && (spec.id === 'city_night' || spec.id === 'cyber_ring') ? 'rgba(56,189,248,0.92)' : 'rgba(248,250,252,0.92)';
+  mg.fillRect(126, 30, 4, 220);
+  const markTex = new THREE.CanvasTexture(markCanvas);
+  markTex.colorSpace = THREE.SRGBColorSpace;
+  markTex.wrapS = THREE.ClampToEdgeWrapping;
+  markTex.wrapT = THREE.RepeatWrapping;
+  markTex.anisotropy = anisotropy;
+  const markMat = new THREE.MeshBasicMaterial({
+    map: markTex,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -2,
+  });
+  const markMesh = new THREE.Mesh(roadGeo, markMat);
+  markMesh.position.y = 0.008;
+  group.add(markMesh);
+
+  // Wide natural sloping road shoulders (zero curbs, zero barriers!)
+  const shoulderGeo = new THREE.BufferGeometry();
+  shoulderGeo.setAttribute('position', new THREE.Float32BufferAttribute(shoulderPos, 3));
+  shoulderGeo.setAttribute('uv', new THREE.Float32BufferAttribute(shoulderUv, 2));
+  shoulderGeo.setIndex(shoulderIdx);
+  shoulderGeo.computeVertexNormals();
+  const shoulderMat = createPbrMaterial(spec.shoulderPbr, {
+    repeatX: 2,
+    repeatY: 1,
+    normalScale: 0.8,
+    fallbackColor: spec.shoulderTint,
+    tint: spec.shoulderTint,
+    roughness: 0.94,
+    metalness: 0.02,
+    anisotropy,
+    isAlive,
+  });
+  const shoulderMesh = new THREE.Mesh(shoulderGeo, shoulderMat);
+  shoulderMesh.receiveShadow = true;
+  group.add(shoulderMesh);
+
+  if (spec.raceMode) {
+    const concrete = new THREE.MeshStandardMaterial({ color: 0x777b80, roughness: 0.86 });
+    const steel = new THREE.MeshStandardMaterial({ color: 0x8c969d, roughness: 0.48, metalness: 0.65 });
+    const beam = new THREE.BoxGeometry(1, 1, 1);
+    const addBeam = (a: THREE.Vector3, b: THREE.Vector3, width: number, mat: THREE.Material) => {
+      const mesh = new THREE.Mesh(beam, mat);
+      mesh.position.copy(a).add(b).multiplyScalar(0.5);
+      mesh.scale.set(width, a.distanceTo(b), width);
+      mesh.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize());
+      group.add(mesh);
+    };
+    const step = Math.max(1, Math.round(sampleCount * 12 / length));
+    for (let i = 0; i < sampleCount; i += step) {
+      const a = samples[i], b = samples[(i + step) % sampleCount];
+      if (a.pos.y < 30 || b.pos.y < 30) continue;
+      for (const side of [-1, 1]) {
+        const x = a.pos.clone().addScaledVector(a.right, side * (roadHalfWidth + 1.6));
+        const y = b.pos.clone().addScaledVector(b.right, side * (roadHalfWidth + 1.6));
+        x.y += 0.85; y.y += 0.85;
+        addBeam(x, y, 0.24, steel);
+        addBeam(x.clone().addScaledVector(up,-1.13),y.clone().addScaledVector(up,-1.13),.50,concrete);
+        addBeam(x.clone().addScaledVector(up, -0.85), x, 0.18, steel);
+      }
+      if (Math.floor(i / step) % 4 === 0) {
+        const top = a.pos.clone().addScaledVector(up, -0.4);
+        const bottom = top.clone(); bottom.y = terrainY;
+        addBeam(bottom, top, 3.2, concrete);
+      }
+    }
+  }
+
+  // Ground terrain plane with real Poly Haven PBR maps
+  const groundMat = createPbrMaterial(spec.groundPbr, {
+    repeatX: 28,
+    repeatY: 28,
+    normalScale: 1.0,
+    fallbackColor: spec.groundTint,
+    tint: spec.groundTint,
+    roughness: 0.95,
+    anisotropy,
+    isAlive,
+  });
+  // Organic terrain beyond the road corridor, with a flat buffer near the
+  // shoulder so render and collision never disagree. The forest shares it.
+  const mountainous=!!spec.raceMode&&(spec.id==='alpine'||spec.id==='summit'||spec.id==='forest'||spec.id==='desert');
+  const terrainAt=(x:number,z:number)=>{
+    if(!mountainous)return terrainY;
+    let dist=Infinity;
+    for(let i=0;i<sampleCount;i+=8){const p=samples[i].pos;const d=(p.x-x)**2+(p.z-z)**2;if(d<dist)dist=d;}
+    const rise=THREE.MathUtils.smoothstep(Math.sqrt(dist),roadHalfWidth+36,roadHalfWidth+145);
+    const noise=.52+.20*Math.sin(x*.012+Math.cos(z*.009))+.18*Math.cos(z*.013+x*.006);
+    return terrainY+rise*(spec.id==='desert'?28:39)*noise;
+  };
+  const groundGeometry=new THREE.PlaneGeometry(spec.raceMode?2500:1800,spec.raceMode?2500:1800,mountainous?120:1,mountainous?120:1);
+  if(mountainous){
+    groundGeometry.rotateX(-Math.PI/2);
+    const a=groundGeometry.getAttribute('position');
+    for(let i=0;i<a.count;i++)a.setY(i,terrainAt(a.getX(i),a.getZ(i)));
+    groundGeometry.computeVertexNormals();
+  }
+  const ground=new THREE.Mesh(groundGeometry,groundMat);
+  if(!mountainous){ground.rotation.x=-Math.PI/2;ground.position.y=terrainY;}
+  ground.receiveShadow=true;group.add(ground);
+
+  // Coastal ocean shimmer for coastal & harbor tracks
+  if (spec.id === 'coastal' || spec.hasSea) {
+    const seaMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0f7fb8,
+      roughness: 0.14,
+      metalness: 0.12,
+      clearcoat: 0.9,
+      clearcoatRoughness: 0.12,
+    });
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(1500, 900), seaMat);
+    sea.rotation.x = -Math.PI / 2;
+    sea.position.set(spec.raceMode?1370:580, -2.0, 0);
+    group.add(sea);
+  }
+
+  // Smooth organic FBM mountain ridge ring enclosing the longer circuits
+  const mountainRing = buildOrganicMountainRing({
+    innerRadius: spec.raceMode ? 720 : spec.id === 'city_night' || spec.id === 'cyber_ring' ? 395 : 375,
+    outerRadius: spec.raceMode ? 1050 : spec.id === 'city_night' || spec.id === 'cyber_ring' ? 680 : 660,
+    maxHeight: spec.id === 'city_night' || spec.id === 'cyber_ring' ? 48 : spec.id === 'alpine' || spec.id === 'summit' ? 145 : spec.id === 'desert' ? 98 : 82,
+    centerX: 115,
+    centerZ: 0,
+    baseY: -4.2,
+    segmentsRadial: isSoftwareGl ? 64 : 112,
+    segmentsRing: isSoftwareGl ? 10 : 18,
+    seed: spec.raceMode ? spec.raceVariant! * 31 + (spec.raceMode === 'moto' ? 5000 : 0) : spec.id === 'alpine' ? 11 : spec.id === 'desert' ? 23 : spec.id === 'coastal' ? 37 : spec.id === 'forest' ? 67 : spec.id === 'harbor' ? 79 : spec.id === 'cyber_ring' ? 89 : spec.id === 'summit' ? 97 : 51,
+    theme: spec.id === 'city_night' || spec.id === 'cyber_ring' ? 'city' : spec.id === 'forest' || spec.id === 'summit' ? 'alpine' : spec.id === 'harbor' ? 'coastal' : spec.id,
+    pbr: spec.mountainPbr,
+    anisotropy,
+    isAlive,
+  });
+  group.add(mountainRing);
+
+  // Scenic drifting festival hot-air balloons high over daytime/sunset outdoor tracks
+  if (!spec.raceMode && spec.id !== 'city_night' && spec.id !== 'cyber_ring') {
+    const balloonColors = [0xf43f5e, 0x38bdf8, 0xfacc15, 0x10b981, 0xf97316, 0xa855f7];
+    const bCount = isSoftwareGl ? 4 : 8;
+    const basketMat = new THREE.MeshStandardMaterial({ color: 0x5c3d2e, roughness: 0.9 });
+    for (let i = 0; i < bCount; i++) {
+      const ang = (i / bCount) * Math.PI * 2 + 0.4;
+      const dist = 210 + (i % 3) * 85;
+      const bg = new THREE.Group();
+      const env = new THREE.Mesh(
+        new THREE.SphereGeometry(9.5, 16, 12),
+        new THREE.MeshStandardMaterial({ color: balloonColors[i % balloonColors.length], roughness: 0.65 })
+      );
+      env.scale.set(1, 1.24, 1);
+      const stripe = new THREE.Mesh(
+        new THREE.TorusGeometry(9.3, 0.75, 8, 22),
+        new THREE.MeshStandardMaterial({ color: 0xfef9e7, roughness: 0.7 })
+      );
+      stripe.rotation.x = Math.PI / 2;
+      stripe.position.y = 1.2;
+      const basket = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.2, 2.6), basketMat);
+      basket.position.y = -14.5;
+      bg.add(env, stripe, basket);
+      bg.position.set(115 + Math.cos(ang) * dist, 72 + (i % 3) * 24, Math.sin(ang) * dist);
+      group.add(bg);
+    }
+  }
+
+  // Iconic world-city skylines & landmark silhouettes (zero tunnels!)
+  const createWindowTexture = (isNight: boolean, warmRatio = 0.55) => {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 256;
+    const g = c.getContext('2d')!;
+    g.fillStyle = isNight ? '#0e1726' : '#536275';
+    g.fillRect(0, 0, 128, 256);
+    for (let y = 8; y < 248; y += 16) {
+      for (let x = 8; x < 120; x += 14) {
+        const lit = Math.random() < (isNight ? 0.62 : 0.45);
+        if (lit) {
+          g.fillStyle =
+            Math.random() < warmRatio
+              ? isNight ? '#ffd98a' : '#dbeafe'
+              : isNight ? '#bae6fd' : '#f1f5f9';
+        } else {
+          g.fillStyle = isNight ? '#162235' : '#3a4654';
+        }
+        g.fillRect(x, y, 9, 10);
+      }
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    return t;
+  };
+
+  const isNightCity = spec.id === 'city_night' || spec.id === 'cyber_ring';
+  if (spec.landmark) {
+    const winTex = createWindowTexture(isNightCity, spec.id === 'forest' ? 0.85 : 0.55);
+    const towerMat = new THREE.MeshStandardMaterial({
+      map: winTex,
+      emissive: isNightCity ? 0x1e3a5f : 0x000000,
+      emissiveMap: isNightCity ? winTex : undefined,
+      emissiveIntensity: isNightCity ? 0.85 : 0,
+      roughness: 0.42,
+      metalness: 0.35,
+    });
+
+    if (spec.landmark === 'eiffel') {
+      // Iconic Paris lattice tower silhouette rising beside the Seine boulevard
+      const ironMat = new THREE.MeshStandardMaterial({ color: 0x6b5a4e, metalness: 0.55, roughness: 0.55 });
+      const tower = new THREE.Group();
+      const baseLegGeo = new THREE.CylinderGeometry(3, 8, 52, 4);
+      for (const [lx, lz] of [[-14, -14], [14, -14], [-14, 14], [14, 14]]) {
+        const leg = new THREE.Mesh(baseLegGeo, ironMat);
+        leg.position.set(lx * 0.72, 24, lz * 0.72);
+        leg.rotation.z = lx > 0 ? 0.19 : -0.19;
+        leg.rotation.x = lz > 0 ? -0.19 : 0.19;
+        tower.add(leg);
+      }
+      const deck1 = new THREE.Mesh(new THREE.BoxGeometry(26, 4.5, 26), ironMat);
+      deck1.position.y = 46;
+      const midShaft = new THREE.Mesh(new THREE.CylinderGeometry(6.5, 11.5, 58, 4), ironMat);
+      midShaft.position.y = 75;
+      midShaft.rotation.y = Math.PI / 4;
+      const deck2 = new THREE.Mesh(new THREE.BoxGeometry(14, 3.5, 14), ironMat);
+      deck2.position.y = 102;
+      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 6.2, 68, 4), ironMat);
+      spire.position.y = 136;
+      spire.rotation.y = Math.PI / 4;
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(2.6, 12, 12), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
+      beacon.position.y = 172;
+      tower.add(deck1, midShaft, deck2, spire, beacon);
+      tower.position.set(125, -4, -35);
+      group.add(tower);
+    } else if (spec.landmark === 'tokyo_tower') {
+      // Iconic red & white Tokyo communications tower
+      const redMat = new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.45, metalness: 0.35 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45, metalness: 0.3 });
+      const t = new THREE.Group();
+      t.add(Object.assign(new THREE.Mesh(new THREE.CylinderGeometry(9, 22, 62, 4), redMat), { position: new THREE.Vector3(0, 30, 0) }));
+      t.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(22, 6, 22), whiteMat), { position: new THREE.Vector3(0, 62, 0) }));
+      t.add(Object.assign(new THREE.Mesh(new THREE.CylinderGeometry(5, 9, 55, 4), whiteMat), { position: new THREE.Vector3(0, 92, 0) }));
+      t.add(Object.assign(new THREE.Mesh(new THREE.CylinderGeometry(1.1, 4.5, 48, 4), redMat), { position: new THREE.Vector3(0, 142, 0) }));
+      t.position.set(125, -4, 0);
+      group.add(t);
+    }
+
+    // Dense downtown skyscraper cluster in the city center interior so every turn frames real skyline depth
+    const skyCount = spec.raceMode ? 0 : isSoftwareGl ? 14 : 32;
+    for (let i = 0; i < skyCount; i++) {
+      const ang = (i / skyCount) * Math.PI * 2;
+      const rad = 28 + ((i * 29) % 105);
+      const bx = 118 + Math.cos(ang) * rad;
+      const bz = -10 + Math.sin(ang) * rad;
+      // Leave generous clearance from the road spline
+      let tooClose = false;
+      for (let s = 0; s < sampleCount; s += 4) {
+        const dx = bx - samples[s].pos.x;
+        const dz = bz - samples[s].pos.z;
+        if (dx * dx + dz * dz < 42 * 42) {
+          tooClose = true;
+          break;
+        }
+      }
+      if (tooClose) continue;
+      const w = 14 + (i % 4) * 5;
+      const d = 14 + ((i * 3) % 4) * 4;
+      const h =
+        spec.landmark === 'ny_skyline' || spec.landmark === 'chicago_skyline'
+          ? 48 + ((i * 37) % 98)
+          : spec.landmark === 'tokyo_tower'
+            ? 42 + ((i * 31) % 85)
+            : 28 + ((i * 19) % 42);
+      const bldg = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), towerMat);
+      bldg.position.set(bx, h / 2 - 4.2, bz);
+      group.add(bldg);
+      if(spec.raceMode)obstacles.push({x:bx,z:bz,y:-4.2,radius:Math.hypot(w,d)*.5,halfX:w/2,halfZ:d/2,angle:0,height:h,kind:'building'});
+      if (isNightCity && h > 72) {
+        const topLight = new THREE.Mesh(new THREE.SphereGeometry(1.4, 8, 8), new THREE.MeshBasicMaterial({ color: 0xf43f5e }));
+        topLight.position.set(bx, h - 3, bz);
+        group.add(topLight);
+      }
+    }
+  }
+
+  // Start / Finish Gantry & checkered line
+  const startP = curve.getPointAt(0);
+  const startT = curve.getTangentAt(0).normalize();
+  const gantry = new THREE.Group();
+  gantry.position.copy(startP);
+  gantry.rotation.y = Math.atan2(startT.x, startT.z);
+
+  const gantryMat = new THREE.MeshStandardMaterial({
+    color: 0x0f172a,
+    metalness: 0.72,
+    roughness: 0.28,
+  });
+  const pillarGeo = new THREE.BoxGeometry(0.9, 9.2, 0.9);
+  const pL = new THREE.Mesh(pillarGeo, gantryMat);
+  pL.position.set(-roadHalfWidth - 1.8, 4.6, 0);
+  pL.castShadow = !isSoftwareGl;
+  const pR = pL.clone();
+  pR.position.x = roadHalfWidth + 1.8;
+  const bannerGeo = new THREE.BoxGeometry((roadHalfWidth + 2.2) * 2, 1.9, 1.1);
+  const bannerMat = new THREE.MeshStandardMaterial({
+    color: 0x0066ff,
+    emissive: 0x0077ff,
+    emissiveIntensity: 0.75,
+    metalness: 0.3,
+    roughness: 0.25,
+  });
+  if(spec.raceMode){const c=document.createElement('canvas');c.width=1024;c.height=128;const g=c.getContext('2d')!;g.fillStyle='#13243c';g.fillRect(0,0,1024,128);g.fillStyle='#28a9ff';g.fillRect(0,0,1024,7);g.fillRect(0,121,1024,7);g.fillStyle='#ffffff';g.font='bold 62px Arial';g.textAlign='center';g.textBaseline='middle';g.fillText(spec.raceMode==='car'?'BUZZ MOTORSPORT':'BUZZ MOTO RACING',512,65);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;bannerMat.map=t;bannerMat.color.set(0xffffff);bannerMat.emissive.set(0x10213d);}
+  const banner = new THREE.Mesh(bannerGeo, bannerMat);
+  banner.position.y = 8.4;
+  gantry.add(pL, pR, banner);
+
+  // Checkered start line canvas texture
+  const chkCanvas = document.createElement('canvas');
+  chkCanvas.width = 256;
+  chkCanvas.height = 64;
+  const ctx = chkCanvas.getContext('2d')!;
+  for (let x = 0; x < 16; x++) {
+    for (let y = 0; y < 4; y++) {
+      ctx.fillStyle = (x + y) % 2 === 0 ? '#f8fafc' : '#111827';
+      ctx.fillRect(x * 16, y * 16, 16, 16);
+    }
+  }
+  const chkTex = new THREE.CanvasTexture(chkCanvas);
+  chkTex.colorSpace = THREE.SRGBColorSpace;
+  const lineMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(spec.roadWidth - 0.5, 3.2),
+    new THREE.MeshStandardMaterial({ map: chkTex, roughness: 0.7 })
+  );
+  lineMesh.rotation.x = -Math.PI / 2;
+  lineMesh.position.y = 0.08;
+  gantry.add(lineMesh);
+  group.add(gantry);
+
+  if(spec.raceMode){
+    const urban=spec.hasBuildings||spec.id==='city_night'||spec.id==='cyber_ring'||spec.id==='harbor';
+    const night=isNightCity;
+    const dummy=new THREE.Object3D();
+    const matrix=(x:number,y:number,z:number,w:number,h:number,d:number,angle=0)=>{
+      dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(0,angle,0);dummy.updateMatrix();return dummy.matrix;
+    };
+    if(urban){
+      buildRaceCity(group,samples,length,roadHalfWidth,spec.raceVariant??0,night,terrainY,surfaceHeight,obstacles,isAlive,isSoftwareGl);
+    } else {
+      // Grounded short roadside delineators communicate speed and the actual
+      // boundary without restoring artificial walls.
+      const count=Math.floor(length/15)*2;
+      const post=new THREE.InstancedMesh(new THREE.BoxGeometry(.12,.78,.10),new THREE.MeshStandardMaterial({color:0xe6e1d3,roughness:.85}),count);
+      const reflector=new THREE.InstancedMesh(new THREE.BoxGeometry(.13,.15,.11),new THREE.MeshStandardMaterial({color:0xffd26b,emissive:0x392300,roughness:.4}),count);
+      let used=0;for(let i=0;i<count;i++){
+        const f=samples[Math.floor((i>>1)/(count>>1)*sampleCount)];if(f.pos.y>26)continue;
+        const side=i%2?1:-1,offset=roadHalfWidth+.8;
+        const p=f.pos.clone().addScaledVector(f.right,side*offset),gy=surfaceHeight(f.pos.y,offset);
+        post.setMatrixAt(used,matrix(p.x,gy+.39,p.z,1,1,1));reflector.setMatrixAt(used,matrix(p.x,gy+.67,p.z,1,1,1));used++;
+      }
+      post.count=reflector.count=used;group.add(post,reflector);
+    }
+  }
+
+  // Async real GLB scenery (trees, rocks, buildings, paddock tents, streetlights) + obstacle bounds
+  const scatterProps = async () => {
+    try {
+      const tents = await loadModelClone('paddock_tents', { targetSize: 12, castShadow: !isSoftwareGl });
+      if (!isAlive()) return;
+      const startR = new THREE.Vector3().crossVectors(startT, up).normalize();
+      tents.root.position.copy(startP).addScaledVector(startR, roadHalfWidth + 14);
+      tents.root.position.y = spec.raceMode ? surfaceHeight(startP.y,roadHalfWidth+14) : tents.root.position.y-.15;
+      tents.root.rotation.y = Math.atan2(startT.x, startT.z);
+      group.add(tents.root);
+    } catch {
+      // optional prop
+    }
+
+    // Load unique tree/rock models
+    const uniqueTrees = Array.from(new Set(spec.treeModels));
+    const treeTemplates: Array<{ root: THREE.Group; kind: 'tree' | 'rock' }> = [];
+    for (const key of uniqueTrees) {
+      try {
+        const res = await loadModelClone(key, {
+          targetHeight: key === 'rock_1' || key === 'rock_4' ? 3.4 : key === 'bush_1' ? 2.2 : 11,
+          castShadow: !isSoftwareGl,
+        });
+        if (!isAlive()) return;
+        treeTemplates.push({
+          root: res.root,
+          kind: key === 'rock_1' || key === 'rock_4' ? 'rock' : 'tree',
+        });
+      } catch {
+        // skip
+      }
+    }
+
+    if (treeTemplates.length > 0) {
+      const wideDesktop=typeof window!=='undefined'&&window.innerWidth>1000;
+      const count = spec.raceMode ? (isSoftwareGl ? (wideDesktop?76:55) : (wideDesktop?210:145)) : (isSoftwareGl ? 32 : 96);
+      for (let i = 0; i < count; i++) {
+        const u = (i / count + ((i * 37) % 100) * 0.0005) % 1;
+        const p = curve.getPointAt(u);
+        const t = curve.getTangentAt(u).normalize();
+        const r = new THREE.Vector3().crossVectors(t, up).normalize();
+        const side = i % 2 === 0 ? 1 : -1;
+        const offset = roadHalfWidth + 10 + ((i * 19) % 34);
+        const pos = p.clone().addScaledVector(r, side * offset);
+        if (spec.raceMode && p.y > 26) continue;
+        if(spec.raceMode){
+          let clear=true;
+          for(let j=0;j<samples.length;j+=3){const q=samples[j].pos;if(Math.hypot(q.x-pos.x,q.z-pos.z)<roadHalfWidth+3.0){clear=false;break;}}
+          if(!clear||obstacles.some(o=>o.kind==='building'&&Math.hypot(o.x-pos.x,o.z-pos.z)<o.radius+1.5))continue;
+        }
+        const tplMeta = treeTemplates[i % treeTemplates.length];
+        const tpl = tplMeta.root.clone(true);
+        const sc = 0.78 + ((i * 23) % 10) * 0.07;
+        tpl.scale.setScalar(sc);
+        tpl.position.set(pos.x, spec.raceMode?surfaceHeight(p.y,offset,pos.x,pos.z):Math.max(-3.6,p.y-.8), pos.z);
+        tpl.rotation.y = (i * 1.9) % (Math.PI * 2);
+        group.add(tpl);
+        if (offset < roadHalfWidth + 24) {
+          obstacles.push({
+            x: pos.x,
+            z: pos.z,
+            y: tpl.position.y,
+            radius: tplMeta.kind === 'rock' ? 1.8 * sc : 1.05,
+            kind: tplMeta.kind,
+          });
+        }
+      }
+    }
+
+    if(mountainous&&treeTemplates.length){
+      // Natural clumps out in the valley. Instancing shares geometry and
+      // material draw calls; each individual base follows the landscape.
+      const wideDesktop=typeof window!=='undefined'&&window.innerWidth>1000;
+      const total=isSoftwareGl?(wideDesktop?150:90):(wideDesktop?340:200);
+      const transforms:THREE.Matrix4[][]=treeTemplates.map(()=>[]);
+      const dummy=new THREE.Object3D();
+      for(let i=0;i<total;i++){
+        const f=samples[Math.floor(((i*97)%total)/total*sampleCount)];
+        const side=i%2?1:-1,offset=roadHalfWidth+48+(i*29%100);
+        const pos=f.pos.clone().addScaledVector(f.right,side*offset);
+        // Keep clear of the entire course, especially near hairpins.
+        let safe=true;for(let j=0;j<sampleCount;j+=6){const q=samples[j].pos;if(Math.hypot(q.x-pos.x,q.z-pos.z)<roadHalfWidth+35){safe=false;break;}}
+        if(!safe)continue;
+        dummy.position.set(pos.x,terrainAt(pos.x,pos.z)-.38,pos.z);dummy.rotation.set(0,i*1.67,0);dummy.scale.setScalar(.68+(i*31%100)*.008);dummy.updateMatrix();
+        transforms[i%treeTemplates.length].push(dummy.matrix.clone());
+      }
+      treeTemplates.forEach((tpl,ti)=>{
+        const list=transforms[ti];if(!list.length)return;tpl.root.updateMatrixWorld(true);
+        tpl.root.traverse(o=>{if(!(o instanceof THREE.Mesh))return;
+          const instance=new THREE.InstancedMesh(o.geometry,o.material,list.length);instance.userData.__sharedGeo=true;
+          for(let k=0;k<list.length;k++)instance.setMatrixAt(k,list[k].clone().multiply(o.matrixWorld));
+          instance.receiveShadow=true;instance.castShadow=false;group.add(instance);
+        });
+      });
+    }
+
+    // Load city buildings along avenues (set back cleanly beyond natural road shoulders)
+    if (spec.hasBuildings && !spec.raceMode) {
+      const bKeys: ModelKey[] = ['building_2', 'building_3', 'building_4'];
+      const bTemplates: THREE.Group[] = [];
+      for (const k of bKeys) {
+        try {
+          const res = await loadModelClone(k, { targetHeight: 38, castShadow: false });
+          if (!isAlive()) return;
+          bTemplates.push(res.root);
+        } catch {
+          // skip
+        }
+      }
+      if (bTemplates.length > 0) {
+        const count = spec.raceMode ? (isSoftwareGl ? 30 : 80) : (isSoftwareGl ? 20 : 48);
+        for (let i = 0; i < count; i++) {
+          const u = (i / count) % 1;
+          const p = curve.getPointAt(u);
+          const t = curve.getTangentAt(u).normalize();
+          const r = new THREE.Vector3().crossVectors(t, up).normalize();
+          const side = i % 2 === 0 ? 1 : -1;
+          const tpl = bTemplates[i % bTemplates.length].clone(true);
+          const sc = 0.85 + ((i * 17) % 12) * 0.09;
+          tpl.scale.set(sc, sc * (0.95 + (i % 3) * 0.38), sc);
+          const offset = roadHalfWidth + 26 + (i % 3) * 9;
+          const pos = p.clone().addScaledVector(r, side * offset);
+          tpl.position.set(pos.x, -2.5, pos.z);
+          tpl.rotation.y = Math.atan2(t.x, t.z) + (side > 0 ? Math.PI : 0);
+          group.add(tpl);
+        }
+      }
+    }
+
+    // Load real streetlights along open avenue edges
+    if (spec.hasStreetlights && !spec.raceMode) {
+      try {
+        const lampTpl = await loadModelClone('streetlight', { targetHeight: 9.5, castShadow: false });
+        if (!isAlive()) return;
+        const count = isSoftwareGl ? 18 : 40;
+        for (let i = 0; i < count; i++) {
+          const u = i / count;
+          const p = curve.getPointAt(u);
+          const t = curve.getTangentAt(u).normalize();
+          const r = new THREE.Vector3().crossVectors(t, up).normalize();
+          const lampPos = p.clone().addScaledVector(r, (i % 2 === 0 ? 1 : -1) * (roadHalfWidth + 5.8));
+          const lamp = lampTpl.root.clone(true);
+          lamp.position.copy(lampPos);
+          lamp.rotation.y = Math.atan2(t.x, t.z);
+          group.add(lamp);
+          obstacles.push({
+            x: lampPos.x,
+            z: lampPos.z,
+            y: p.y,
+            radius: 0.65,
+            kind: 'lamp',
+          });
+        }
+      } catch {
+        // skip
+      }
+    }
+  };
+  void scatterProps();
+
+  // Compute SVG mini-map bounds
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const s of samples) {
+    if (s.pos.x < minX) minX = s.pos.x;
+    if (s.pos.x > maxX) maxX = s.pos.x;
+    if (s.pos.z < minZ) minZ = s.pos.z;
+    if (s.pos.z > maxZ) maxZ = s.pos.z;
+  }
+  const pad = 22;
+  const spanX = Math.max(1, maxX - minX + pad * 2);
+  const spanZ = Math.max(1, maxZ - minZ + pad * 2);
+  const mapScale = 92 / Math.max(spanX, spanZ);
+  const offX = (100 - spanX * mapScale) * 0.5;
+  const offZ = (100 - spanZ * mapScale) * 0.5;
+  const worldToMap = (x: number, z: number): [number, number] => [
+    offX + (x - minX + pad) * mapScale,
+    offZ + (z - minZ + pad) * mapScale,
+  ];
+  const svgPath =
+    samples
+      .filter((_, i) => i % 4 === 0)
+      .map((s, i) => {
+        const [mx, my] = worldToMap(s.pos.x, s.pos.z);
+        return `${i === 0 ? 'M' : 'L'}${mx.toFixed(1)},${my.toFixed(1)}`;
+      })
+      .join(' ') + ' Z';
+
+  const getFrameAtU = (u: number) => {
+    const nu = ((u % 1) + 1) % 1;
+    const pos = curve.getPointAt(nu);
+    const tangent = curve.getTangentAt(nu).normalize();
+    const right = new THREE.Vector3().crossVectors(tangent, up).normalize();
+    return { pos, tangent, right };
+  };
+
+  const projectToTrack = (worldPos: THREE.Vector3, hintU?: number) => {
+    let bestIdx = 0;
+    let bestDistSq = Infinity;
+    const searchAll = () => {
+      for (let i = 0; i < sampleCount; i++) {
+        const s = samples[i];
+        const dx = worldPos.x - s.pos.x;
+        const dz = worldPos.z - s.pos.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          bestIdx = i;
+        }
+      }
+    };
+    if (hintU !== undefined) {
+      const centerIdx = Math.floor((((hintU % 1) + 1) % 1) * sampleCount);
+      for (let off = -28; off <= 28; off++) {
+        const idx = (centerIdx + off + sampleCount) % sampleCount;
+        const s = samples[idx];
+        const dx = worldPos.x - s.pos.x;
+        const dz = worldPos.z - s.pos.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < bestDistSq) {
+          bestDistSq = dSq;
+          bestIdx = idx;
+        }
+      }
+      // If a car drifted far off-road from the local hint window, fall back to a global search
+      const maxLocalDist = roadHalfWidth + 28;
+      if (bestDistSq > maxLocalDist * maxLocalDist) {
+        bestDistSq = Infinity;
+        searchAll();
+      }
+    } else {
+      searchAll();
+    }
+    if(spec.raceMode){
+      let best={d:Infinity,u:0,pos:new THREE.Vector3(),tangent:new THREE.Vector3(),right:new THREE.Vector3()};
+      for(const j of [(bestIdx-1+sampleCount)%sampleCount,bestIdx]){
+        const a=samples[j],b=samples[(j+1)%sampleCount],dx=b.pos.x-a.pos.x,dz=b.pos.z-a.pos.z;
+        const t=THREE.MathUtils.clamp(((worldPos.x-a.pos.x)*dx+(worldPos.z-a.pos.z)*dz)/(dx*dx+dz*dz||1),0,1);
+        const pos=a.pos.clone().lerp(b.pos,t),d=(worldPos.x-pos.x)**2+(worldPos.z-pos.z)**2;
+        if(d<best.d){const tangent=a.tangent.clone().lerp(b.tangent,t).normalize();best={d,u:(j+t)/sampleCount%1,pos,tangent,right:new THREE.Vector3().crossVectors(tangent,up).normalize()};}
+      }
+      return {u:best.u,lateral:(worldPos.x-best.pos.x)*best.right.x+(worldPos.z-best.pos.z)*best.right.z,distSq:best.d,pos:best.pos,tangent:best.tangent,right:best.right};
+    }
+    const s = samples[bestIdx];
+    const diffX = worldPos.x - s.pos.x;
+    const diffZ = worldPos.z - s.pos.z;
+    const lateral = diffX * s.right.x + diffZ * s.right.z;
+    return { u: s.u, lateral, distSq: bestDistSq, pos: s.pos, tangent: s.tangent, right: s.right };
+  };
+
+  return {
+    spec,
+    curve,
+    length,
+    group,
+    roadHalfWidth,
+    obstacles,
+    samples,
+    getFrameAtU,
+    projectToTrack,
+    surfaceHeight,
+    bridgeWidth,
+    svgPath,
+    worldToMap,
+  };
+}
+
+--- FIN DU FICHIER : src/three/trackBuilder.ts ---
+
+========================================================================
+FICHIER ORIGINAL : src/three/raceCity.ts
+SHA256 : 27734632ca1f0e6ba67426ad2a88559daab51b069be108ba0a24a72d7df3065e
+========================================================================
+import * as THREE from 'three';
+import {loadModelClone,type ModelKey} from './assetLoader';
+import type {BuiltSplineTrack,TrackObstacle} from './trackBuilder';
+
+type Frame=BuiltSplineTrack['samples'][number];
+type Site={p:THREE.Vector3;angle:number;w:number;d:number;h:number;kind:number;side:number};
+type Batch={geo:THREE.BufferGeometry;mat:THREE.Material;matrices:THREE.Matrix4[]};
+export function buildRaceCity(
+ group:THREE.Group,samples:Frame[],length:number,halfWidth:number,variant:number,night:boolean,terrainY:number,
+ surface:(y:number,l:number,x?:number,z?:number)=>number,obstacles:TrackObstacle[],isAlive:()=>boolean,low:boolean
+){
+ const wide=typeof window!=='undefined'&&window.innerWidth>=1050;
+ const box=new THREE.BoxGeometry(1,1,1),sphere=new THREE.SphereGeometry(1,12,8),cyl=new THREE.CylinderGeometry(1,1,1,10);
+ const mat=(color:number,roughness=.8,metalness=0,emit=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness,emissive:emit,emissiveIntensity:night?.65:0});
+ const plaster=[mat(0xc4b39b),mat(0xa36751),mat(0xd0c8b7),mat(0x9a8b73),mat(0x817b72)];
+ const roofM=[mat(0x703529),mat(0x44464a),mat(0x714e3d)];
+ const windowM=mat(night?0xe2c597:0x52768d,.23,.30,night?0xcf9d51:0);
+ const frameM=mat(0x353c42),stone=mat(0xa4a09a),door=mat(0x574737),curb=mat(0xc3bdb2),walk=mat(0x918b82),black=mat(0x303339),green=mat(0x52654d),wood=mat(0x735440);
+ const dummy=new THREE.Object3D(),batches=new Map<string,Batch>();
+ function part(geo:THREE.BufferGeometry,m:THREE.Material,p:THREE.Vector3,scale:THREE.Vector3,a=0,rx=0,rz=0){
+  const key=geo.uuid+m.uuid;let b=batches.get(key);
+  if(!b){b={geo,mat:m,matrices:[]};batches.set(key,b);}
+  dummy.position.copy(p);dummy.scale.copy(scale);dummy.rotation.set(rx,a,rz,'YXZ');dummy.updateMatrix();b.matrices.push(dummy.matrix.clone());
+ }
+ const v=(x:number,y:number,z:number)=>new THREE.Vector3(x,y,z);
+ function local(site:Site,x:number,y:number,z:number){return v(x,y,z).applyAxisAngle(v(0,1,0),site.angle).add(site.p);}
+ const sites:Site[]=[];
+ const sh=new THREE.Shape();sh.moveTo(-.5,0);sh.lineTo(.5,0);sh.lineTo(0,1);sh.closePath();
+ const gable=new THREE.ExtrudeGeometry(sh,{depth:1,bevelEnabled:false});gable.translate(0,0,-.5);
+ function free(p:THREE.Vector3,w:number,d:number,a:number,margin:number){
+  const c=Math.cos(a),s=Math.sin(a);
+  for(let i=0;i<samples.length;i+=2){
+    const q=samples[i].pos,dx=q.x-p.x,dz=q.z-p.z;
+    if(Math.hypot(Math.max(0,Math.abs(c*dx-s*dz)-w/2),Math.max(0,Math.abs(s*dx+c*dz)-d/2))<halfWidth+margin)return false;
+  }
+  return !sites.some(t=>Math.hypot(t.p.x-p.x,t.p.z-p.z)<Math.min(Math.hypot(t.w,t.d)+Math.hypot(w,d),38)*.43);
+ }
+ const n=Math.max(12,Math.floor(length/(low?34:24)));
+ const towerSites:Site[][]=[[],[],[]];
+ const shopCanvas=typeof document!=='undefined'?document.createElement('canvas'):null;
+ let signM=mat(0x32564a);
+ if(shopCanvas){
+   shopCanvas.width=512;shopCanvas.height=128;
+   const c=shopCanvas.getContext('2d')!;
+   c.fillStyle='#203f3a';c.fillRect(0,0,512,128);c.fillStyle='#e7d9bb';c.textAlign='center';c.textBaseline='middle';c.font='bold 54px Arial';c.fillText('CAFÉ  •  MARKET',256,65);
+   const tex=new THREE.CanvasTexture(shopCanvas);tex.colorSpace=THREE.SRGBColorSpace;signM=new THREE.MeshStandardMaterial({map:tex,color:0xffffff,roughness:.7,emissive:night?0x506048:0,emissiveIntensity:.3});
+ }
+ // Residential areas alternate with commercial streets. Real 3D windows,
+ // sills, front doors, pitched shingles, chimneys, storefronts and porches.
+ function house(t:Site,index:number){
+  const w=t.w,d=t.d,h=t.h,m=plaster[index%plaster.length],roof=roofM[index%roofM.length];
+  const add=(g:THREE.BufferGeometry,ma:THREE.Material,x:number,y:number,z:number,sx:number,sy:number,sz:number,rz=0)=>part(g,ma,local(t,x,y,z),v(sx,sy,sz),t.angle,0,rz);
+  add(box,m,0,h/2,0,w,h,d);
+  add(box,stone,0,.24,0,w+.12,.48,d+.12);
+  const rise=Math.min(3.1,w*.26),slant=Math.hypot(w/2+.4,rise),tilt=Math.atan2(rise,w/2+.4);
+  // Fill the gable and add the two overhanging pitched roof planes.
+  add(gable,m,0,h,0,w,rise,d);
+  for(const s of [-1,1])add(box,roof,s*(w/4+.2),h+rise/2,0,slant,.19,d+.65,-s*tilt);
+  add(box,roof,0,h+rise+.08,0,.18,.20,d+.72);
+  add(box,m,w*.29,h+rise*.72,-d*.24,.62,1.58,.69);
+  add(box,stone,w*.29,h+rise*.72+.82,-d*.24,.82,.16,.9);
+  const face=d/2+.075;
+  // Front doors, lintels and framed glazing face the circuit.
+  add(box,door,0,1.20,face,1.12,2.38,.12);add(box,frameM,0,2.43,face,1.34,.16,.24);
+  add(box,stone,0,.14,face+.38,1.65,.25,.78);
+  const floors=Math.max(1,Math.floor((h-.7)/2.7));
+  for(let f=0;f<floors;f++)for(const sx of [-1,1]){
+    const x=sx*w*.28,y=1.6+f*2.7;
+    add(box,frameM,x,y,face,1.34,1.54,.12);add(box,windowM,x,y,face+.08,1.12,1.28,.07);
+    add(box,frameM,x,y,face+.14,.06,1.3,.04);add(box,stone,x,y-.82,face+.18,1.55,.12,.34);
+  }
+  // Real awning and window planter in selected housing areas.
+  if(index%3===0){add(box,green,0,2.75,face+.48,2.2,.18,1.1);for(const sx of [-1,1])add(box,wood,sx*.99,1.47,face+.92,.09,2.6,.09);}
+ }
+ function shop(t:Site,index:number){
+   const f=t.d/2+.12;
+   part(box,black,local(t,0,1.75,f),v(t.w*.84,3.2,.22),t.angle);
+   for(let j=0;j<3;j++){
+     const x=(j-1)*t.w*.28;
+     part(box,windowM,local(t,x,1.6,f+.14),v(t.w*.24,2.55,.12),t.angle);
+     part(box,frameM,local(t,x,1.6,f+.22),v(.10,2.55,.07),t.angle);
+   }
+   part(box,signM,local(t,0,3.47,f+.15),v(t.w*.84,.65,.14),t.angle);
+   part(box,index%2?roofM[0]:green,local(t,0,3.06,f+.65),v(t.w*.9,.14,1.36),t.angle);
+ }
+ for(let i=0;i<n;i++)for(const side of [-1,1]){
+   const f=samples[Math.floor((i+.14)/n*samples.length)];if(f.pos.y>6)continue;
+   const residential=(Math.floor(i/7)+variant)%4===2||i%8===5;
+   const w=residential?9.4+(i%3)*1.5:15+(i*7%8),d=residential?7.4+(i%3):12+(i*11%6);
+   // +Z is the front of the building (towards the road).
+   const a=Math.atan2(-f.right.x*side,-f.right.z*side);
+   const offset=halfWidth+4.8+d/2;
+   const p=f.pos.clone().addScaledVector(f.right,side*offset);p.y=surface(f.pos.y,offset,p.x,p.z);
+   if(!free(p,w,d,a,1.9))continue;
+   const kind=residential?-1:(i+variant+(side>0?1:0))%3;
+   const h=residential?5.4+(i%2)*2.4:17+(i*13%27);
+   const t:Site={p,angle:a,w,d,h,kind,side};sites.push(t);
+   obstacles.push({x:p.x,z:p.z,y:p.y,radius:Math.hypot(w,d)/2,halfX:w/2+.18,halfZ:d/2+.18,angle:a,height:h+4,kind:'building'});
+   if(residential)house(t,i+variant);else {towerSites[kind].push(t);if(i%3!==1)shop(t,i);}
+ }
+ // PC's wider field of view gets a second urban block and more skyline behind
+ // the foreground buildings. Keep it away from every section of road.
+ if(wide)for(let i=0;i<n;i+=2){
+   const f=samples[Math.floor((i+.35)/n*samples.length)];if(f.pos.y>6)continue;
+   for(const side of [-1,1]){
+     const w=19+(i%4)*4,d=18,h=35+(i*17%58),a=Math.atan2(-f.right.x*side,-f.right.z*side);
+     const offset=halfWidth+37+d/2;
+     const p=f.pos.clone().addScaledVector(f.right,side*offset);p.y=surface(f.pos.y,offset,p.x,p.z);
+     if(!free(p,w,d,a,6))continue;
+     const kind=(i+variant+(side>0?1:0))%3,t:Site={p,w,d,h,angle:a,kind,side};sites.push(t);towerSites[kind].push(t);
+     obstacles.push({x:p.x,z:p.z,y:p.y,radius:Math.hypot(w,d)/2,halfX:w/2,halfZ:d/2,angle:a,height:h,kind:'building'});
+   }
+ }
+ // Continuous pavement and curb follow the height of the actual shoulder.
+ const positions:number[]=[],indices:number[]=[];
+ for(let i=0;i<samples.length;i++){
+   const a=samples[i],b=samples[(i+1)%samples.length];if(Math.max(a.pos.y,b.pos.y)>20)continue;
+   for(const side of [-1,1]){
+     const k=positions.length/3;
+     for(const f of [a,b])for(const offset of [halfWidth+.55,halfWidth+3.9]){
+       const p=f.pos.clone().addScaledVector(f.right,side*offset);p.y=surface(f.pos.y,offset,p.x,p.z)+.065;positions.push(...p.toArray());
+     }
+     indices.push(k,k+1,k+2,k+1,k+3,k+2);
+   }
+ }
+ const walkGeo=new THREE.BufferGeometry();walkGeo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));walkGeo.setIndex(indices);walkGeo.computeVertexNormals();walk.side=THREE.DoubleSide;
+ const walkMesh=new THREE.Mesh(walkGeo,walk);walkMesh.receiveShadow=true;group.add(walkMesh);
+ // Pedestrian silhouettes with separate clothes, hands, shoes and natural proportions.
+ // Positioned on the sidewalk outside the racing lane and away from crossings.
+ const skinM=[mat(0xc38d68),mat(0x8c5841),mat(0xe4b99c)],shirtM=[mat(0x43788c),mat(0x9a504a),mat(0x51694a),mat(0xc1aa83)],pants=mat(0x313b47);
+ const people=Math.floor(length/(low?78:45));
+ for(let i=0;i<people;i++){
+   const f=samples[Math.floor((i+.33)/people*samples.length)];if(f.pos.y>6)continue;
+   const side=i%2?1:-1,offset=halfWidth+2.6,p=f.pos.clone().addScaledVector(f.right,side*offset);
+   let safe=true;for(let j=0;j<samples.length;j+=5){const q=samples[j];if(Math.hypot(p.x-q.pos.x,p.z-q.pos.z)<halfWidth+.4){safe=false;break;}}if(!safe)continue;
+   p.y=surface(f.pos.y,offset,p.x,p.z)+.08;const a=Math.atan2(f.tangent.x,f.tangent.z)+(i%3===0?Math.PI:0);
+   const t:Site={p,angle:a,w:1,d:1,h:1.75,kind:0,side};
+   const add=(g:THREE.BufferGeometry,m:THREE.Material,x:number,y:number,z:number,sx:number,sy:number,sz:number,rx=0,rz=0)=>part(g,m,local(t,x,y,z),v(sx,sy,sz),a,rx,rz);
+   const skin=skinM[i%3],shirt=shirtM[i%4];
+   add(sphere,skin,0,1.59,0,.105,.139,.105);add(sphere,black,0,1.65,-.018,.108,.075,.102);
+   add(sphere,shirt,0,1.17,0,.205,.28,.112);add(sphere,pants,0,.91,0,.164,.13,.111);
+   for(const s of [-1,1]){
+     add(cyl,pants,s*.085,.46,s*.10,.067,.80,.067,s*.17);
+     add(sphere,black,s*.085,.075,s*.17+.035,.079,.065,.132);
+     add(cyl,shirt,s*.22,1.20,-s*.035,.060,.30,.060,0,s*.14);
+     add(cyl,skin,s*.25,.99,-s*.06,.042,.25,.042,-s*.18);
+   }
+ }
+ // Benches, bollards, planters and light posts add urban scale and speed cues.
+ for(let i=0;i<n;i++){
+   const f=samples[Math.floor((i+.55)/n*samples.length)];if(f.pos.y>12)continue;
+   const side=i%2?1:-1,o=halfWidth+3.55,p=f.pos.clone().addScaledVector(f.right,side*o);p.y=surface(f.pos.y,o,p.x,p.z)+.06;
+   part(cyl,frameM,p.clone().add(v(0,3.1,0)),v(.075,6.2,.075));
+   const a=Math.atan2(f.tangent.x,f.tangent.z);
+   const lamp=p.clone().addScaledVector(f.right,-side*.6).add(v(0,6.15,0));
+   part(box,frameM,lamp,v(1.4,.09,.16),a);
+   part(box,windowM,lamp.clone().add(v(0,-.07,0)),v(.43,.11,.21),a);
+   obstacles.push({x:p.x,z:p.z,y:p.y,radius:.15,kind:'lamp'});
+   if(i%3===0){part(box,stone,p.clone().addScaledVector(f.tangent,3).add(v(0,.35,0)),v(.85,.70,.85),a);part(sphere,green,p.clone().addScaledVector(f.tangent,3).add(v(0,.85,0)),v(.55,.53,.55));}
+ }
+ for(const b of batches.values()){
+   const obj=new THREE.InstancedMesh(b.geo,b.mat,b.matrices.length);
+   b.matrices.forEach((m,i)=>obj.setMatrixAt(i,m));obj.receiveShadow=true;obj.castShadow=!low&&b.matrices.length<100;group.add(obj);
+ }
+ // The three original building GLBs supply the architecture, modeled window
+ // recesses, facade details and roof shapes. Share geometry through instancing.
+ const keys:ModelKey[]=['building_2','building_3','building_4'];
+ void Promise.all(keys.map(async(key,k)=>{
+   const list=towerSites[k];if(!list.length)return;
+   let placeholderMat:THREE.Material=plaster[k];
+   if(typeof document!=='undefined'){
+     const canvas=document.createElement('canvas');canvas.width=128;canvas.height=256;
+     const c=canvas.getContext('2d')!;c.fillStyle=['#a69b83','#807467','#617687'][k];c.fillRect(0,0,128,256);
+     for(let y=6;y<256;y+=31)for(let x=6;x<125;x+=30){c.fillStyle='#41454b';c.fillRect(x,y,24,24);c.fillStyle=night?'#b9a17f':'#708b9b';c.fillRect(x+3,y+3,18,18);c.fillStyle='#4b4d50';c.fillRect(x+11,y+3,2,18);}
+     const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;
+     placeholderMat=new THREE.MeshStandardMaterial({map:tex,roughness:.7,metalness:.1});
+   }
+   const placeholder=new THREE.InstancedMesh(box,placeholderMat,list.length);
+   list.forEach((t,i)=>{dummy.position.copy(t.p).add(v(0,t.h*.5,0));dummy.scale.set(t.w,t.h,t.d);dummy.rotation.set(0,t.angle,0);dummy.updateMatrix();placeholder.setMatrixAt(i,dummy.matrix);});
+   group.add(placeholder);placeholder.receiveShadow=true;
+   try{
+     const {root}=await loadModelClone(key,{targetHeight:20,castShadow:false});
+     if(!isAlive())return;
+     root.updateMatrixWorld(true);
+     const size=new THREE.Box3().setFromObject(root).getSize(v(0,0,0));
+     const matrices=list.map(t=>{
+       dummy.position.copy(t.p);dummy.rotation.set(0,t.angle,0);dummy.scale.set(t.w/size.x,t.h/size.y,t.d/size.z);dummy.updateMatrix();return dummy.matrix.clone();
+     });
+     root.traverse(o=>{
+       if(!(o instanceof THREE.Mesh))return;
+       const source=Array.isArray(o.material)?o.material:[o.material];
+       const mats=source.map(m=>{
+         const copy=m.clone();
+         if(copy instanceof THREE.MeshStandardMaterial){
+           copy.roughness=Math.min(.91,Math.max(.28,copy.roughness));
+           const name=copy.name.toLowerCase();
+           if(name.includes('blue')||name.includes('yellow')){copy.metalness=.20;copy.roughness=.36;if(night){copy.emissive.copy(copy.color).multiplyScalar(.37);copy.emissiveIntensity=.9;}}
+           else {copy.color.multiplyScalar(.84);copy.metalness=.05;}
+         }
+         return copy;
+       });
+       const instances=new THREE.InstancedMesh(o.geometry,Array.isArray(o.material)?mats:mats[0],list.length);
+       instances.userData.__sharedGeo=true;
+       matrices.forEach((m,i)=>instances.setMatrixAt(i,m.clone().multiply(o.matrixWorld)));
+       instances.receiveShadow=true;group.add(instances);
+     });
+     group.remove(placeholder);
+     if(placeholderMat!==plaster[k]){if(placeholderMat instanceof THREE.MeshStandardMaterial)placeholderMat.map?.dispose();placeholderMat.dispose();}
+   }catch{
+     // Visible, textured fallback remains if a model cannot be downloaded.
+   }
+ }));
+}
+
+--- FIN DU FICHIER : src/three/raceCity.ts ---
+
+========================================================================
+FICHIER ORIGINAL : src/three/terrainBuilder.ts
+SHA256 : d43326067e71539290777d423b18c01b7f89832c1a7b2390cf1313b11ee957ff
+========================================================================
+import * as THREE from 'three';
+import { createPbrMaterial, type PbrTextureKey } from './assetLoader';
+
+function hash2(x: number, z: number, seed: number): number {
+  const s = Math.sin(x * 127.1 + z * 311.7 + seed * 74.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+function smoothNoise(x: number, z: number, seed: number): number {
+  const ix = Math.floor(x);
+  const iz = Math.floor(z);
+  const fx = x - ix;
+  const fz = z - iz;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uz = fz * fz * (3 - 2 * fz);
+  const a = hash2(ix, iz, seed);
+  const b = hash2(ix + 1, iz, seed);
+  const c = hash2(ix, iz + 1, seed);
+  const d = hash2(ix + 1, iz + 1, seed);
+  return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
+}
+
+export function fbm2D(x: number, z: number, seed = 1, octaves = 4): number {
+  let val = 0;
+  let amp = 0.5;
+  let freq = 1;
+  let norm = 0;
+  for (let i = 0; i < octaves; i++) {
+    val += amp * smoothNoise(x * freq, z * freq, seed + i * 19.3);
+    norm += amp;
+    amp *= 0.5;
+    freq *= 2.04;
+  }
+  return val / norm;
+}
+
+export interface MountainRingOptions {
+  innerRadius: number;
+  outerRadius: number;
+  maxHeight: number;
+  centerX?: number;
+  centerZ?: number;
+  baseY?: number;
+  segmentsRadial?: number;
+  segmentsRing?: number;
+  seed?: number;
+  theme?: 'alpine' | 'coastal' | 'desert' | 'city';
+  pbr?: PbrTextureKey;
+  anisotropy?: number;
+  isAlive?: () => boolean;
+}
+
+/**
+ * Generates a continuous, smooth, organic multi-octave FBM mountain ridge ring
+ * with elevation-based vertex color blending (foothills -> rock cliffs -> snow/sand peaks)
+ * paired with real Poly Haven PBR normal & roughness maps. Zero pyramidal cones!
+ */
+export function buildOrganicMountainRing(opts: MountainRingOptions): THREE.Mesh {
+  const segR = opts.segmentsRadial ?? 96;
+  const segW = opts.segmentsRing ?? 18;
+  const innerR = opts.innerRadius;
+  const outerR = opts.outerRadius;
+  const maxH = opts.maxHeight;
+  const cx = opts.centerX ?? 0;
+  const cz = opts.centerZ ?? 0;
+  const baseY = opts.baseY ?? -3;
+  const seed = opts.seed ?? 7;
+  const theme = opts.theme ?? 'alpine';
+
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+
+  const cLow = new THREE.Color(
+    theme === 'desert' ? 0xc07b47 : theme === 'coastal' ? 0xa39778 : theme === 'city' ? 0x262e3d : 0x4c6b42
+  );
+  const cMid = new THREE.Color(
+    theme === 'desert' ? 0x8f492d : theme === 'coastal' ? 0x766c62 : theme === 'city' ? 0x364152 : 0x6b727a
+  );
+  const cHigh = new THREE.Color(
+    theme === 'desert' ? 0xd8a373 : theme === 'coastal' ? 0xb8ad9c : theme === 'city' ? 0x475569 : 0xe8eff5
+  );
+  const tmpColor = new THREE.Color();
+
+  for (let ir = 0; ir <= segR; ir++) {
+    const a = (ir / segR) * Math.PI * 2;
+    const cosA = Math.cos(a);
+    const sinA = Math.sin(a);
+
+    for (let iw = 0; iw <= segW; iw++) {
+      const t = iw / segW; // 0 = inner foot, 1 = outer edge
+      const radius = THREE.MathUtils.lerp(innerR, outerR, t);
+      const wx = cx + cosA * radius;
+      const wz = cz + sinA * radius;
+
+      // Bell-shaped ridge envelope so foothills slope gently upward into natural peaks
+      const envelope = Math.sin(t * Math.PI);
+      const n1 = fbm2D(wx * 0.0085, wz * 0.0085, seed, 5);
+      const n2 = fbm2D(wx * 0.022, wz * 0.022, seed + 13, 3);
+      const ridge = 1.0 - Math.abs(n1 * 2 - 1);
+      const hNorm = Math.pow(envelope, 1.35) * (0.28 + 0.72 * (ridge * 0.7 + n2 * 0.3));
+      const y = baseY + hNorm * maxH;
+
+      positions.push(wx, y, wz);
+      uvs.push(ir * 0.4, iw * 0.5);
+
+      if (hNorm < 0.35) {
+        tmpColor.copy(cLow).lerp(cMid, hNorm / 0.35);
+      } else {
+        tmpColor.copy(cMid).lerp(cHigh, Math.min(1, (hNorm - 0.35) / 0.55));
+      }
+      colors.push(tmpColor.r, tmpColor.g, tmpColor.b);
+    }
+  }
+
+  const stride = segW + 1;
+  for (let ir = 0; ir < segR; ir++) {
+    for (let iw = 0; iw < segW; iw++) {
+      const a = ir * stride + iw;
+      const b = a + 1;
+      const c = (ir + 1) * stride + iw;
+      const d = c + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+
+  const mat = createPbrMaterial(opts.pbr ?? 'rock', {
+    repeatX: 1,
+    repeatY: 1,
+    normalScale: 1.05,
+    fallbackColor: 0xffffff,
+    tint: 0xffffff,
+    roughness: 0.94,
+    anisotropy: opts.anisotropy ?? 4,
+    side: THREE.DoubleSide,
+    isAlive: opts.isAlive,
+  });
+  mat.vertexColors = true;
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+--- FIN DU FICHIER : src/three/terrainBuilder.ts ---

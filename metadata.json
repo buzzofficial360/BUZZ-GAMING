@@ -1,0 +1,6 @@
+{
+  "name": "BUZZ Gaming",
+  "description": "Plateforme de 30 jeux vidéo 3D immersifs avec 3 000 niveaux progressifs, modèles WebGL réalistes, intelligence artificielle et sauvegarde locale.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
