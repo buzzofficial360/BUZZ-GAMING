@@ -484,6 +484,8 @@ export function RacingGame({
   const [meta, setMeta] = useState<RacingMetaSettings>(() => loadRacingMeta());
   const [phase, setPhase] = useState<'hub' | 'garage' | 'race'>('garage')
   const [routeReady, setRouteReady] = useState(false);
+  const [garageDeparting, setGarageDeparting] = useState(false);
+  useEffect(() => { if (phase !== "garage") setGarageDeparting(false); }, [phase]);
   const [hubStep, setHubStep] = useState<'mode' | 'city' | 'track' | 'setup'>('mode');
   const [freeChoice, setFreeChoice] = useState(false);
   const [tab, setTab] = useState<'cars' | 'style' | 'workshop' | 'race' | 'multi'>('cars');
@@ -3468,7 +3470,7 @@ export function RacingGame({
               className="ws-launch-btn"
               onClick={() => {
                 setMpRaceActive(false);
-                if (routeReady) setPhase('race'); else { setHubStep('mode'); setPhase('hub'); }
+                if (routeReady) setGarageDeparting(true); else { setHubStep('mode'); setPhase('hub'); }
               }}
             >
               {routeReady ? "Lancer la course solo" : "Choisir ma course →"}
@@ -3501,6 +3503,8 @@ export function RacingGame({
             rearBumper={garage.rearBumper}
             mirrorStyle={garage.mirrorStyle}
             damagePct={activeCarDamagePct}
+            departing={garageDeparting}
+            onDepartureComplete={() => setPhase("race")}
           />
 
           <div className="race-garage-topbar">
@@ -3598,7 +3602,7 @@ export function RacingGame({
                 type="button"
                 className="ws-launch-btn"
                 style={{ width: 'auto', minHeight: 40, padding: '0 22px', pointerEvents: 'auto' }}
-                onClick={() => {if(routeReady){setMpRaceActive(false);setPhase('race');}else{setHubStep('mode');setPhase('hub');}}}
+                onClick={() => {if(routeReady){setMpRaceActive(false);setGarageDeparting(true);}else{setHubStep('mode');setPhase('hub');}}}
               >
                 {routeReady ? 'Lancer la course' : 'Choisir ma course →'}
               </button>

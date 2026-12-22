@@ -41,6 +41,8 @@ export interface RaceGaragePreviewProps {
   mirrorStyle: MirrorStyle;
   damagePct?: number;
   onReady?: () => void;
+  departing?: boolean;
+  onDepartureComplete?: () => void;
 }
 
 function disposeObject3D(obj: THREE.Object3D) {
@@ -561,7 +563,14 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     const backWall = new THREE.Mesh(new THREE.BoxGeometry(30, 8.6, 0.35), wallMat);
     backWall.position.set(0, 4.3, -8.6);
     backWall.receiveShadow = true;
-    scene.add(backWall);
+    // Real opening in the facade, not a shutter in front of a solid wall.
+    for (const x of [-8.85, 8.85]) {
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(12.3, 8.6, 0.35), wallMat);
+      wing.position.set(x, 4.3, -8.6); scene.add(wing);
+    }
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(5.4, 4.2, 0.35), wallMat);
+    lintel.position.set(0, 6.5, -8.6); scene.add(lintel);
+    backWall.geometry.dispose();
 
     // Vertical structural steel pillars with recessed glowing vertical LED light bars
     for (const bx of [-9.5, -4.8, 4.8, 9.5]) {
@@ -657,7 +666,17 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       new THREE.MeshBasicMaterial({ color: 0xe6f2ff }),
     );
     outsideLight.position.set(0, 2.1, -8.45);
-    scene.add(outsideLight);
+    outsideLight.geometry.dispose(); outsideLight.material.dispose();
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(7, 24), new THREE.MeshStandardMaterial({color:0x303743, roughness:0.94}));
+    road.rotation.x = -Math.PI / 2; road.position.set(0, 0.012, -20); scene.add(road);
+    for (const x of [-3.1, 3.1]) {
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.02, 24), stripLedMat);
+      edge.position.set(x, 0.025, -20); scene.add(edge);
+    }
+    for (let z = -11; z > -31; z -= 4) {
+      const dash = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.02, 1.8), stripLedMat);
+      dash.position.set(0, 0.025, z); scene.add(dash);
+    }
 
     // Diagonal architectural glass-pavilion skylight trusses framing the rear backdrop (Forza Horizon studio vibe)
     const trussMat = new THREE.MeshStandardMaterial({ color: 0x3b4556, metalness: 0.78, roughness: 0.32 });
@@ -769,7 +788,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     sceneStateRef.current.updateDamage = updateDamage;
 
     let alive = true;
-    rebuildCar('car');
+    rebuildCar('none');
     void prepareDetailedCar().then((ok) => {
       if (alive && ok) rebuildCar('none');
     });
@@ -853,6 +872,15 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     const ro = new ResizeObserver(onResize);
     ro.observe(container);
 
+    let cinematicTime = 0;
+    let departureTime = -1;
+    let departureSent = false;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const skip = document.createElement('button');
+    skip.textContent = 'Passer l’animation ›';
+    skip.style.cssText = 'position:absolute;bottom:18%;right:5%;z-index:60;padding:10px 16px;border:1px solid #ffffff66;border-radius:12px;background:#142133;color:white;cursor:pointer';
+    container.appendChild(skip);
+    skip.onclick = () => { if (propsRef.current.departing) { departureTime = 5; } else { cinematicTime = 6; } };
     let rafId = 0;
     let prevTime = performance.now();
     const animate = () => {
@@ -930,7 +958,14 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
         impactRing.visible = false;
       }
 
-      const targetDoorY = propsRef.current.doorOpen ? 3.55 : 0;
+      if (propsRef.current.departing && departureTime < 0) departureTime = 0;
+      if (departureTime >= 0) departureTime += dt;
+      else cinematicTime += dt;
+      if (reducedMotion) { cinematicTime = 6; if (departureTime >= 0) departureTime = 5; }
+      const entering = departureTime < 0 && cinematicTime < 6;
+      const leaving = departureTime >= 0;
+      skip.style.display = entering || leaving ? 'block' : 'none';
+      const targetDoorY = (entering || leaving || propsRef.current.doorOpen) ? 4.5 : 0;
       shutterGroup.position.y += (targetDoorY - shutterGroup.position.y) * Math.min(1, dt * 7.5);
 
       // Front hood ("Capot") lifts cleanly to reveal front luggage / cooling bay ONLY when opened!
@@ -959,7 +994,23 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       camera.position.set(0, cy, horiz);
       camera.lookAt(0, 0.56, 0.08);
 
+      if (st.carAnchor && (entering || leaving)) {
+        const t = entering ? cinematicTime : departureTime;
+        const u = THREE.MathUtils.smoothstep(t, 1.2, entering ? 5.2 : 4.6);
+        const z = entering ? -13 * (1-u) : -13*u;
+        st.carAnchor.position.z = z;
+        st.carAnchor.rotation.y = entering ? 0 : Math.PI;
+        if (st.currentCar) { st.currentCar.position.y = 0; st.currentCar.rotation.x = 0; }
+        if (t > 1.2) for (const wheel of st.carObj?.wheels ?? []) wheel.pivot.rotation.x += dt * 9;
+        const outside = entering ? 1-THREE.MathUtils.smoothstep(t, 1.6, 5.5) : THREE.MathUtils.smoothstep(t, 1.6, 4.6);
+        camera.position.set(4.0, 2.4 + outside, 7 - outside * 24);
+        camera.lookAt(0, 1.0, z);
+        renderer.shadowMap.needsUpdate = true;
+      } else if (st.carAnchor) { st.carAnchor.position.z = 0; }
       renderer.render(scene, camera);
+      if (leaving && departureTime >= 5 && !departureSent) {
+        departureSent = true; propsRef.current.onDepartureComplete?.();
+      }
     };
     rafId = requestAnimationFrame(animate);
 
