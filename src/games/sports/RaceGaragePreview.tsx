@@ -464,10 +464,10 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     };
 
     // High-end car photography studio lighting rig
-    const hemi = new THREE.HemisphereLight(0xf1f5f9, 0x1e2530, 1.38);
+    const hemi = new THREE.HemisphereLight(0xf1f5f9, 0x1e2530, 0.85);
     scene.add(hemi);
 
-    const key = new THREE.DirectionalLight(0xffffff, 2.2);
+    const key = new THREE.DirectionalLight(0xffffff, 1.8);
     key.position.set(5.5, 10.5, 7.2);
     key.castShadow = !isSoftwareGl;
     key.shadow.mapSize.set(1024, 1024);
@@ -501,7 +501,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     // Circular brushed-steel showroom turntable plinth + subtle warm-white LED edge ring
     const plinth = new THREE.Mesh(
       new THREE.CylinderGeometry(3.55, 3.68, 0.045, 72),
-      new THREE.MeshStandardMaterial({ color: 0x181c24, metalness: 0.42, roughness: 0.28 }),
+      new THREE.MeshStandardMaterial({ color: 0x252b33, metalness: 0.65, roughness: 0.23 }),
     );
     plinth.position.y = 0.0225;
     plinth.receiveShadow = true;
@@ -515,19 +515,23 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     plinthRing.position.y = 0.038;
     scene.add(plinthRing);
 
-    const ledRing = new THREE.Mesh(
-      new THREE.TorusGeometry(3.66, 0.045, 8, 84),
-      new THREE.MeshBasicMaterial({ color: 0x00bfff, toneMapped: false }),
-    );
-    ledRing.rotation.x = Math.PI / 2;
-    ledRing.position.y = 0.022;
-    scene.add(ledRing);
-    for (let i = 0; i < 5; i++) {
-      const halo = new THREE.Mesh(new THREE.RingGeometry(3.62+i*0.09,3.72+i*0.09,96), new THREE.MeshBasicMaterial({color:0x00aaff,transparent:true,opacity:0.18/(i+1),depthWrite:false,toneMapped:false}));
-      halo.rotation.x = -Math.PI/2; halo.position.y = 0.028+i*0.001; scene.add(halo);
+    // Recessed LED source with a soft, texture-based light spill on the floor.
+    const glowCanvas = document.createElement('canvas');
+    glowCanvas.width = glowCanvas.height = 512;
+    const gc = glowCanvas.getContext('2d')!;
+    const grad = gc.createRadialGradient(256,256,0,256,256,256);
+    for (const [stop,alpha] of [[0,0],[0.68,0],[0.76,0.12],[0.80,0.55],[0.83,0.30],[0.90,0.09],[1,0]]) {
+      grad.addColorStop(stop, `rgba(0,170,255,${alpha})`);
     }
-    const platformGlow = new THREE.PointLight(0x00aaff, 8, 8, 2);
-    platformGlow.position.set(0,0.22,0); scene.add(platformGlow);
+    gc.fillStyle=grad; gc.fillRect(0,0,512,512);
+    const spill = new THREE.Mesh(new THREE.PlaneGeometry(9.1,9.1),new THREE.MeshBasicMaterial({map:trackTex(new THREE.CanvasTexture(glowCanvas)),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}));
+    spill.rotation.x=-Math.PI/2; spill.position.y=0.009; scene.add(spill);
+    const ledRing = new THREE.Mesh(new THREE.TorusGeometry(3.64,0.012,8,96),new THREE.MeshBasicMaterial({color:0x9beaff,toneMapped:false}));
+    ledRing.rotation.x=Math.PI/2; ledRing.position.y=0.019; scene.add(ledRing);
+    for(let i=0;i<4;i++) {
+      const a=i*Math.PI/2; const light=new THREE.PointLight(0x009dff,2.4,2.4,2);
+      light.position.set(Math.cos(a)*3.6,0.16,Math.sin(a)*3.6); scene.add(light);
+    }
 
     // Expanding landing pulse ring shown when a car drops onto the turntable plateau
     const impactRingMat = new THREE.MeshBasicMaterial({
@@ -705,6 +709,18 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     }
     const outsideSign = new THREE.Mesh(new THREE.PlaneGeometry(5.6,1.4),new THREE.MeshBasicMaterial({map:signTex,toneMapped:false}));
     outsideSign.rotation.y=Math.PI; outsideSign.position.set(0,5.65,-8.82); scene.add(outsideSign);
+    for (const side of [-1,1]) {
+      for (const z of [-5,0,5]) {
+        const lamp = new THREE.PointLight(0xe4f2ff,12,12,2);
+        lamp.position.set(side*6.5,5.6,z); scene.add(lamp);
+        exteriorBox(3.5,0.07,0.24,side*6.5,6.1,z,stripLedMat);
+      }
+      for(let z=-13;z>=-23;z-=2.7) {
+        exteriorBox(2.7,0.015,0.065,side*5.2,0.135,z,stripLedMat);
+      }
+      const entryLamp=new THREE.PointLight(0xbde9ff,18,10,2);
+      entryLamp.position.set(side*3.4,4.0,-10.0); scene.add(entryLamp);
+    }
     // Diagonal architectural glass-pavilion skylight trusses framing the rear backdrop (Forza Horizon studio vibe)
     const trussMat = new THREE.MeshStandardMaterial({ color: 0x3b4556, metalness: 0.78, roughness: 0.32 });
     const skyGlassMat = new THREE.MeshBasicMaterial({ color: 0xdbeafe, transparent: true, opacity: 0.16 });
@@ -823,21 +839,39 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       if (!alive) { disposeObject3D(gltf.scene); return; }
       const workshop = gltf.scene.getObjectByName('Auto_Repair_Garage');
       if (!workshop) { disposeObject3D(gltf.scene); return; }
-      const keep = /^(Tool_Chest_|Workbench_|Parts_Washer_|Tyre_Changer_|Wheel_Balancer_|Tyre_Rack_|Tyres_|Compressor_|Shelf_|Engine_Table_|Engine_61|Battery_|Radiator_|Bumper_)/;
+      // Fit original equipment by measured bounding boxes, rather than relying on source coordinates.
+      const layout: Record<string, [number,number,number,number?]> = {
+        Tool_Chest_30:[-4.8,-6.8,1.35], Tool_Chest_31:[-8.5,-5.7,1.35],
+        Workbench_37:[-6.7,-7.0,2.4], Workbench_38:[-8.8,-7.0,1.8],
+        Parts_Washer_39:[-9.0,-3.9,1.3], Engine_Hoist_36:[-6.5,-3.8,1.9],
+        Floor_Jack_32:[-4.7,-3.9,0.8], Oil_Drain_35:[-8.4,-2.5,0.8],
+        Tyre_Changer_40:[4.7,-6.7,1.4], Wheel_Balancer_41:[6.2,-6.6,1.4],
+        Tyre_Rack_42:[8.0,-7.0,2.1], Tyre_Rack_43:[9.6,-5.0,2.1,Math.PI/2],
+        Tyres_44:[6.8,-4.5,1.0], Tyres_45:[8.2,-3.7,1.0], Tyres_46:[9.4,-2.8,1.0],
+        Compressor_49:[9.6,-6.8,1.0], Shelf_56:[-9.7,-1.0,2.1,Math.PI/2],
+        Shelf_57:[-9.7,2.0,2.1,Math.PI/2], Engine_Table_60:[-6.9,-1.1,1.8],
+        Radiator_63:[-8.1,-0.5,0.8], Bumper_66:[-9.1,3.8,1.5],
+        Wheel_47:[5.5,-4.0,0.75], Wheel_48:[7.2,-2.8,0.75],
+      };
+      workshop.position.set(0,0,0);
+      const fitted = new THREE.Group(); scene.add(fitted);
       for (const child of [...workshop.children]) {
-        if (!keep.test(child.name)) { workshop.remove(child); }
+        const slot = layout[child.name];
+        const exterior = /^(Neighbour_|Across_Road_|Street_Tree_)/.test(child.name);
+        if (!slot && !exterior) continue;
+        if (exterior) { fitted.add(child); continue; }
+        fitted.add(child); child.position.set(0,0,0); child.rotation.y += slot[3] ?? 0;
+        child.updateMatrixWorld(true);
+        let bounds = new THREE.Box3().setFromObject(child);
+        const size = bounds.getSize(new THREE.Vector3());
+        const scale = slot[2]/Math.max(size.x,size.z,0.01);
+        child.scale.multiplyScalar(scale); child.updateMatrixWorld(true);
+        bounds = new THREE.Box3().setFromObject(child);
+        const center = bounds.getCenter(new THREE.Vector3());
+        child.position.set(slot[0]-center.x,0.025-bounds.min.y,slot[1]-center.z);
+        child.traverse((part) => { if (part instanceof THREE.Mesh) { part.castShadow=true; part.receiveShadow=true; } });
       }
-      if (!workshop.children.length) return;
-      workshop.position.y = 0.045;
-      // Move the original rear equipment row to the visible back wall.
-      for (const child of workshop.children) {
-        if (child.position.z > 3) child.position.z = -6.7 + (child.position.z - 8.5) * 0.2;
-        child.position.x *= 0.85;
-        if (Math.abs(child.position.x) < 3.2) child.position.x = child.position.x < 0 ? -4.4 : 4.4;
-        child.traverse((part) => { if (part instanceof THREE.Mesh) { part.castShadow = true; part.receiveShadow = true; } });
-      }
-      scene.add(gltf.scene);
-      fallbackEquipment.forEach((child) => { child.visible = false; });
+      if (fitted.children.some(child => !!layout[child.name])) fallbackEquipment.forEach(child => { child.visible=false; });
       markShadowsDirty();
     }, undefined, (error) => { console.warn('BUZZ Racing: atelier GLB indisponible', error); });
     rebuildCar('none');
@@ -848,7 +882,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     let carYaw = -0.62;
     let lastShadowYaw = carYaw;
     let pitch = 0.16;
-    let distance = 7.1;
+    let distance = 7.6;
     let dragging = false;
     let lastX = 0;
     let lastY = 0;
@@ -1044,7 +1078,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       const cy = 0.72 + Math.sin(pitch) * distance;
       const horiz = Math.cos(pitch) * distance;
       camera.position.set(0, cy, horiz);
-      camera.lookAt(0, 0.56, 0.08);
+      camera.lookAt(0, 1.05, -0.5);
 
       if (st.carAnchor && (entering || leaving)) {
         const t = entering ? cinematicTime : departureTime;
