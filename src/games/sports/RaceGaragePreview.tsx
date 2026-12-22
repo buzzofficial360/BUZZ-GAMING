@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { isSoftwareGl } from '../../three/coreEngine';
 import {
@@ -697,11 +698,14 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
 
     // 3. Clean professional motorsport equipment (zero cardboard boxes!)
     const screenTex = trackTex(createTelemetryScreenTexture());
+    const fallbackStart = new Set(scene.children);
     buildToolCabinet(scene, -6.9, -7.75, 0);
     buildWallCabinet(scene, -8.9, -7.75);
     buildTireRack(scene, 6.9, -7.75, 0);
     buildTelemetryCart(scene, 4.9, -5.85, -0.42, screenTex);
     buildWallCabinet(scene, 9.1, -7.75);
+
+    const fallbackEquipment = scene.children.filter((child) => !fallbackStart.has(child));
 
     // Vehicle anchor sitting flush on top of showroom turntable plinth (y = 0.045)
     const carAnchor = new THREE.Group();
@@ -788,6 +792,28 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     sceneStateRef.current.updateDamage = updateDamage;
 
     let alive = true;
+    // Original workshop asset: keep the animated bay clear while fitting real equipment.
+    new GLTFLoader().load('/assets/models/refresh/auto-repair-garage.glb', (gltf) => {
+      if (!alive) { disposeObject3D(gltf.scene); return; }
+      const workshop = gltf.scene.getObjectByName('Auto_Repair_Garage');
+      if (!workshop) { disposeObject3D(gltf.scene); return; }
+      const keep = /^(Tool_Chest_|Workbench_|Parts_Washer_|Tyre_Changer_|Wheel_Balancer_|Tyre_Rack_|Tyres_|Compressor_|Shelf_|Engine_Table_|Engine_61|Battery_|Radiator_|Bumper_)/;
+      for (const child of [...workshop.children]) {
+        if (!keep.test(child.name)) { workshop.remove(child); }
+      }
+      if (!workshop.children.length) return;
+      workshop.position.y = 0.045;
+      // Move the original rear equipment row to the visible back wall.
+      for (const child of workshop.children) {
+        if (child.position.z > 3) child.position.z = -6.7 + (child.position.z - 8.5) * 0.2;
+        child.position.x *= 0.85;
+        if (Math.abs(child.position.x) < 3.2) child.position.x = child.position.x < 0 ? -4.4 : 4.4;
+        child.traverse((part) => { if (part instanceof THREE.Mesh) { part.castShadow = true; part.receiveShadow = true; } });
+      }
+      scene.add(gltf.scene);
+      fallbackEquipment.forEach((child) => { child.visible = false; });
+      markShadowsDirty();
+    }, undefined, (error) => { console.warn('BUZZ Racing: atelier GLB indisponible', error); });
     rebuildCar('none');
     void prepareDetailedCar().then((ok) => {
       if (alive && ok) rebuildCar('none');
