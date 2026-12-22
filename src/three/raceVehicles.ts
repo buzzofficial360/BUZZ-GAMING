@@ -4,6 +4,7 @@
  * shared geometry disposal races across detailed player + rival cars.
  */
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadModelClone } from './assetLoader';
 import type { AirFilterId, EngineBlockId, LiveryId, TurboId } from './raceSettings';
@@ -2396,6 +2397,34 @@ function profileForId(id: string): Profile {
   };
 }
 
+
+const suppliedPaths: Record<string,string> = {"eclair_w16": "hypercar", "noir_phantom": "wedge-supercar", "valkyrie_aero": "gt-race-supercar", "stealth_proto": "electric-hypercar", "carbon_fury": "electric-super-gt", "apex_proto": "endurance-prototype", "formula_open": "formula-racer", "mistral_w12": "electric-sports-saloon", "corsa_monza": "v12-grand-tourer", "toro_veloce": "front-engine-track-supercar", "rs_turbo_v8": "american-v8-supercar", "obsidian_gt": "gt-race-car", "shadow_v8": "black-sports-car", "solaris_rs": "orange-sports-car", "emerald_v12": "v12-grand-coupe", "berline_elan": "four-door-super-saloon", "city_phantom": "super-saloon", "muscle_500": "drag-coupe", "classic_gt": "classic-v8-fastback", "heritage_70": "classic-formula-racer", "citadine_gt": "pocket-rocket-hatch", "rally_grb": "rally-car", "alpine_rally_rs": "rally-hatchback", "suv_apex": "super-suv", "kart_gp": "racing-kart"};
+const suppliedModels = new Map<string,THREE.Group>();
+const suppliedPending = new Map<string,Promise<boolean>>();
+export function prepareSuppliedCar(id:string):Promise<boolean> {
+ if (!suppliedPaths[id] || suppliedModels.has(id)) return Promise.resolve(true);
+ const pending = suppliedPending.get(id); if(pending) return pending;
+ const job = new GLTFLoader().loadAsync('/assets/models/refresh/cars/'+suppliedPaths[id]+'.glb').then(g=>{ suppliedModels.set(id,g.scene); return true; }).catch(e=>{console.error('BUZZ car',id,e); return false;}).finally(()=>suppliedPending.delete(id));
+ suppliedPending.set(id,job); return job;
+}
+function suppliedCar(id:string,color:number):CarMesh|null {
+ const source=suppliedModels.get(id); if(!source)return null;
+ const root=new THREE.Group(), bodyGroup=new THREE.Group(), model=source.clone(true);
+ model.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(model); const center=bounds.getCenter(new THREE.Vector3());
+ model.position.set(-center.x,-bounds.min.y,-center.z); bodyGroup.add(model); root.add(bodyGroup); root.updateMatrixWorld(true);
+ const wheels:CarMesh['wheels']=[];
+ for(const name of ['Wheel_FL','Wheel_FR','Wheel_RL','Wheel_RR']) {
+  const node=model.getObjectByName(name); if(!node)continue;
+  const b=new THREE.Box3().setFromObject(node); const c=b.getCenter(new THREE.Vector3());
+  const steerPivot=new THREE.Group(), pivot=new THREE.Group(); steerPivot.position.copy(c); root.add(steerPivot); steerPivot.add(pivot); pivot.updateMatrixWorld(true); pivot.attach(node);
+  wheels.push({steerPivot,pivot,radius:b.getSize(new THREE.Vector3()).y/2,front:name.includes('_F')});
+ }
+ const paint=paintMat(color), glass=glassMat(), headlight=lightMat(0xffffff,'headlight'), brake=lightMat(0xff0000,'brakelight');
+ root.traverse(o=>{if(o instanceof THREE.Mesh){o.userData.__sharedGeo=true;o.castShadow=true;o.receiveShadow=true;o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();}});
+ return {root,bodyGroup,wheels,paint,glass,headlight,brake};
+}
+
 export function buildSportCar(
   id: string,
   color: number,
@@ -2403,6 +2432,7 @@ export function buildSportCar(
   kit: BodyKit = 'stock',
   style: VehicleStyle = {},
 ): CarMesh {
+  const supplied = suppliedCar(id,color); if(supplied) return supplied;
   const f = profileForId(id);
   if (style.detailed !== false) {
     // 1. Real GLB Kart with driver & rotating wheels (only for karts)
