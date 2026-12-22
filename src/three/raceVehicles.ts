@@ -2402,11 +2402,13 @@ const suppliedPaths: Record<string,string> = {"eclair_w16": "hypercar", "noir_ph
 const suppliedModels = new Map<string,THREE.Group>();
 const suppliedPending = new Map<string,Promise<boolean>>();
 export function prepareSuppliedCar(id:string):Promise<boolean> {
- if (!suppliedPaths[id] || suppliedModels.has(id)) return Promise.resolve(true);
+ if (!suppliedPaths[id]) return Promise.resolve(false);
+ if (suppliedModels.has(id)) return Promise.resolve(true);
  const pending = suppliedPending.get(id); if(pending) return pending;
  const job = new GLTFLoader().loadAsync('/assets/models/refresh/cars/'+suppliedPaths[id]+'.glb').then(g=>{ suppliedModels.set(id,g.scene); return true; }).catch(e=>{console.error('BUZZ car',id,e); return false;}).finally(()=>suppliedPending.delete(id));
  suppliedPending.set(id,job); return job;
 }
+export function isSuppliedCarReady(id:string):boolean { return suppliedModels.has(id); }
 function suppliedCar(id:string,color:number):CarMesh|null {
  const source=suppliedModels.get(id); if(!source)return null;
  const root=new THREE.Group(), bodyGroup=new THREE.Group(), model=source.clone(true);
@@ -2433,6 +2435,7 @@ export function buildSportCar(
   style: VehicleStyle = {},
 ): CarMesh {
   const supplied = suppliedCar(id,color); if(supplied) return supplied;
+  if (suppliedPaths[id]) throw new Error(`Modèle sélectionné non chargé : ${id}`);
   const f = profileForId(id);
   if (style.detailed !== false) {
     // 1. Real GLB Kart with driver & rotating wheels (only for karts)
@@ -2450,6 +2453,7 @@ export function buildSportCar(
 
 /** Real high-detail concept_car.glb (GPU-shared zero-copy) for AI rivals & multiplayer peers. */
 export function buildRivalGlbCar(index: number, color: number, rimColor: number, fallbackId = 'corsa_monza'): CarMesh {
+  const supplied = suppliedCar(fallbackId,color); if(supplied) return supplied;
   const rimStyles: RimStyle[] = ['original', 'five', 'mesh', 'split'];
   const kits: BodyKit[] = ['stock', 'track', 'wide', 'stock'];
   const detailed = buildDetailedCar(

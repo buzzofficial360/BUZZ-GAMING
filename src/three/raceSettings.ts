@@ -495,7 +495,7 @@ for (const car of CAR_CATALOG) {
 }
 
 // Strictly ONLY the 25 cars & supercars provided by the user's uploaded photos
-export const UPLOADED_CAR_CATALOG: CarSpec[] = CAR_CATALOG.filter((c) => Boolean(UPLOADED_CAR_IMAGES[c.id]));
+export const UPLOADED_CAR_CATALOG: CarSpec[] = CAR_CATALOG.filter((c) => Boolean(UPLOADED_CAR_IMAGES[c.id]) && c.id !== "shadow_v8");
 
 export const ENGINE_BLOCKS: Array<{
   id: EngineBlockId;
