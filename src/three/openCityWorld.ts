@@ -1038,13 +1038,13 @@ function buildProceduralCityWorld(city: CityDefinition, isNight: boolean): OpenC
 }
 
 // OSM stage 1: real road network, with procedural fallback on download failure.
-export function buildOsmCityWorld(city: CityDefinition, isNight: boolean): OpenCityWorld {
+export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapError?: () => void): OpenCityWorld {
   const world = buildProceduralCityWorld(city, isNight);
-  const root = new THREE.Group(); root.add(world.group);
+  const root = new THREE.Group(); if(!onMapError) root.add(world.group);
   const real = new THREE.Group();
   let ready = false, disposed = false;
   let osmSpawn: OpenCityWorld["osmSpawn"];
-  type Segment = { ax:number; az:number; bx:number; bz:number; w:number };
+  type Segment = { ax:number; az:number; bx:number; bz:number; w:number; name?:string };
   const segments: Segment[] = [];
   const realBoxes: BuildingBox[] = [];
   const realObstacles: TrackObstacle[] = [];
@@ -1078,8 +1078,36 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean): OpenC
       ctx.fillStyle='#ffffff35';ctx.fillRect(0,5,256,7);ctx.fillRect(0,246,256,5);ctx.restore();
     }
   }
+  // Ground-floor storefront atlas, with photographic material overlays.
+  const shops=document.createElement('canvas');shops.width=atlas.width;shops.height=256;
+  const sc=shops.getContext('2d')!;
+  const shopNames=['SNACK','BOULANGERIE','NAILS','ÉPICERIE','CAFÉ','COIFFURE','RESTAURANT','MODE'];
+  for(let k=0;k<tileCount;k++){
+    const x=k*256;sc.drawImage(atlas,x,0,256,256,x,0,256,256);
+    sc.fillStyle=['#243c32','#733e32','#51415d','#283c50'][k%4];sc.fillRect(x+5,18,246,43);
+    sc.fillStyle='#fff4df';sc.font='bold 20px sans-serif';sc.textAlign='center';sc.fillText(shopNames[k%shopNames.length],x+128,46,232);
+    for(let j=0;j<3;j++){const a=x+12+j*80;const g=sc.createLinearGradient(a,70,a+70,238);g.addColorStop(0,'#a5bac4');g.addColorStop(.4,'#40535b');g.addColorStop(1,'#202d32');sc.fillStyle=g;sc.fillRect(a,70,72,168);sc.strokeStyle='#c2b9a5';sc.lineWidth=4;sc.strokeRect(a,70,72,168);sc.fillStyle='#ffffff25';sc.fillRect(a+8,78,8,145);}
+  }
+  const shopTex=new THREE.CanvasTexture(shops);shopTex.colorSpace=THREE.SRGBColorSpace;shopTex.anisotropy=8;
+  const shopMat=new THREE.MeshStandardMaterial({map:shopTex,roughness:.65,side:THREE.DoubleSide});
   const facadeTex=new THREE.CanvasTexture(atlas);facadeTex.colorSpace=THREE.SRGBColorSpace;facadeTex.anisotropy=8;
-  const facade = new THREE.MeshStandardMaterial({map:facadeTex,roughness:.88});
+  const facade = new THREE.MeshStandardMaterial({map:facadeTex,bumpMap:facadeTex,bumpScale:.035,roughness:.88});
+  // V53B-C1: reuse the existing local photographic masonry textures.
+  const photoImages = ['brick','concrete','marble'].map(key => new Promise<HTMLImageElement | null>(resolve => {
+    const img = new Image(); img.onload=()=>resolve(img); img.onerror=()=>resolve(null);
+    img.src=`/assets/textures/${key}/diff.jpg`;
+  }));
+  void Promise.all(photoImages).then(images=>{
+    if(disposed)return;
+    for(let k=0;k<tileCount;k++){
+      const img=images[k%images.length]; if(!img)continue;
+      ctx.save();ctx.beginPath();ctx.rect(k*256,0,256,256);ctx.clip();
+      ctx.globalCompositeOperation='multiply';ctx.globalAlpha=.38;
+      ctx.drawImage(img,k*256,0,256,256);ctx.restore();
+    }
+    facadeTex.needsUpdate=true;
+    for(let k=0;k<tileCount;k++){const img=images[k%images.length];if(!img)continue;sc.save();sc.globalAlpha=.45;sc.globalCompositeOperation='multiply';sc.drawImage(img,k*256,0,256,18);sc.drawImage(img,k*256,239,256,17);sc.restore();}shopTex.needsUpdate=true;
+  });
   const roof = new THREE.MeshStandardMaterial({color:0x66615d,roughness:.95});
   const cells = new Map<string, Segment[]>();
   const mat = new THREE.MeshStandardMaterial({color:city.palette.road, roughness:0.92, side:THREE.DoubleSide});
@@ -1129,7 +1157,8 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean): OpenC
       out.push(ax+nx*lo,y,az+nz*lo,ax+nx*hi,y,az+nz*hi,bx+nx*lo,y,bz+nz*lo,bx+nx*lo,y,bz+nz*lo,ax+nx*hi,y,az+nz*hi,bx+nx*hi,y,bz+nz*hi);
     };
     const widths:Record<string,number>={motorway:14,trunk:12,primary:10,secondary:9,tertiary:8,residential:6,service:4,unclassified:6,living_street:5};
-    for(const [kind,points] of data.roads as [string,number[][]][]) {
+    for(const [kind,points,metadata] of data.roads as [string,number[][],(string|Record<string,string>)?][]) {
+      const name=typeof metadata==='string'?metadata:metadata?.['name:fr']||metadata?.name;
       const w=widths[kind] || 5;
       for(let i=1;i<points.length;i++) {
         const [ax,az]=points[i-1], [bx,bz]=points[i]; const dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz); if(len<0.01)continue;
@@ -1150,7 +1179,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean): OpenC
             if(!slotCells.has(k)){slotCells.add(k);streetSlots.push({x,z,tree:streetSlots.length%3!==0});}
           }
         }
-        const s={ax,az,bx,bz,w};segments.push(s);
+        const s={ax,az,bx,bz,w,name};segments.push(s);
         for(let x=Math.floor((Math.min(ax,bx)-w)/32);x<=Math.floor((Math.max(ax,bx)+w)/32);x++)for(let z=Math.floor((Math.min(az,bz)-w)/32);z<=Math.floor((Math.max(az,bz)+w)/32);z++){const k=`${x},${z}`;const a=cells.get(k)||[];a.push(s);cells.set(k,a);}
       }
     }
@@ -1161,6 +1190,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean): OpenC
     const walls:number[] = [], roofs:number[] = [], wallUV:number[]=[];
     const relief = new THREE.Group(); relief.name="osm-relief"; real.add(relief);
     const detailSlots: {x:number;z:number;y:number;angle:number;w:number;depth:number;height:number;type:number}[]=[];
+    const shopPositions:number[]=[];const shopUV:number[]=[];
     const modelSlots: {x:number;z:number;w:number;d:number;h:number;fallback:THREE.Group}[]=[];
     const inside=(x:number,z:number,pts:number[][])=>{let hit=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])hit=!hit;}return hit;};
     for (const raw of data.buildings as number[][][]) {
@@ -1188,6 +1218,10 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean): OpenC
             let nx=-(z1-z0)/length,nz=(x1-x0)/length;
             if(inside(mx+nx*.15,mz+nz*.15,pts)){nx=-nx;nz=-nz;}
             const angle=Math.atan2(-(z1-z0),x1-x0);
+            if(f===0 && belgian && variant%4!==2 && nearest(mx,mz)<18){
+              const ax=x0+nx*.035,az=z0+nz*.035,bx=x1+nx*.035,bz=z1+nz*.035;
+              shopPositions.push(ax,y0,az,bx,y0,bz,ax,y1,az,ax,y1,az,bx,y0,bz,bx,y1,bz);shopUV.push(u0,0,u1,0,u0,1,u0,1,u1,0,u1,1);
+            }
             const add=(y:number,w:number,depth:number,height:number,type:number)=>detailSlots.push({x:mx+nx*depth*.35,z:mz+nz*depth*.35,y,angle,w,depth,height,type});
             add(y1-.09,length,.18,.16,0);
             for(let k=0;k<3;k++){
@@ -1203,8 +1237,8 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean): OpenC
       }
       // Only replace compact footprints where a rectangular model fits entirely inside.
       const cx=(minX+maxX)/2,cz=(minZ+maxZ)/2,w=(maxX-minX)*.90,d=(maxZ-minZ)*.90;
-      if(modelSlots.length<40 && Math.hypot(cx,cz)<450 && w>=7 && d>=7 && w/d>.45 && w/d<2.2 &&
-        [-.5,-.25,0,.25,.5].every(a=>[-.5,-.25,0,.25,.5].every(b=>inside(cx+a*w,cz+b*d,pts)&&nearest(cx+a*w,cz+b*d)>1.5))){
+      if(modelSlots.length<220 && w>=4 && d>=4 && w/d>.25 && w/d<4 &&
+        [-.5,-.25,0,.25,.5].every(a=>[-.5,-.25,0,.25,.5].every(b=>inside(cx+a*w,cz+b*d,pts)&&nearest(cx+a*w,cz+b*d)>.35))){
         detailSlots.splice(detailStart);
         const fallback=new THREE.Group();
         for(const [positions,material,uvs] of [[walls.splice(ws),facade,wallUV.splice(us)],[roofs.splice(rs),roof,[]]] as [number[],THREE.Material,number[]][]){
@@ -1216,6 +1250,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean): OpenC
       realBoxes.push({minX,maxX,minZ,maxZ,footprint:pts});
     }
     // Batched architectural relief: two draw calls, no individual mesh per window.
+    if(shopPositions.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(shopPositions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(shopUV,2));g.computeVertexNormals();real.add(new THREE.Mesh(g,shopMat));}
     const detailGeo=new THREE.BoxGeometry(1,1,1);
     const detailMaterials=[new THREE.MeshStandardMaterial({color:0xb5aa98,roughness:.88}),new THREE.MeshStandardMaterial({color:0x343b40,roughness:.6})];
     const dummy=new THREE.Object3D();
@@ -1239,30 +1274,48 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean): OpenC
     });
     enableCityShadows(real);
     // Stream existing detailed GLBs; keep the OSM facade if a model fails to load.
-    const localNames:Record<string,string[]>={paris:['paris-house-a','paris-house-b'],dubrovnik:['dubrovnik-house-a','dubrovnik-house-b']};
-    const names=localNames[city.id]||['apartment-block-01','apartment-block-02','corner-block'];
+    const localNames:Record<string,string[]>={bruxelles:['apartment-block-01','apartment-block-02','corner-block','tower-block'],brussels:['apartment-block-01','apartment-block-02','corner-block','tower-block'],paris:['paris-house-a','paris-house-b'],dubrovnik:['dubrovnik-house-a','dubrovnik-house-b']};
+    const names=localNames[city.id]||['apartment-block-01','apartment-block-02','corner-block','tower-block'];
     const loader=new GLTFLoader();
     void Promise.allSettled(names.map(n=>loader.loadAsync(`/assets/models/refresh/${n}.glb`))).then(results=>{
       if(disposed)return;
       const models=results.flatMap(r=>r.status==='fulfilled'?[r.value.scene]:[]);
-      if(!models.length)return;
+      if(!models.length){console.warn(`[BUZZ City] Aucun GLB bâtiment chargé pour ${city.id}; façades OSM conservées.`);return;}
       modelSlots.forEach((slot,i)=>{
         const src=models[i%models.length];src.updateMatrixWorld(true);
         const bounds=new THREE.Box3().setFromObject(src),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
         if(Math.min(size.x,size.y,size.z)<.001)return;
-        const scale=Math.min(slot.w/size.x,slot.d/size.z,slot.h/size.y);
+        const sx=slot.w/size.x,sy=slot.h/size.y,sz=slot.d/size.z;
         // Avoid tiny models that would leave an invisible collision far from the facade.
-        if(size.x*scale<slot.w*.65||size.z*scale<slot.d*.65) return;
-        const obj=src.clone(true);obj.scale.multiplyScalar(scale);obj.position.set(slot.x-center.x*scale,-bounds.min.y*scale,slot.z-center.z*scale);enableCityShadows(obj);props.add(obj);slot.fallback.visible=false;
+        if(Math.max(sx,sz)/Math.min(sx,sz)>3) return;
+        const obj=src.clone(true);obj.scale.multiply(new THREE.Vector3(sx,sy,sz));obj.position.set(slot.x-center.x*sx,-bounds.min.y*sy,slot.z-center.z*sz);enableCityShadows(obj);props.add(obj);slot.fallback.visible=false;
       });
     });
     for(const [tree,key] of [[true,['miami','barcelone','lisbonne','marseille'].includes(city.id)?'palm_tree_1':'birch_tree_1'],[false,'streetlight']] as [boolean,ModelKey][]){
       void loadModelGltf(key).then(g=>{if(disposed)return;
         const bounds=new THREE.Box3().setFromObject(g.scene);const size=bounds.getSize(new THREE.Vector3());const scale=(tree?6:5)/Math.max(size.y,.01);
-        for(const slot of streetSlots){if(slot.tree!==tree || nearest(slot.x,slot.z)<.65 || realBoxes.some(b=>slot.x>b.minX&&slot.x<b.maxX&&slot.z>b.minZ&&slot.z<b.maxZ))continue;
+        for(const slot of streetSlots){if((belgian && tree && streetSlots.indexOf(slot)%2===0) || slot.tree!==tree || nearest(slot.x,slot.z)<.65 || realBoxes.some(b=>slot.x>b.minX&&slot.x<b.maxX&&slot.z>b.minZ&&slot.z<b.maxZ))continue;
           const obj=g.scene.clone(true);obj.scale.multiplyScalar(scale);obj.position.set(slot.x,.12-bounds.min.y*scale,slot.z);enableCityShadows(obj,tree);props.add(obj);
         }
       }).catch(e=>console.warn('OSM street asset',e));
+    }
+    if(belgian){
+      const decorate=async(names:string[],height:number,kind:'tree'|'person'|'car')=>{
+        const results=await Promise.allSettled(names.map(n=>loader.loadAsync(`/assets/models/refresh/${n}.glb`)));
+        if(disposed)return;
+        const models=results.flatMap(r=>r.status==='fulfilled'?[r.value.scene]:[]);
+        if(!models.length)return;
+        const slots=streetSlots.filter(s=>s.tree && nearest(s.x,s.z)>.65 && !realBoxes.some(b=>s.x>b.minX&&s.x<b.maxX&&s.z>b.minZ&&s.z<b.maxZ));
+        slots.forEach((slot,i)=>{
+          if(kind==='tree' ? i%2!==0 : kind==='person' ? i%3!==1 : i%5!==2)return;
+          const obj=cloneNormalized(models[i%models.length],height*(kind==='tree'?(0.8+(i%5)*.12):1),.12,true);
+          obj.position.x+=slot.x;obj.position.z+=slot.z;obj.rotation.y=i*2.399;
+          if(kind==='car')return; // do not park on pedestrian sidewalks
+          props.add(obj);
+        });
+      };
+      void decorate(['oak-tree','birch-tree','autumn-maple'],7,'tree');
+      void decorate(['man-in-hoodie','man-with-backpack','older-man-in-cardigan','man-in-polo-shirt'],1.75,'person');
     }
     // Pick a clear straight road with room for both car and chase camera.
     let best=Infinity;
@@ -1276,12 +1329,28 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean): OpenC
     }
     if(!osmSpawn)throw Error('No safe OSM spawn');
     root.remove(world.group);world.dispose();root.add(real);ready=true;
-  }).catch(e=>{if(!disposed)console.warn('OSM fallback',e);});
+  }).catch(e=>{if(!disposed){console.warn('OSM map unavailable',e);onMapError?.();}});
+  // V53B: street HUD, scoped to the active fullscreen race.
+  const streetHud=document.createElement('div');
+  streetHud.style.cssText='position:absolute;top: max(12px, env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:25;pointer-events:none;color:white;background:rgba(12,23,35,.78);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:7px 18px;text-align:center;font:600 clamp(13px,2vw,21px) system-ui,sans-serif;letter-spacing:.04em;max-width:60%;opacity:0;transition:opacity .25s';
+  let streetTick=0;
+  const updateStreet=(dt:number,x:number,z:number)=>{
+    streetTick+=dt;if(streetTick<.2)return;streetTick=0;
+    const host=document.querySelector('.buzz-race-full');if(!host)return;
+    if(streetHud.parentElement!==host)host.appendChild(streetHud);
+    let best=Infinity,name='';const cx=Math.floor(x/32),cz=Math.floor(z/32);
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const seg of cells.get(`${cx+i},${cz+j}`)||[]){
+      const dx=seg.bx-seg.ax,dz=seg.bz-seg.az;const t=Math.max(0,Math.min(1,((x-seg.ax)*dx+(z-seg.az)*dz)/(dx*dx+dz*dz)));
+      const d=Math.hypot(x-seg.ax-t*dx,z-seg.az-t*dz);if(d<best){best=d;name=seg.name||'';}
+    }
+    streetHud.textContent=best<18?name:'';streetHud.style.opacity=streetHud.textContent?'1':'0';
+  };
   return {group:root, get osmSpawn(){return ready?osmSpawn:undefined;}, get obstacles(){return ready?realObstacles:world.obstacles;},get buildingBoxes(){return ready?realBoxes:world.buildingBoxes;},landmarkPos:world.landmarkPos,
     heightAt:(x,z)=>ready?.04:world.heightAt(x,z),isOnRoad:(x,z)=>ready?nearest(x,z)<=.5:world.isOnRoad(x,z),
-    update(dt,t,p,s,h){if(!ready)world.update(dt,t,p,s,h);},dispose(){disposed=true;controller.abort();if(!ready)world.dispose();real.remove(props);props.clear();reliefDispose(real);real.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});asphalt.dispose();paving.dispose();walkMat.dispose();lineMat.dispose();mat.dispose();groundMat.dispose();facadeTex.dispose();facade.dispose();roof.dispose();root.clear();}};
+    update(dt,t,p,s,h){if(!ready)world.update(dt,t,p,s,h);else {updateStreet(dt,p.x,p.z);}},dispose(){streetHud.remove();disposed=true;controller.abort();if(!ready)world.dispose();real.remove(props);props.clear();reliefDispose(real);real.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});asphalt.dispose();paving.dispose();walkMat.dispose();lineMat.dispose();mat.dispose();groundMat.dispose();shopTex.dispose();shopMat.dispose();facadeTex.dispose();facade.dispose();roof.dispose();root.clear();}};
 }
-export function buildOpenCityWorld(city: CityDefinition, isNight: boolean): OpenCityWorld {
+export function buildOpenCityWorld(city: CityDefinition, isNight: boolean, onMapError?: () => void): OpenCityWorld {
   const supported = new Set(['barcelone','berlin','bruges','bruxelles','dubrovnik','istanbul','lisbonne','londres','marseille','miami','new_york','paris','rotterdam','san_francisco','tokyo']);
-  return supported.has(city.id) ? buildOsmCityWorld(city,isNight) : buildProceduralCityWorld(city,isNight);
+  if(onMapError || supported.has(city.id)) return buildOsmCityWorld(city,isNight,onMapError);
+  return buildProceduralCityWorld(city,isNight);
 }
