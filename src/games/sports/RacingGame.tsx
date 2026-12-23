@@ -498,7 +498,7 @@ interface RaceHudSnapshot {
   manualMode: boolean;
 }
 
-function PartThumb({part}:{part:{file:string;match?:string}}){const [src,setSrc]=useState('');const [failed,setFailed]=useState(false);useEffect(()=>{let alive=true;setSrc('');setFailed(false);partThumbnail(part).then(x=>{if(alive)setSrc(x)}).catch(()=>{if(alive)setFailed(true)});return()=>{alive=false}},[part.file,part.match]);return src?<img className="buzz-part-thumb" src={src} alt=""/>:<span className="buzz-part-thumb">{failed?'Indisponible':'Chargement…'}</span>}
+function PartThumb({part}:{part:{file:string;match?:string;variant?:number}}){const [src,setSrc]=useState('');const [failed,setFailed]=useState(false);useEffect(()=>{let alive=true;setSrc('');setFailed(false);partThumbnail(part).then(x=>{if(alive)setSrc(x)}).catch(()=>{if(alive)setFailed(true)});return()=>{alive=false}},[part.file,part.match,part.variant]);return src?<img className="buzz-part-thumb" src={src} alt=""/>:<span className="buzz-part-thumb">{failed?'Indisponible':'Chargement…'}</span>}
 function WorkshopCarousel({children}: {children: React.ReactNode}) {
   const rail = useRef<HTMLDivElement>(null);
   const drag = useRef({x:0, start:0, time:0, velocity:0, active:false, moved:false});
