@@ -533,7 +533,8 @@ export function RacingGame({
   useEffect(() => { if (phase !== "garage") setGarageDeparting(false); }, [phase]);
   const [hubStep, setHubStep] = useState<'mode' | 'city' | 'track' | 'setup'>('mode');
   const [freeChoice, setFreeChoice] = useState(false);
-  const [styleCategory, setStyleCategory] = useState('Carrosserie:spoiler');
+  const [styleCategory, setStyleCategory] = useState('');
+  const [partFocus,setPartFocus]=useState({angle:-0.62,seq:0});
   const [tab, setTab] = useState<'cars' | 'style' | 'workshop' | 'race' | 'multi'>('cars');
   const [selectedLevel, setSelectedLevel] = useState<number>(() => {
     if (typeof window !== 'undefined') {
@@ -931,7 +932,12 @@ export function RacingGame({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restartKey]);
 
+  const garageFocusRef=useRef<GarageConfig["customParts"]>(undefined);
   const updateGarage = useCallback((patch: Partial<GarageConfig>) => {
+    const kind=patch.customParts ? Object.keys(patch.customParts).find(k=>patch.customParts?.[k]!==garageFocusRef.current?.[k]) : undefined;
+    if(patch.customParts) garageFocusRef.current=patch.customParts;
+    const angle=kind==='rear'||kind==='spoiler'||kind==='taillights'||patch.engineBlock||patch.turbo||patch.airFilter ? 0.45 : kind==='front'||kind==='hood'||kind==='lights' ? 2.65 : kind==='skirt'||kind==='fenders'||kind==='mirrors'||patch.rimStyle||patch.wheelScale||patch.tireWidthScale||patch.rimIdx!==undefined ? 1.48 : -0.75;
+    setPartFocus(f=>({angle,seq:f.seq+1}));
     setGarage((prev) => {
       const next = { ...prev, ...patch };
       if (!styleBaseline.current) saveGarageConfig(next);
@@ -951,7 +957,7 @@ export function RacingGame({
   };
   const openStyle = () => {
     if (!styleBaseline.current) styleBaseline.current = {...garage};
-    setTab('style'); setPanelOpen(true); setStyleCategory(prev => prev || 'Carrosserie:spoiler');
+    setTab('style'); setPanelOpen(true); setStyleCategory('');
   };
 
   const updateMeta = useCallback((patch: Partial<RacingMetaSettings>) => {
@@ -2658,9 +2664,9 @@ export function RacingGame({
         {panelOpen && liftReady && !garageDeparting && (
         <aside className="race-garage-panel buzz-top-workshop">
           <button type="button" className="buzz-close-panel" onClick={() => finishStyle(false)}>✕ Fermer</button>
-          <WorkshopCarousel>{[
-            ['Carrosserie:spoiler','🚘','Carrosserie'],['Jantes et pneus:9','🛞','Jantes & pneus'],['Peinture:8','🎨','Peinture'],['Décorations:5','✨','Vinyles'],['Carrosserie:lights','💡','Éclairage'],['Néons:','🌈','Néons'],['mechanical','⚙','Mécanique']
-          ].map(([id,icon,label])=><button key={id} type="button" className="buzz-category-card" aria-pressed={id==='mechanical'?tab==='workshop':tab==='style'&&styleCategory.split(':')[0]===id.split(':')[0]} onClick={()=>{if(!styleBaseline.current)styleBaseline.current={...garage};if(id==='mechanical'){setTab('workshop');}else{setTab('style');setStyleCategory(id);}}}><span>{icon}</span>{label}</button>)}</WorkshopCarousel>
+          <div className="buzz-compact-selects"><div className="buzz-round-categories">{[['Carrosserie','🚘'],['Jantes et pneus','🛞'],['Peinture','🎨'],['Décorations','✨'],['Néons','💡'],['mechanical','🔧']].map(([v,icon])=><button type="button" key={v} title={v==='mechanical'?'Mécanique':v} aria-label={v==='mechanical'?'Mécanique':v} aria-pressed={v==='mechanical'?tab==='workshop':tab==='style'&&styleCategory.startsWith(v+':')} onClick={()=>{if(v==='mechanical'){setTab('workshop');setStyleCategory('');}else{setTab('style');setStyleCategory(v+':');}}}>{icon}</button>)}</div>
+          {tab==='style' && styleCategory.startsWith('Carrosserie:') && <select aria-label="Pièce" value={styleCategory.split(':')[1]} onChange={e=>setStyleCategory('Carrosserie:'+e.target.value)}><option value="">Choisir une pièce</option>{Object.keys(PARTS).map(k=><option key={k} value={k}>{({spoiler:'Ailerons',front:'Pare-chocs avant',rear:'Pare-chocs arrière',hood:'Capots',skirt:'Bas de caisse',lights:'Phares',fenders:'Ailes',mirrors:'Rétroviseurs',taillights:'Feux arrière'} as Record<string,string>)[k]}</option>)}</select>}
+          {tab==='style' && ['Jantes et pneus','Peinture','Décorations'].includes(styleCategory.split(':')[0]) && <select aria-label="Sous-catégorie" value={styleCategory.split(':')[1]} onChange={e=>setStyleCategory(styleCategory.split(':')[0]+':'+e.target.value)}><option value="">Choisir</option>{(styleCategory.startsWith('Jantes')?[['9','Jantes'],['6','Diamètre'],['7','Largeur']]:styleCategory.startsWith('Peinture')?[['8','Carrosserie'],['10','Jantes et vitres']]:[['5','Vinyles']]).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>}</div>
           <div className="ws-scroll">
             {tab === 'cars' && (
               <>
@@ -3425,6 +3431,7 @@ export function RacingGame({
             paused={paused}
             resolution={resolution}
             onResolution={setResolution}
+            partFocus={partFocus}
             customParts={garage.customParts}
             modelKey={garage.modelKey}
             paintHex={paintHex}
