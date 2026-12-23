@@ -1,5 +1,5 @@
 import { loadModelGltf, type ModelKey } from '../../three/assetLoader';
-import { applyVinyl, VINYLS, vinylUrl,  PARTS, partThumbnail, applyCustomParts, type CustomParts } from './CustomParts';
+import { RIMS, applyCustomWheels, applyVinyl, VINYLS, vinylUrl,  PARTS, partThumbnail, applyCustomParts, type CustomParts } from './CustomParts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GameComponentProps } from '../../core/types';
@@ -109,7 +109,6 @@ import {
   ColorSamples,
   FinishPicker,
   GLASS_TINTS,
-  RimPicker,
 } from './VehicleStylePanel';
 import './raceWorkshop.css';
 
@@ -940,7 +939,7 @@ export function RacingGame({
   const updateGarage = useCallback((patch: Partial<GarageConfig>) => {
     const kind=patch.customParts ? Object.keys(patch.customParts).find(k=>patch.customParts?.[k]!==garageFocusRef.current?.[k]) : undefined;
     if(patch.customParts) garageFocusRef.current=patch.customParts;
-    const angle=kind==='rear'||kind==='spoiler'||kind==='taillights'||patch.engineBlock||patch.turbo||patch.airFilter ? 0.45 : kind==='front'||kind==='hood'||kind==='lights' ? 2.65 : kind==='skirt'||kind==='fenders'||kind==='mirrors'||patch.rimStyle||patch.wheelScale||patch.tireWidthScale||patch.rimIdx!==undefined ? 1.48 : -0.75;
+    const angle=kind==='rear'||kind==='spoiler'||kind==='taillights'||patch.engineBlock||patch.turbo||patch.airFilter ? 0.45 : kind==='front'||kind==='hood'||kind==='lights' ? 2.65 : kind==='rim'||kind==='skirt'||kind==='fenders'||kind==='mirrors'||patch.rimStyle||patch.wheelScale||patch.tireWidthScale||patch.rimIdx!==undefined ? 1.48 : -0.75;
     setPartFocus(f=>({angle,seq:f.seq+1}));
     setGarage((prev) => {
       const next = { ...prev, ...patch };
@@ -1211,6 +1210,7 @@ export function RacingGame({
         });
         if (cfg.spoiler !== 'none') addSpoiler(car.bodyGroup, cfg.modelKey, cfg.spoiler, paintHex);
         applyCustomParts(car.bodyGroup,cfg.customParts,paintHex);
+        applyCustomWheels(car.wheels,cfg.customParts?.rim);
         applyVinyl(car.bodyGroup,cfg.vinylId);
         return car;
       } catch (err) {
@@ -2794,7 +2794,7 @@ export function RacingGame({
                       </button>
                     ))}
                   </WorkshopCarousel>
-                </div>)}{styleCategory==="Jantes et pneus:9" && (<div className="buzz-part-options"><strong>Jantes</strong>                <RimPicker value={garage.rimStyle} onChange={(rimStyle) => updateGarage({ rimStyle })} />
+                </div>)}{styleCategory==="Jantes et pneus:9" && (<div className="buzz-part-options"><strong>Jantes</strong>                <WorkshopCarousel><button className="ws-choice" onClick={()=>updateGarage({customParts:{...garage.customParts,rim:""}})}>Origine</button>{RIMS.map((part,i)=><button key={i} className={`ws-choice${garage.customParts?.rim===String(i)?" active":""}`} onClick={()=>updateGarage({customParts:{...garage.customParts,rim:String(i)}})}><PartThumb part={part}/>{part.label}</button>)}</WorkshopCarousel>
 </div>)}</>) }
 {styleCategory.startsWith("Peinture:") && (<> <WorkshopCarousel><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Peinture:8"} onClick={()=>setStyleCategory("Peinture:8")}><span>🎨</span>Peinture</button><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Peinture:10"} onClick={()=>setStyleCategory("Peinture:10")}><span>✨</span>Couleurs et vitres</button></WorkshopCarousel>{styleCategory==="Peinture:8" && (<div className="buzz-part-options"><strong>Peinture</strong><label style={{display:"flex",alignItems:"center",gap:8}}>Couleur libre <input type="color" value={`#${paintHex.toString(16).padStart(6,"0")}`} onChange={e=>updateGarage({customPaint:parseInt(e.target.value.slice(1),16)})}/></label>                <FinishPicker value={garage.finish} onChange={(finish) => updateGarage({ finish })} />
                 <ColorSamples

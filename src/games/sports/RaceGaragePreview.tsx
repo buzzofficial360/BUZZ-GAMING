@@ -1,4 +1,4 @@
-import { applyVinyl, applyCustomParts, type CustomParts } from './CustomParts';
+import { applyCustomWheels, applyVinyl, applyCustomParts, type CustomParts } from './CustomParts';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -911,6 +911,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       applyCarDamageVisual(built, p.damagePct ?? 0);
       st.carAnchor.add(built.root);
       applyCustomParts(built.bodyGroup,p.customParts,p.paintHex);
+      applyCustomWheels(built.wheels,p.customParts?.rim);
       applyVinyl(built.bodyGroup,p.vinylId);
       st.currentCar = built.root;
       st.carObj = built;

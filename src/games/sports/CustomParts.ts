@@ -15,6 +15,7 @@ PARTS.spoiler.push({label:'180SX carbone',file:'180sx_custom_body_kit.glb',match
 PARTS.fenders=[{label:'Ailes avant',file:'180sx_custom_body_kit.glb',match:'Fender.Front_'},{label:'Ailes arrière',file:'180sx_custom_body_kit.glb',match:'Fender.Rear_'}];
 PARTS.mirrors=[{label:'180SX',file:'180sx_custom_body_kit.glb',match:'Mirrors_'}];
 PARTS.taillights=[{label:'180SX',file:'180sx_custom_body_kit.glb',match:'Taillights_'}];
+export const RIMS=[{label:'Alliage sport',file:'alloy-wheel.glb'},{label:'Tuner compétition',file:'tuner_car_wheel_free.glb'},{label:'180SX forgée',file:'180sx_custom_body_kit.glb',match:'Circle.001_Wheel'}];
 const cache=new Map<string,Promise<THREE.Group>>();
 export function load(file:string){let p=cache.get(file);if(!p){p=new GLTFLoader().loadAsync(base+encodeURIComponent(file)).then(g=>g.scene);cache.set(file,p);p.catch(()=>cache.delete(file));}return p;}
 export function applyCustomParts(body:THREE.Group, choices:CustomParts={}, paint=0xffffff){
@@ -22,7 +23,7 @@ export function applyCustomParts(body:THREE.Group, choices:CustomParts={}, paint
  body.updateWorldMatrix(true,true); const bounds=new THREE.Box3(); const inv=body.matrixWorld.clone().invert(); body.traverse(n=>{if(n instanceof THREE.Mesh){n.geometry.computeBoundingBox(); if(n.geometry.boundingBox) bounds.union(n.geometry.boundingBox.clone().applyMatrix4(inv.clone().multiply(n.matrixWorld)));}}); if(bounds.isEmpty())return; const size=bounds.getSize(new THREE.Vector3()); const center=bounds.getCenter(new THREE.Vector3());
  const group=new THREE.Group();group.name='buzz-custom-parts';body.add(group);
  for(const [kind,id] of Object.entries(choices)){const part=PARTS[kind]?.[Number(id)];if(!part||id==='')continue;
- void load(part.file).then(scene=>{if(group.parent!==body||!body.parent)return;scene.updateMatrixWorld(true);const obj=new THREE.Group();scene.traverse(n=>{if(n instanceof THREE.Mesh&&(!part.match||n.name.replace(/[ ._]/g,'').startsWith(part.match.replace(/[ ._]/g,'')))){const m=n.clone();m.matrix.copy(n.matrixWorld);m.matrix.decompose(m.position,m.quaternion,m.scale);m.material=Array.isArray(n.material)?n.material.map(x=>x.clone()):n.material.clone();obj.add(m);}});if(!obj.children.length)return;
+ void load(part.file).then(scene=>{if(group.parent!==body)return;scene.updateMatrixWorld(true);const obj=new THREE.Group();scene.traverse(n=>{if(n instanceof THREE.Mesh&&(!part.match||n.name.replace(/[ ._]/g,'').startsWith(part.match.replace(/[ ._]/g,'')))){const m=n.clone();m.matrix.copy(n.matrixWorld);m.matrix.decompose(m.position,m.quaternion,m.scale);m.material=Array.isArray(n.material)?n.material.map(x=>x.clone()):n.material.clone();obj.add(m);}});if(!obj.children.length)return;
  const box=new THREE.Box3().setFromObject(obj),s=box.getSize(new THREE.Vector3()),c=box.getCenter(new THREE.Vector3());obj.position.sub(c);const holder=new THREE.Group();holder.add(obj);const target=kind==='spoiler'?[size.x*.82,size.y*.24,size.z*.13]:kind==='hood'?[size.x*.77,size.y*.08,size.z*.28]:kind==='skirt'?[size.x*.95,size.y*.14,size.z*.6]:[size.x*.94,size.y*.27,size.z*.13];holder.scale.set(target[0]/Math.max(s.x,.001),target[1]/Math.max(s.y,.001),target[2]/Math.max(s.z,.001));holder.position.copy(center);holder.position.y+=kind==='spoiler'?size.y*.36:kind==='hood'?size.y*.22:kind==='lights'?0:-size.y*.31;holder.position.z+=kind==='spoiler'||kind==='rear'||kind==='taillights'?-size.z*.43:kind==='front'||kind==='lights'?size.z*.44:kind==='hood'?size.z*.24:0;obj.traverse(n=>{if(n instanceof THREE.Mesh){for(const m of Array.isArray(n.material)?n.material:[n.material]){if(m instanceof THREE.MeshStandardMaterial){m.userData.__sharedMat=true;if(/paint/i.test(m.name))m.color.setHex(paint);} }n.userData.__sharedGeo=true;}});group.add(holder);
  }).catch(e=>console.warn('BUZZ custom part',part.file,e)); }
 }
@@ -49,4 +50,13 @@ export function applyVinyl(body:THREE.Group,id?:string){
  const group=new THREE.Group();group.name='buzz-vinyl';
  for(const side of [-1,1]){const pos=center.clone();pos.x+=side*size.x*.44;pos.y-=size.y*.12;const rot=new THREE.Euler(0,side*Math.PI/2,0);for(const mesh of meshes){const proxy=new THREE.Mesh(mesh.geometry);proxy.matrixWorld.copy(inv.clone().multiply(mesh.matrixWorld));const geo=new DecalGeometry(proxy,pos,rot,new THREE.Vector3(size.z*.68,size.y*.32,size.x*.28));if(!geo.getAttribute('position').count){geo.dispose();continue;}const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.08,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});mat.userData.__sharedMat=true;const decal=new THREE.Mesh(geo,mat);decal.renderOrder=4;group.add(decal);}}
  body.add(group);
+}
+
+// Replace complete wheel assemblies using their existing steering/spin pivots.
+export function applyCustomWheels(wheels:{pivot:THREE.Group;radius:number;steerPivot:THREE.Group}[],id?:string){
+ if(id===undefined||id==='')return; const part=RIMS[Number(id)];if(!part)return;
+ void load(part.file).then(source=>{source.updateMatrixWorld(true);const template=new THREE.Group();source.traverse(n=>{if(n instanceof THREE.Mesh&&(!part.match||n.name.startsWith(part.match))){const m=n.clone();n.matrixWorld.decompose(m.position,m.quaternion,m.scale);m.userData.__sharedGeo=true;m.userData.__sharedMat=true;template.add(m);}});if(!template.children.length)return;
+ const b=new THREE.Box3().setFromObject(template),size=b.getSize(new THREE.Vector3()),center=b.getCenter(new THREE.Vector3());template.position.sub(center);
+ for(const w of wheels){if(!w.pivot.parent)continue;const holder=new THREE.Group();const model=template.clone(true);holder.add(model);if(size.z<size.x&&size.z<size.y)holder.rotation.y=Math.PI/2;const box=new THREE.Box3().setFromObject(holder),d=box.getSize(new THREE.Vector3());const scale=2*w.radius/Math.max(d.y,d.z,.001);holder.scale.setScalar(scale);if(w.steerPivot.position.x<0)holder.rotation.y+=Math.PI;for(const child of [...w.pivot.children])child.visible=false;w.pivot.add(holder);}
+ }).catch(e=>console.warn('BUZZ jantes',e));
 }
