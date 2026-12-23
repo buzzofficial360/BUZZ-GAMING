@@ -1274,30 +1274,44 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
     });
     enableCityShadows(real);
     // Stream existing detailed GLBs; keep the OSM facade if a model fails to load.
-    const localNames:Record<string,string[]>={bruxelles:['apartment-block-01','apartment-block-02','corner-block','tower-block'],brussels:['apartment-block-01','apartment-block-02','corner-block','tower-block'],paris:['paris-house-a','paris-house-b'],dubrovnik:['dubrovnik-house-a','dubrovnik-house-b']};
-    const names=localNames[city.id]||['apartment-block-01','apartment-block-02','corner-block','tower-block'];
+    const localNames:Record<string,string[]>={"berlin": ["brick-terrace-houses", "mansard-house", "turret-corner-house", "half-timbered-townhouse"], "paris": ["mansard-house", "turret-corner-house", "hill-town-houses", "bakery"], "londres": ["portland-stone-row", "brick-warehouse-row", "brick-terrace-houses"], "dubrovnik": ["greek-town-houses", "arcaded-palace", "hill-town-houses"], "bruxelles": ["mansard-house", "turret-corner-house", "bakery", "bell-gable-house"], "bruges": ["stepped-gable-house", "bell-gable-house", "half-timbered-townhouse"], "rotterdam": ["stepped-gable-house", "brick-warehouse-row"], "prague": ["pastel-burgher-houses", "archway-house"], "dublin": ["brick-terrace-houses", "painted-pub-fronts"], "vienne": ["grand-ring-facades", "mansard-house"], "athenes": ["greek-town-houses"], "norway": ["red-wooden-houses", "turf-roof-cabin"]};
+    const profiles:Record<string,string[]>={
+      londres:['portland-stone-row','brick-warehouse-row','brick-terrace-houses','mansard-house','turret-corner-house','bakery'],
+      berlin:['brick-terrace-houses','mansard-house','turret-corner-house','half-timbered-townhouse','grand-ring-facades','bakery'],
+      barcelone:['arcaded-square-range','arcade-house','archway-house','hill-town-houses','greek-town-houses','mansard-house','bakery']
+    };
+    const names=profiles[city.id]||localNames[city.id]||['apartment-block-01','apartment-block-02','corner-block','tower-block'];
     const loader=new GLTFLoader();
+    const hash=(x:number,z:number)=>{const v=Math.sin(x*12.9898+z*78.233)*43758.5453;return v-Math.floor(v);};
     void Promise.allSettled(names.map(n=>loader.loadAsync(`/assets/models/refresh/${n}.glb`))).then(results=>{
       if(disposed)return;
-      const models=results.flatMap(r=>r.status==='fulfilled'?[r.value.scene]:[]);
-      if(!models.length){console.warn(`[BUZZ City] Aucun GLB bâtiment chargé pour ${city.id}; façades OSM conservées.`);return;}
-      modelSlots.forEach((slot,i)=>{
-        const src=models[i%models.length];src.updateMatrixWorld(true);
-        const bounds=new THREE.Box3().setFromObject(src),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
-        if(Math.min(size.x,size.y,size.z)<.001)return;
-        const sx=slot.w/size.x,sy=slot.h/size.y,sz=slot.d/size.z;
-        // Avoid tiny models that would leave an invisible collision far from the facade.
-        if(Math.max(sx,sz)/Math.min(sx,sz)>3) return;
-        const obj=src.clone(true);obj.scale.multiply(new THREE.Vector3(sx,sy,sz));obj.position.set(slot.x-center.x*sx,-bounds.min.y*sy,slot.z-center.z*sz);enableCityShadows(obj);props.add(obj);slot.fallback.visible=false;
+      const models=results.flatMap(r=>{if(r.status!=='fulfilled')return [];const src=r.value.scene;src.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(src);const size=bounds.getSize(new THREE.Vector3());return Math.min(size.x,size.y,size.z)>.001?[{src,bounds,size}]:[];});
+      if(!models.length)return;
+      modelSlots.sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z)).slice(0,180).forEach(slot=>{
+        const candidates=models.flatMap(m=>[0,Math.PI/2].map(angle=>{const swap=angle!==0;const sx=slot.w/(swap?m.size.z:m.size.x),sz=slot.d/(swap?m.size.x:m.size.z),sy=slot.h/m.size.y;return {m,angle,sx,sy,sz,score:Math.max(sx,sy,sz)/Math.min(sx,sy,sz)};})).filter(c=>c.score<2.1).sort((a,b)=>a.score-b.score);
+        if(!candidates.length)return;
+        const c=candidates[Math.floor(hash(slot.x,slot.z)*Math.min(4,candidates.length))];
+        const obj=cloneNormalized(c.m.src,slot.h,0,true);obj.rotation.y=c.angle;
+        const box=new THREE.Box3().setFromObject(obj),size=box.getSize(new THREE.Vector3());
+        const fit=Math.min(slot.w/size.x,slot.d/size.z,1);if(fit<.65)return;
+        obj.scale.multiplyScalar(fit);obj.position.set(slot.x,0,slot.z);enableCityShadows(obj);props.add(obj);slot.fallback.visible=false;
       });
     });
-    for(const [tree,key] of [[true,['miami','barcelone','lisbonne','marseille'].includes(city.id)?'palm_tree_1':'birch_tree_1'],[false,'streetlight']] as [boolean,ModelKey][]){
-      void loadModelGltf(key).then(g=>{if(disposed)return;
-        const bounds=new THREE.Box3().setFromObject(g.scene);const size=bounds.getSize(new THREE.Vector3());const scale=(tree?6:5)/Math.max(size.y,.01);
-        for(const slot of streetSlots){if((belgian && tree && streetSlots.indexOf(slot)%2===0) || slot.tree!==tree || nearest(slot.x,slot.z)<.65 || realBoxes.some(b=>slot.x>b.minX&&slot.x<b.maxX&&slot.z>b.minZ&&slot.z<b.maxZ))continue;
-          const obj=g.scene.clone(true);obj.scale.multiplyScalar(scale);obj.position.set(slot.x,.12-bounds.min.y*scale,slot.z);enableCityShadows(obj,tree);props.add(obj);
-        }
-      }).catch(e=>console.warn('OSM street asset',e));
+    const treeKeys:ModelKey[]=city.id==='barcelone'?['palm_tree_1','birch_tree_1','pine_tree_1']:['birch_tree_1','pine_tree_1','pine_tree_3'];
+    const treePromises=[...treeKeys.map(k=>loadModelGltf(k)),loader.loadAsync('/assets/models/refresh/birch-tree.glb'),...(city.id==='barcelone'?[loader.loadAsync('/assets/models/refresh/olive-tree.glb')]:[])];
+    void Promise.allSettled(treePromises).then(results=>{if(disposed)return;const trees=results.flatMap(r=>r.status==='fulfilled'?[r.value.scene]:[]);if(!trees.length)return;
+      for(const slot of streetSlots){if(!slot.tree||nearest(slot.x,slot.z)<.85||realBoxes.some(b=>slot.x>b.minX-1&&slot.x<b.maxX+1&&slot.z>b.minZ-1&&slot.z<b.maxZ+1))continue;
+        const h=hash(slot.x,slot.z),obj=cloneNormalized(trees[Math.floor(h*trees.length)],4.5+h*3,.12,true);obj.position.x+=slot.x;obj.position.z+=slot.z;obj.rotation.y=h*6.283;props.add(obj);}
+    });
+    void loadModelGltf('streetlight').then(g=>{if(disposed)return;for(const slot of streetSlots){if(slot.tree||nearest(slot.x,slot.z)<.65||realBoxes.some(b=>slot.x>b.minX&&slot.x<b.maxX&&slot.z>b.minZ&&slot.z<b.maxZ))continue;const obj=cloneNormalized(g.scene,5,.12,false);obj.position.x+=slot.x;obj.position.z+=slot.z;props.add(obj);}}).catch(e=>console.warn('OSM streetlight',e));
+    const furniture:Record<string,[string,number][]>={londres:[['red-phone-box',2.4]],dublin:[['pub-flower-basket',0.65]],berlin:[['advertising-column',3]],vienne:[['advertising-column',3]],paris:[['advertising-column',3]],barcelone:[['square-fountain',1.2]]};
+    for(const [name,height] of furniture[city.id]||[]){
+      void loader.loadAsync(`/assets/models/refresh/${name}.glb`).then(g=>{
+        if(disposed)return;
+        streetSlots.filter(s=>!s.tree && nearest(s.x,s.z)>.85 && !realBoxes.some(b=>s.x>b.minX-1&&s.x<b.maxX+1&&s.z>b.minZ-1&&s.z<b.maxZ+1)).slice(0,12).forEach((slot,i)=>{
+          const obj=cloneNormalized(g.scene,height,.12,true);obj.position.x+=slot.x;obj.position.z+=slot.z;obj.rotation.y=i*Math.PI/2;props.add(obj);
+        });
+      }).catch(e=>console.warn('[BUZZ City] Furniture unavailable',name,e));
     }
     if(belgian){
       const decorate=async(names:string[],height:number,kind:'tree'|'person'|'car')=>{
