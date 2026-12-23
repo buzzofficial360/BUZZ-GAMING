@@ -1,3 +1,4 @@
+import { applyCustomParts, type CustomParts } from './CustomParts';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -22,6 +23,7 @@ import { UPLOADED_CAR_CATALOG } from '../../three/raceSettings';
 import type { AirFilterId, EngineBlockId, LiveryId, TurboId } from '../../three/raceSettings';
 
 export interface RaceGaragePreviewProps {
+  customParts?: CustomParts;
   modelKey: string;
   paintHex: number;
   rimHex: number;
@@ -439,13 +441,13 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     const camera = new THREE.PerspectiveCamera(58, width / height, 0.1, 180);
 
     const renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGl,
+      antialias: true,
       powerPreference: 'high-performance',
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.16;
-    renderer.setPixelRatio(isSoftwareGl ? 0.9 : Math.min(window.devicePixelRatio || 1, 1.25));
+    renderer.setPixelRatio(Math.min(2, Math.max(1.5, window.devicePixelRatio || 1)));
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -726,8 +728,8 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     const windowMat=new THREE.MeshBasicMaterial({color:0x9a8059});
     const parkingSlots: {x:number;z:number;side:number}[]=[];
     for(const side of [-1,1]) {
-      exteriorBox(5.2,0.22,108,side*19.5,0.24,-64,grassMat);
-      exteriorBox(10.2,0.12,100,side*11.7,0.065,-65,vergeMat);
+      exteriorBox(8.2,0.22,116,side*21,0.24,-60,grassMat);
+      exteriorBox(10.2,0.24,110,side*11.7,0.13,-63,vergeMat);
       exteriorBox(5.2,0.22,30,side*19.5,0.24,34,grassMat);
       exteriorBox(10.2,0.12,30,side*11.7,0.065,34,vergeMat);
       for(let z=-20;z>=-110;z-=5.5) {
@@ -770,12 +772,12 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
         const length=Math.min(4,end-z);const holder=new THREE.Group();holder.add(source.clone(true));holder.scale.set(2.4/size.x,0.18/size.y,length/size.z);holder.position.set(side*4.85,0,z+length/2);parkedAssets.add(holder);
       }
       // Reuse the original GLB paving mesh for both parking areas, without JPG planes.
-      for(const side of [-1,1]) for(const [start,end] of [[-115,-15],[19,49]]) {
+      for(const side of [-1,1]) for(const [start,end] of [[-118,-8],[19,49]]) {
         for(let x=0;x<10;x+=4) for(let z=start;z<end;z+=4) {
           const width=Math.min(4,10-x), length=Math.min(4,end-z);
           const holder=new THREE.Group(); holder.add(source.clone(true));
           holder.scale.set(width/size.x,0.135/size.y,length/size.z);
-          holder.position.set(side*(6.7+x+width/2),0.14,z+length/2);
+          holder.position.set(side*(6.7+x+width/2),0.26,z+length/2);
           parkedAssets.add(holder);
         }
       }
@@ -894,6 +896,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       }
       applyCarDamageVisual(built, p.damagePct ?? 0);
       st.carAnchor.add(built.root);
+      applyCustomParts(built.bodyGroup,p.customParts,p.paintHex);
       st.currentCar = built.root;
       st.carObj = built;
       st.hoodPivot = built.hoodPivot ?? null;
@@ -1099,16 +1102,13 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     skip.onclick = () => { if (propsRef.current.departing) { departureTime = 5; } else { cinematicTime = 13; } };
     let rafId = 0;
     let prevTime = performance.now();
-    const maxDpr=renderer.getPixelRatio();let adaptiveDpr=maxDpr;let sampleMs=0,sampleFrames=0;
 
     const animate = () => {
       if (!alive) return;
       rafId = requestAnimationFrame(animate);
       const now = performance.now();
       const dt = Math.min(0.05, (now - prevTime) * 0.001);
-      const frameMs=now-prevTime;
       prevTime = now;
-      if(frameMs>0 && frameMs<250 && !document.hidden){sampleMs+=frameMs;sampleFrames++;if(sampleMs>=1800){const fps=1000*sampleFrames/sampleMs;const next=fps<38?Math.max(0.65,adaptiveDpr-0.15):fps>56?Math.min(maxDpr,adaptiveDpr+0.05):adaptiveDpr;if(Math.abs(next-adaptiveDpr)>0.01){adaptiveDpr=next;renderer.setPixelRatio(next);}sampleMs=0;sampleFrames=0;}}
 
       const elapsed = now * 0.001;
 
@@ -1303,6 +1303,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     let cancelled=false; void prepareSuppliedCar(props.modelKey).then(ok=>{if(!cancelled && ok) st.rebuildCar('none');}); return ()=>{cancelled=true;};
   }, [
     props.modelKey,
+    props.customParts,
     props.rimStyle,
     props.kit,
     props.spoiler,

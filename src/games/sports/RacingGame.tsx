@@ -1,3 +1,4 @@
+import { PARTS, partThumbnail, applyCustomParts, type CustomParts } from './CustomParts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GameComponentProps } from '../../core/types';
@@ -125,6 +126,23 @@ const PAINT_PALETTE: Array<{ label: string; hex: number }> = [
   { label: 'Vert Émeraude', hex: 0x059669 },
   { label: 'Violet Nocturne', hex: 0x6d28d9 },
   { label: 'Chocolat', hex: 0x5c3621 },
+  { label: 'Teinte 1', hex: 0xff0055 },
+  { label: 'Teinte 2', hex: 0xff77aa },
+  { label: 'Teinte 3', hex: 0x00ffff },
+  { label: 'Teinte 4', hex: 0x008888 },
+  { label: 'Teinte 5', hex: 0x99ff00 },
+  { label: 'Teinte 6', hex: 0x224400 },
+  { label: 'Teinte 7', hex: 0xffcc88 },
+  { label: 'Teinte 8', hex: 0x880000 },
+  { label: 'Teinte 9', hex: 0x111144 },
+  { label: 'Teinte 10', hex: 0xaaaaaa },
+  { label: 'Teinte 11', hex: 0xeeeecc },
+  { label: 'Teinte 12', hex: 0x8844ff },
+  { label: 'Teinte 13', hex: 0xff8800 },
+  { label: 'Teinte 14', hex: 0x0044ff },
+  { label: 'Teinte 15', hex: 0x333333 },
+  { label: 'Teinte 16', hex: 0xffdd00 },
+
 ];
 
 const RIM_PALETTE: Array<{ label: string; hex: number }> = [
@@ -149,6 +167,7 @@ type CamView = 0 | 1 | 2 | 3; // 0: Course, 1: Basse, 2: Capot, 3: Cockpit
 const CAM_LABELS = ['Course', 'Basse', 'Capot', 'Cockpit'];
 
 interface GarageConfig {
+  customParts?: CustomParts;
   modelKey: string;
   paintIdx: number;
   rimIdx: number;
@@ -232,6 +251,7 @@ function loadGarageConfig(): GarageConfig {
     if (!savedUnlocked.includes(modelKey)) savedUnlocked.push(modelKey);
     return {
       modelKey,
+      customParts: p.customParts && typeof p.customParts === "object" ? p.customParts : {},
       paintIdx: Math.max(0, Math.min(PAINT_PALETTE.length - 1, Number(p.paintIdx ?? DEFAULT_GARAGE.paintIdx))),
       rimIdx: Math.max(0, Math.min(RIM_PALETTE.length - 1, Number(p.rimIdx ?? DEFAULT_GARAGE.rimIdx))),
       flameIdx: Math.max(0, Math.min(FLAME_PALETTE.length - 1, Number(p.flameIdx ?? DEFAULT_GARAGE.flameIdx))),
@@ -474,9 +494,14 @@ interface RaceHudSnapshot {
   manualMode: boolean;
 }
 
+function PartThumb({part}:{part:{file:string;match?:string}}){const [src,setSrc]=useState('');useEffect(()=>{let alive=true;partThumbnail(part).then(x=>{if(alive)setSrc(x)}).catch(()=>{});return()=>{alive=false}},[part.file,part.match]);return src?<img className="buzz-part-thumb" src={src} alt=""/>:<span className="buzz-part-thumb">3D</span>}
 function WorkshopCarousel({children}: {children: React.ReactNode}) {
   const rail = useRef<HTMLDivElement>(null);
-  return <div className="buzz-parts-carousel"><button type="button" aria-label="Précédent" onClick={()=>rail.current?.scrollBy({left:-110,behavior:'smooth'})}>‹</button><div className="buzz-parts-rail" ref={rail}>{children}</div><button type="button" aria-label="Suivant" onClick={()=>rail.current?.scrollBy({left:110,behavior:'smooth'})}>›</button></div>;
+  const drag = useRef({x:0, start:0, time:0, velocity:0, active:false, moved:false});
+  const animation = useRef(0);
+  const curve = () => {const el=rail.current;if(!el)return;const center=el.getBoundingClientRect().left+el.clientWidth/2;Array.from(el.children).forEach(child=>{const node=child as HTMLElement;const r=node.getBoundingClientRect();const d=Math.min(1,Math.abs(r.left+r.width/2-center)/Math.max(1,el.clientWidth/2));node.style.setProperty('--arc-y',`${-10*d*d}px`);node.style.setProperty('--arc-scale',`${1-.13*d}`);});};
+  useEffect(()=>{curve();const el=rail.current;if(!el)return;const ro=new ResizeObserver(curve);ro.observe(el);return()=>{ro.disconnect();cancelAnimationFrame(animation.current);};},[children]);
+  return <div className="buzz-parts-carousel"><button type="button" aria-label="Précédent" onClick={()=>rail.current?.scrollBy({left:-260,behavior:'smooth'})}>‹</button><div className="buzz-parts-rail" ref={rail} onScroll={curve} onPointerDown={e=>{if(e.button!==0)return;cancelAnimationFrame(animation.current);drag.current={x:e.clientX,start:e.clientX,time:performance.now(),velocity:0,active:true,moved:false};}} onPointerMove={e=>{const d=drag.current;if(!d.active||!rail.current)return;if(!d.moved&&Math.abs(e.clientX-d.start)<5)return;if(!d.moved){d.moved=true;e.currentTarget.setPointerCapture(e.pointerId);}const now=performance.now(),dx=d.x-e.clientX;rail.current.scrollLeft+=dx;d.velocity=dx/Math.max(8,now-d.time)*16;d.x=e.clientX;d.time=now;}} onPointerUp={e=>{const d=drag.current;d.active=false;if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);let v=performance.now()-d.time<100?Math.max(-55,Math.min(55,d.velocity)):0;const coast=()=>{if(!rail.current||Math.abs(v)<.5)return;rail.current.scrollLeft+=v;v*=.91;animation.current=requestAnimationFrame(coast);};if(d.moved)animation.current=requestAnimationFrame(coast);}} onPointerCancel={()=>{drag.current.active=false;}} onPointerLeave={()=>{if(!drag.current.moved)drag.current.active=false;}} onClickCapture={e=>{if(drag.current.moved){e.preventDefault();e.stopPropagation();drag.current.moved=false;}}} onWheel={e=>{if(rail.current)rail.current.scrollLeft+=(e.deltaX||e.deltaY);}}>{children}</div><button type="button" aria-label="Suivant" onClick={()=>rail.current?.scrollBy({left:260,behavior:'smooth'})}>›</button></div>;
 }
 
 export function RacingGame({
@@ -1052,7 +1077,7 @@ export function RacingGame({
     });
 
     // Apply graphics preset settings immediately
-    ctx.renderer.setPixelRatio(gfx.pixelRatio);
+    ctx.renderer.setPixelRatio(Math.min(2,Math.max(1.5,window.devicePixelRatio||1)));
     ctx.renderer.shadowMap.enabled = gfx.shadows;
     ctx.keyLight.castShadow = gfx.shadows;
     ctx.keyLight.shadow.mapSize.set(gfx.shadowMapSize, gfx.shadowMapSize);
@@ -1169,6 +1194,7 @@ export function RacingGame({
           detailed: true,
         });
         if (cfg.spoiler !== 'none') addSpoiler(car.bodyGroup, cfg.modelKey, cfg.spoiler, paintHex);
+        applyCustomParts(car.bodyGroup,cfg.customParts,paintHex);
         return car;
       } catch (err) {
         console.error('[BUZZ Race] Erreur buildSportCar(detailed), repli sûr:', err);
@@ -1600,10 +1626,7 @@ export function RacingGame({
       });
     };
 
-    let adaptiveDpr=gfx.pixelRatio, frameSampleMs=0, frameSampleCount=0, lastFrameAt=performance.now();
     ctx.startLoop((dt, elapsed) => {
-      const frameAt=performance.now(), frameMs=frameAt-lastFrameAt;lastFrameAt=frameAt;
-      if(!pausedRef.current && !document.hidden && frameMs>0 && frameMs<250){frameSampleMs+=frameMs;frameSampleCount++;if(frameSampleMs>=2000){const fps=1000*frameSampleCount/frameSampleMs;const next=fps<38?Math.max(Math.min(0.65,gfx.pixelRatio),adaptiveDpr-0.15):fps>56?Math.min(gfx.pixelRatio,adaptiveDpr+0.05):adaptiveDpr;if(Math.abs(next-adaptiveDpr)>0.01){adaptiveDpr=next;ctx.renderer.setPixelRatio(next);}frameSampleMs=0;frameSampleCount=0;}}
 
       if (pausedRef.current) {
         audio.update({
@@ -2710,87 +2733,7 @@ export function RacingGame({
             {tab === 'style' && (<>
 <WorkshopCarousel><button type="button" className="buzz-category-card" aria-pressed={styleCategory.startsWith("Carrosserie:")} onClick={()=>setStyleCategory("Carrosserie:")}><span>🚘</span>Carrosserie</button><button type="button" className="buzz-category-card" aria-pressed={styleCategory.startsWith("Décorations:")} onClick={()=>setStyleCategory("Décorations:")}><span>✨</span>Décorations</button><button type="button" className="buzz-category-card" aria-pressed={styleCategory.startsWith("Jantes et pneus:")} onClick={()=>setStyleCategory("Jantes et pneus:")}><span>🛞</span>Jantes et pneus</button><button type="button" className="buzz-category-card" aria-pressed={styleCategory.startsWith("Peinture:")} onClick={()=>setStyleCategory("Peinture:")}><span>🎨</span>Peinture</button><button type="button" className="buzz-category-card" onClick={()=>setStyleCategory("Néons:")}><span>💡</span>Néons</button></WorkshopCarousel>
 {styleCategory==="Néons:" && <WorkshopCarousel>{[0,0x00aaff,0xff0044,0x00ff88,0x9933ff,0xffffff].map(hex=><button key={hex} type="button" className={`ws-choice${garage.neonHex===hex?" active":""}`} onClick={()=>updateGarage({neonHex:hex})}><span style={{display:"block",height:20,background:hex?`#${hex.toString(16).padStart(6,"0")}`:"#222"}}/>{hex?"Néon":"Éteint"}</button>)}</WorkshopCarousel>}
-{styleCategory.startsWith("Carrosserie:") && (<> <WorkshopCarousel><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Carrosserie:0"} onClick={()=>setStyleCategory("Carrosserie:0")}><span>🚘</span>Pare-choc avant</button><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Carrosserie:1"} onClick={()=>setStyleCategory("Carrosserie:1")}><span>🚘</span>Pare-choc arrière</button><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Carrosserie:2"} onClick={()=>setStyleCategory("Carrosserie:2")}><span>🪞</span>Rétroviseurs</button><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Carrosserie:3"} onClick={()=>setStyleCategory("Carrosserie:3")}><span>🏎️</span>Kit carrosserie</button><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Carrosserie:4"} onClick={()=>setStyleCategory("Carrosserie:4")}><span>🏁</span>Aileron arrière</button></WorkshopCarousel>{styleCategory==="Carrosserie:0" && (<div className="buzz-part-options"><strong>Pare-choc avant</strong>
-                  <WorkshopCarousel>
-                    {([
-                      { id: 'stock', label: 'Origine' },
-                      { id: 'sport', label: 'Sport Aero' },
-                      { id: 'gt', label: 'GT Lame' },
-                      { id: 'drift', label: 'Drift Intercooler' },
-                    ] as Array<{ id: BumperStyle; label: string }>).map((b) => (
-                      <button
-                        key={b.id}
-                        type="button"
-                        className={`ws-choice${garage.frontBumper === b.id ? ' active' : ''}`}
-                        onClick={() => updateGarage({ frontBumper: b.id })}
-                      >
-                        {b.label}
-                      </button>
-                    ))}
-                  </WorkshopCarousel>
-                </div>)}{styleCategory==="Carrosserie:1" && (<div className="buzz-part-options"><strong>Pare-choc arrière</strong>
-                  <WorkshopCarousel>
-                    {([
-                      { id: 'stock', label: 'Origine' },
-                      { id: 'sport', label: 'Diffuseur Sport' },
-                      { id: 'gt', label: 'GT + Feu F1' },
-                      { id: 'drift', label: 'Drift Bash' },
-                    ] as Array<{ id: BumperStyle; label: string }>).map((b) => (
-                      <button
-                        key={b.id}
-                        type="button"
-                        className={`ws-choice${garage.rearBumper === b.id ? ' active' : ''}`}
-                        onClick={() => updateGarage({ rearBumper: b.id })}
-                      >
-                        {b.label}
-                      </button>
-                    ))}
-                  </WorkshopCarousel>
-                </div>)}{styleCategory==="Carrosserie:2" && (<div className="buzz-part-options"><strong>Rétroviseurs</strong>
-                  <WorkshopCarousel>
-                    {([
-                      { id: 'stock', label: 'Origine' },
-                      { id: 'carbon', label: 'Carbone GT' },
-                      { id: 'f1', label: 'Aéro F1' },
-                      { id: 'rally', label: 'Rallye LED' },
-                    ] as Array<{ id: MirrorStyle; label: string }>).map((m) => (
-                      <button
-                        key={m.id}
-                        type="button"
-                        className={`ws-choice${garage.mirrorStyle === m.id ? ' active' : ''}`}
-                        onClick={() => updateGarage({ mirrorStyle: m.id })}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
-                  </WorkshopCarousel>
-                </div>)}{styleCategory==="Carrosserie:3" && (<div className="buzz-part-options"><strong>Kit carrosserie</strong>
-                  <WorkshopCarousel>
-                    {(['stock', 'track', 'wide'] as BodyKit[]).map((k) => (
-                      <button
-                        key={k}
-                        type="button"
-                        className={`ws-choice${garage.kit === k ? ' active' : ''}`}
-                        onClick={() => updateGarage({ kit: k })}
-                      >
-                        {k === 'stock' ? 'Série' : k === 'track' ? 'Track' : 'Large'}
-                      </button>
-                    ))}
-                  </WorkshopCarousel>
-                </div>)}{styleCategory==="Carrosserie:4" && (<div className="buzz-part-options"><strong>Aileron arrière</strong>
-                  <WorkshopCarousel>
-                    {(['none', 'sport', 'gt'] as const).map((sp) => (
-                      <button
-                        key={sp}
-                        type="button"
-                        className={`ws-choice${garage.spoiler === sp ? ' active' : ''}`}
-                        onClick={() => updateGarage({ spoiler: sp })}
-                      >
-                        {sp === 'none' ? 'Aucun' : sp === 'sport' ? 'Sport' : 'GT Wing'}
-                      </button>
-                    ))}
-                  </WorkshopCarousel>
-                </div>)}</>) }
+{styleCategory.startsWith("Carrosserie:") && <div className="buzz-part-options"><WorkshopCarousel>{Object.keys(PARTS).map(kind=><button type="button" key={kind} className="buzz-category-card" aria-pressed={styleCategory===`Carrosserie:${kind}`} onClick={()=>setStyleCategory(`Carrosserie:${kind}`)}>{({spoiler:'Ailerons',front:'Pare-chocs avant',rear:'Pare-chocs arrière',hood:'Capots',skirt:'Bas de caisse',lights:'Phares',fenders:'Ailes',mirrors:'Rétroviseurs',taillights:'Feux arrière'} as Record<string,string>)[kind]}</button>)}</WorkshopCarousel>{PARTS[styleCategory.split(':')[1]] && <WorkshopCarousel><button type="button" className="ws-choice" onClick={()=>updateGarage({customParts:{...garage.customParts,[styleCategory.split(':')[1]]:''}})}>Origine</button>{PARTS[styleCategory.split(':')[1]].map((part,i)=><button type="button" key={i} className={`ws-choice${garage.customParts?.[styleCategory.split(':')[1]]===String(i)?' active':''}`} onClick={()=>updateGarage({customParts:{...garage.customParts,[styleCategory.split(':')[1]]:String(i)},...(styleCategory==='Carrosserie:spoiler'?{spoiler:'none' as const}:{})})}><PartThumb part={part}/>{part.label}</button>)}</WorkshopCarousel>}</div>}
 {styleCategory.startsWith("Décorations:") && (<> <WorkshopCarousel><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Décorations:5"} onClick={()=>setStyleCategory("Décorations:5")}><span>✨</span>Autocollants & Déco</button></WorkshopCarousel>{styleCategory==="Décorations:5" && (<div className="buzz-part-options"><strong>Autocollants & Déco</strong>
                   <WorkshopCarousel>
                     {LIVERIES.map((liv) => (
@@ -3471,6 +3414,7 @@ export function RacingGame({
 
         <div className="race-garage-stage">
           <RaceGaragePreview
+            customParts={garage.customParts}
             modelKey={garage.modelKey}
             paintHex={paintHex}
             rimHex={rimHex}
@@ -3502,7 +3446,7 @@ export function RacingGame({
           />
 
           {!routeReady && garageVisited && <div style={{position:'absolute',top:12,left:'50%',transform:'translateX(-50%)',width:'min(76vw,850px)',zIndex:80,pointerEvents:'auto',touchAction:'none',userSelect:'none'}} onMouseLeave={()=>setCarPreviewId(null)}>
-            <div style={{display:'flex',touchAction:'pan-y',gap:5,justifyContent:'center',alignItems:'flex-start',padding:5,height:105}} aria-label="Sélection des véhicules" onPointerDown={e=>{wheelTouch.current=e.clientX;wheelDragging.current=true;wheelMoved.current=false;}} onPointerMove={e=>{if(!wheelDragging.current)return;const dx=e.clientX-wheelTouch.current;if(Math.abs(dx)>35){wheelMoved.current=true;wheelTouch.current=e.clientX;setWheelIndex(i=>(i+(dx<0?1:-1)+wheelCars.length)%wheelCars.length);}}} onPointerUp={()=>{wheelDragging.current=false;}} onPointerCancel={()=>{wheelDragging.current=false;}} onPointerLeave={()=>{wheelDragging.current=false;}} onClickCapture={e=>{if(wheelMoved.current){e.preventDefault();e.stopPropagation();wheelMoved.current=false;}}} onWheel={e=>{e.stopPropagation();setWheelIndex(i=>(i+((e.deltaY||e.deltaX)>0?1:-1)+wheelCars.length)%wheelCars.length);}}><button className="buzz-car-arrow" aria-label="Voiture précédente" type="button" onClick={()=>setWheelIndex(i=>(i-1+wheelCars.length)%wheelCars.length)}>‹</button>{[-2,-1,0,1,2].map((offset)=>wheelCars[(wheelIndex+offset+wheelCars.length)%wheelCars.length]).map((car,i)=><button key={car.id} type="button" aria-pressed={garage.modelKey===car.id} onMouseEnter={()=>setCarPreviewId(car.id)} onFocus={()=>{if(!window.matchMedia('(hover: none)').matches)setCarPreviewId(car.id);}} onBlur={()=>setCarPreviewId(null)} onClick={e=>{setWheelIndex(wheelCars.findIndex(c=>c.id===car.id));const request=++carSelectionRequest.current;setCarPreviewId(null);void prepareSuppliedCar(car.id).then(ok=>{if(ok && request===carSelectionRequest.current)updateGarage({modelKey:car.id,paintIdx:car.defaultPaintIdx,spoiler:'none',kit:'stock'});});}} style={{flex:'0 1 105px',minWidth:0,transform:`translateY(${(2-Math.abs(i-2))*12}px) scale(${1-Math.abs(i-2)*.13})`,transition:'transform .2s',background:'#111c29',color:'white',border:garage.modelKey===car.id?'2px solid #38bdf8':'1px solid #405065',borderRadius:8,padding:4,fontSize:10}}><img draggable={false} src={UPLOADED_CAR_IMAGES[car.id]} alt="" style={{width:"100%",height:53,objectFit:'cover',borderRadius:4}}/>{car.label}</button>)}<button className="buzz-car-arrow" aria-label="Voiture suivante" type="button" onClick={()=>setWheelIndex(i=>(i+1)%wheelCars.length)}>›</button></div>
+            <div style={{display:'flex',touchAction:'pan-y',gap:5,justifyContent:'center',alignItems:'flex-start',padding:5,height:105}} aria-label="Sélection des véhicules" onPointerDown={e=>{wheelTouch.current=e.clientX;wheelDragging.current=true;wheelMoved.current=false;}} onPointerMove={e=>{if(!wheelDragging.current)return;const dx=e.clientX-wheelTouch.current;if(Math.abs(dx)>18){wheelMoved.current=true;const steps=Math.trunc(dx/18);wheelTouch.current+=steps*18;setWheelIndex(i=>((i-steps)%wheelCars.length+wheelCars.length)%wheelCars.length);}}} onPointerUp={()=>{wheelDragging.current=false;}} onPointerCancel={()=>{wheelDragging.current=false;}} onPointerLeave={()=>{wheelDragging.current=false;}} onClickCapture={e=>{if(wheelMoved.current){e.preventDefault();e.stopPropagation();wheelMoved.current=false;}}} onWheel={e=>{e.stopPropagation();setWheelIndex(i=>(i+((e.deltaY||e.deltaX)>0?1:-1)+wheelCars.length)%wheelCars.length);}}><button className="buzz-car-arrow" aria-label="Voiture précédente" type="button" onClick={()=>setWheelIndex(i=>(i-1+wheelCars.length)%wheelCars.length)}>‹</button>{[-2,-1,0,1,2].map((offset)=>wheelCars[(wheelIndex+offset+wheelCars.length)%wheelCars.length]).map((car,i)=><button key={car.id} type="button" aria-pressed={garage.modelKey===car.id} onMouseEnter={()=>setCarPreviewId(car.id)} onFocus={()=>{if(!window.matchMedia('(hover: none)').matches)setCarPreviewId(car.id);}} onBlur={()=>setCarPreviewId(null)} onClick={e=>{setWheelIndex(wheelCars.findIndex(c=>c.id===car.id));const request=++carSelectionRequest.current;setCarPreviewId(null);void prepareSuppliedCar(car.id).then(ok=>{if(ok && request===carSelectionRequest.current)updateGarage({modelKey:car.id,paintIdx:car.defaultPaintIdx,spoiler:'none',kit:'stock'});});}} style={{flex:'0 1 105px',minWidth:0,transform:`translateY(${(2-Math.abs(i-2))*12}px) scale(${1-Math.abs(i-2)*.13})`,transition:'transform .09s',background:'#111c29',color:'white',border:garage.modelKey===car.id?'2px solid #38bdf8':'1px solid #405065',borderRadius:18,padding:4,fontSize:10}}><img draggable={false} src={UPLOADED_CAR_IMAGES[car.id]} alt="" style={{width:"100%",height:53,objectFit:'cover',borderRadius:4}}/>{car.label}</button>)}<button className="buzz-car-arrow" aria-label="Voiture suivante" type="button" onClick={()=>setWheelIndex(i=>(i+1)%wheelCars.length)}>›</button></div>
             <div aria-hidden={!carPreview} style={{position:'absolute',top:'100%',left:'50%',transform:`translateX(-50%) scale(${carPreview?1:.94})`,opacity:carPreview?1:0,transition:'opacity 160ms ease, transform 160ms ease',pointerEvents:'none',width:'min(300px,65vw)',background:'#101a27',border:'1px solid #38bdf8',borderRadius:10,padding:7,color:'white',textAlign:'center',boxShadow:'0 8px 24px #0009'}}>{carPreview && <><img src={UPLOADED_CAR_IMAGES[carPreview.id]} alt={carPreview.label} style={{width:'100%',height:'auto',maxHeight:'24vh',objectFit:'contain',borderRadius:6}}/><div style={{fontSize:13,fontWeight:700}}>{carPreview.label}</div></>}</div>
           </div>}
           <nav className="buzz-garage-icons buzz-top-icons" aria-label="Garage">
