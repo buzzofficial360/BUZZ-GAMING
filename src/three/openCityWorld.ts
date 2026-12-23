@@ -1050,14 +1050,33 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean): OpenC
   const realObstacles: TrackObstacle[] = [];
   // Shared city-specific facade atlas: four variations, no per-building draw calls.
   const palettes: Record<string,string[]> = {paris:['#cbb99c','#ded0b5','#b6a48b','#d5c6ae'],bruxelles:['#a36b50','#c2ad92','#8f5140','#d3c4aa'],bruges:['#914b39','#b36c4c','#d4b69a','#a45a43'],berlin:['#b8a58d','#d4c6a9','#a59d90','#b88970'],new_york:['#8e6655','#b49c83','#8d9297','#c0b9ab'],tokyo:['#c6c6bf','#969da2','#b6a99b','#d6d3ca'],miami:['#e4d8c6','#b9d8d5','#e2bdb2','#d7d9c4'],dubrovnik:['#d4c4a4','#c9b797','#e0d1b4','#b9a98c'],barcelone:['#c7a687','#d8bc98','#b99578','#e1cbb0'],lisbonne:['#d8c8a9','#b6c8cb','#e2d2b4','#cba18e'],londres:['#98614b','#b88b71','#d0c3ad','#a57b65'],marseille:['#d2bba1','#e0c9a9','#bfa88f','#d8c5ac'],istanbul:['#c4a28a','#d2c4ae','#b98b78','#b8b2a1'],rotterdam:['#9e6450','#b3a79a','#939da3','#c3b8a9'],san_francisco:['#d5c9b5','#b9c9c4','#d6b7a4','#b6b9c8']};
-  const atlas=document.createElement('canvas');atlas.width=1024;atlas.height=256;
+  const belgian=city.id==='bruxelles'||city.id==='brussels';
+  const tileCount=belgian?12:4;
+  const atlas=document.createElement('canvas');atlas.width=tileCount*256;atlas.height=256;
   const ctx=atlas.getContext('2d')!;
-  const colors=palettes[city.id]||palettes.paris;
-  for(let k=0;k<4;k++){
-    const x=k*256;ctx.fillStyle=colors[k];ctx.fillRect(x,0,256,256);
+  const colors=palettes[city.id]||(belgian?palettes.bruxelles:palettes.paris);
+  for(let k=0;k<tileCount;k++){
+    const x=k*256;ctx.fillStyle=colors[k%4];ctx.fillRect(x,0,256,256);
     for(let y=0;y<256;y+=16){ctx.fillStyle='rgba(40,30,20,.10)';ctx.fillRect(x,y,256,1);for(let j=0;j<256;j+=48)ctx.fillRect(x+j+(y%32?12:0),y,1,16);}
     ctx.fillStyle='rgba(255,255,255,.25)';ctx.fillRect(x,0,256,9);ctx.fillRect(x,246,256,10);
     for(let j=0;j<3;j++){const wx=x+19+j*80;ctx.fillStyle='#50483e';ctx.fillRect(wx,39,58,170);ctx.fillStyle='#d5c8b3';ctx.fillRect(wx+3,42,52,164);const grad=ctx.createLinearGradient(wx,45,wx+50,190);grad.addColorStop(0,isNight?'#b59a61':'#7795a4');grad.addColorStop(.55,'#354650');grad.addColorStop(1,'#202d36');ctx.fillStyle=grad;ctx.fillRect(wx+8,48,42,150);ctx.fillStyle='#c2b9a8';ctx.fillRect(wx+27,48,3,150);ctx.fillRect(wx+8,113,42,4);ctx.fillStyle='#817568';ctx.fillRect(wx-3,209,64,7);if(['paris','bruxelles','barcelone','lisbonne'].includes(city.id)){ctx.fillStyle='#35383b';ctx.fillRect(wx-5,222,68,4);for(let b=0;b<7;b++)ctx.fillRect(wx-3+b*10,188,2,36);}}
+  }
+  if(belgian){
+    const tones=['#9d5946','#b88a69','#d5c7ac','#eee2cc','#7f483b','#b8b2a5','#c6a37c','#a87c66','#d9d4c8','#9b9e9d','#c4b8a0','#81574b'];
+    for(let k=0;k<12;k++){
+      const x=k*256;ctx.save();ctx.translate(x,0);ctx.fillStyle=tones[k];ctx.fillRect(0,0,256,256);
+      for(let y=0;y<256;y+=9){ctx.fillStyle='#00000020';ctx.fillRect(0,y,256,1);if(k%3!==2)for(let j=-20;j<256;j+=24)ctx.fillRect(j+(y%18?12:0),y,1,9);}
+      for(let i=0;i<1800;i++){const a=(Math.sin(i*71+k)*43758)%1,b=(Math.sin(i*31+k)*12345)%1;ctx.fillStyle=i%2?'#ffffff0d':'#0000000d';ctx.fillRect(Math.abs(a)*256,Math.abs(b)*256,2,2);}
+      const count=k%3+2, step=256/count;
+      for(let j=0;j<count;j++){const w=step*(k%2?.62:.72),a=step*(j+.5)-w/2,top=32+(k%3)*8,bot=213;
+        ctx.fillStyle=k%2?'#e1d3b9':'#71665a';ctx.fillRect(a-5,top-5,w+10,bot-top+10);
+        if(k%4===0){ctx.beginPath();ctx.ellipse(a+w/2,top, w/2+5,18,0,Math.PI,0);ctx.fill();}
+        const g=ctx.createLinearGradient(a,top,a+w,bot);g.addColorStop(0,'#a4b9c3');g.addColorStop(.4,'#506b7c');g.addColorStop(1,'#24343d');ctx.fillStyle=g;ctx.fillRect(a,top,w,bot-top);
+        ctx.fillStyle='#e2d9c8';ctx.fillRect(a+w/2-2,top,4,bot-top);ctx.fillRect(a,top+55,w,4);ctx.fillStyle='#62584b';ctx.fillRect(a-7,bot+3,w+14,6);
+        if(k%3===0){ctx.fillStyle='#30383a';ctx.fillRect(a-7,230,w+14,4);for(let t=0;t<w+14;t+=8)ctx.fillRect(a-7+t,201,2,29);}
+      }
+      ctx.fillStyle='#ffffff35';ctx.fillRect(0,5,256,7);ctx.fillRect(0,246,256,5);ctx.restore();
+    }
   }
   const facadeTex=new THREE.CanvasTexture(atlas);facadeTex.colorSpace=THREE.SRGBColorSpace;facadeTex.anisotropy=8;
   const facade = new THREE.MeshStandardMaterial({map:facadeTex,roughness:.88});
@@ -1160,7 +1179,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean): OpenC
       for(let i=0;i<pts.length;i++){
         const [a,b]=pts[i], [c,d]=pts[(i+1)%pts.length];
         const n=Math.max(1,Math.round(Math.hypot(c-a,d-b)/7));const floors=Math.max(1,Math.round(h/3.2));
-        const variant=Math.abs(Math.floor(minX*13+minZ*17))%4;const u0=(variant*256+1)/1024,u1=(variant*256+255)/1024;
+        const variant=Math.abs(Math.floor(minX*13+minZ*17))%tileCount;const u0=(variant*256+1)/atlas.width,u1=(variant*256+255)/atlas.width;
         for(let j=0;j<n;j++)for(let f=0;f<floors;f++){
           const x0=a+(c-a)*j/n,z0=b+(d-b)*j/n,x1=a+(c-a)*(j+1)/n,z1=b+(d-b)*(j+1)/n,y0=h*f/floors,y1=h*(f+1)/floors;
           walls.push(x0,y0,z0,x1,y0,z1,x0,y1,z0,x0,y1,z0,x1,y0,z1,x1,y1,z1);wallUV.push(u0,0,u1,0,u0,1,u0,1,u1,0,u1,1);
@@ -1174,7 +1193,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean): OpenC
             for(let k=0;k<3;k++){
               const t=(k+.5)/3, wx=x0+(x1-x0)*t,wz=z0+(z1-z0)*t;
               detailSlots.push({x:wx+nx*.07,z:wz+nz*.07,y:y0+(y1-y0)*.82,angle,w:length*.23,depth:.19,height:.12,type:0});
-              if(f>0 && ['paris','bruxelles','barcelone','lisbonne'].includes(city.id) && nearest(wx,wz)>1.4){
+              if(f>0 && ['paris','bruxelles','barcelone','lisbonne','brussels'].includes(city.id) && (!belgian || variant%3===0) && nearest(wx,wz)>1.4){
                 detailSlots.push({x:wx+nx*.22,z:wz+nz*.22,y:y0+.42,angle,w:length*.26,depth:.48,height:.13,type:0});
                 detailSlots.push({x:wx+nx*.43,z:wz+nz*.43,y:y0+.88,angle,w:length*.26,depth:.045,height:.07,type:1});
               }
