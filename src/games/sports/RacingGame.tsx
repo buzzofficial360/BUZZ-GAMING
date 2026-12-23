@@ -493,6 +493,7 @@ export function RacingGame({
   const [carPreviewId, setCarPreviewId] = useState<string | null>(null);
   const carPreview = UPLOADED_CAR_CATALOG.find(car => car.id === carPreviewId);
   const carSelectionRequest = useRef(0);
+  const wheelTouch = useRef(0);
   const [raceAssetRevision,setRaceAssetRevision] = useState(0);
   const [garageDeparting, setGarageDeparting] = useState(false);
   useEffect(() => { if (phase !== "garage") setGarageDeparting(false); }, [phase]);
@@ -2391,7 +2392,7 @@ export function RacingGame({
         </div>
 
         <div className="buzz-step-nav">
-          {<button type="button" className="hub-btn-secondary" onClick={() => hubStep === 'mode' ? setPhase('garage') : setHubStep(hubStep === 'setup' ? (freeChoice ? 'city' : 'track') : hubStep === 'track' && hubCategory === 'cities' ? 'city' : 'mode')}>← Retour</button>}
+          {<button type="button" className="hub-btn-secondary" onClick={() => hubStep === 'mode' ? (setRouteReady(false),setGarageDeparting(false),setPhase('garage')) : setHubStep(hubStep === 'setup' ? (freeChoice ? 'city' : 'track') : hubStep === 'track' && hubCategory === 'cities' ? 'city' : 'mode')}>← Retour</button>}
           <span>{hubStep === 'mode' ? '1 · Mode de jeu' : hubStep === 'city' ? '2 · Destination' : hubStep === 'track' ? '3 · Parcours' : '4 · Réglages'}</span>
         </div>
         {hubStep === 'mode' && <div className="buzz-step-content"><div className="buzz-swipe" tabIndex={0}>{modes.map((m,i) => <button key={i} type="button" className="buzz-mode-card" onClick={() => chooseMode(m.id, !!m.free)}><img src={'/assets/aistudio/'+m.image} alt=""/><strong>{m.label}</strong></button>)}</div><p>Glissez horizontalement pour découvrir les modes.</p></div>}
@@ -3533,68 +3534,19 @@ export function RacingGame({
             onDepartureComplete={() => setPhase("race")}
           />
 
-          <div className="race-garage-topbar">
-            <div className="race-garage-brand">
-              <div className="race-garage-kicker" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span className="hz-pi-mini" style={{ background: piColor }}>{piClass} {piScore}</span>
-                <span>BUZZ360 · Motorsport Atelier</span>
-              </div>
-              <div className="race-garage-title">{activeCar.label}</div>
-              <div className="race-garage-subtitle">
-                {activeCar.category} · {activeStats.powerHp} ch · {activeStats.topSpeedKmh} km/h
-              </div>
-            </div>
-
-            <div className="race-garage-stage-actions">
-              <button
-                type="button"
-                className="ws-stage-btn"
-                style={{ background: '#facc15', borderColor: '#fde047', color: '#0f172a' }}
-                onClick={() => {setGarageVisited(true);setHubStep('mode'); setPhase('hub');}}
-              >
-                {routeReady ? '← Modifier la course' : 'Choisir ma course →'}
-              </button>
-              {liftReady && !garageDeparting && <>
-                <button type="button" className="ws-stage-btn" onClick={() => setHoodOpen(v => !v)}>Capot</button>
-                <button type="button" className="ws-stage-btn" onClick={() => setTrunkOpen(v => !v)}>Coffre</button>
-                <button type="button" className="ws-stage-btn" onClick={() => setDoorOpen(v => !v)}>Porte</button>
-              </>}
-
-            </div>
-          </div>
-
           {!routeReady && garageVisited && <div style={{position:'absolute',top:12,left:'50%',transform:'translateX(-50%)',width:'min(76vw,850px)',zIndex:12}} onMouseLeave={()=>setCarPreviewId(null)}>
-            <div style={{display:'flex',gap:5,justifyContent:'center',alignItems:'flex-start',padding:5,height:105}} aria-label="Sélection des véhicules" onWheel={e=>setWheelIndex(i=>(i+(e.deltaY>0?1:-1)+wheelCars.length)%wheelCars.length)}><button type="button" onClick={()=>setWheelIndex(i=>(i-1+wheelCars.length)%wheelCars.length)}>‹</button>{[-2,-1,0,1,2].map((offset)=>wheelCars[(wheelIndex+offset+wheelCars.length)%wheelCars.length]).map((car,i)=><button key={car.id} type="button" aria-pressed={garage.modelKey===car.id} onMouseEnter={()=>setCarPreviewId(car.id)} onFocus={()=>{if(!window.matchMedia('(hover: none)').matches)setCarPreviewId(car.id);}} onBlur={()=>setCarPreviewId(null)} onClick={e=>{if(e.detail!==0 && window.matchMedia('(hover: none)').matches && carPreviewId!==car.id){setCarPreviewId(car.id);return;} const request=++carSelectionRequest.current;setCarPreviewId(null);void prepareSuppliedCar(car.id).then(ok=>{if(ok && request===carSelectionRequest.current)updateGarage({modelKey:car.id,paintIdx:car.defaultPaintIdx,spoiler:'none',kit:'stock'});});}} style={{flex:'0 1 105px',transform:`translateY(${(2-Math.abs(i-2))*12}px) scale(${1-Math.abs(i-2)*.13})`,transition:'transform .2s',background:'#111c29',color:'white',border:garage.modelKey===car.id?'2px solid #38bdf8':'1px solid #405065',borderRadius:8,padding:4,fontSize:10}}><img src={UPLOADED_CAR_IMAGES[car.id]} alt="" style={{width:95,height:53,objectFit:'cover',borderRadius:4}}/>{car.label}</button>)}<button type="button" onClick={()=>setWheelIndex(i=>(i+1)%wheelCars.length)}>›</button></div>
+            <div style={{display:'flex',gap:5,justifyContent:'center',alignItems:'flex-start',padding:5,height:105}} aria-label="Sélection des véhicules" onTouchStart={e=>{wheelTouch.current=e.touches[0].clientX;}} onTouchEnd={e=>{const dx=e.changedTouches[0].clientX-wheelTouch.current;if(Math.abs(dx)>25)setWheelIndex(i=>(i+(dx<0?1:-1)+wheelCars.length)%wheelCars.length);}} onWheel={e=>setWheelIndex(i=>(i+(e.deltaY>0?1:-1)+wheelCars.length)%wheelCars.length)}><button type="button" onClick={()=>setWheelIndex(i=>(i-1+wheelCars.length)%wheelCars.length)}>‹</button>{[-2,-1,0,1,2].map((offset)=>wheelCars[(wheelIndex+offset+wheelCars.length)%wheelCars.length]).map((car,i)=><button key={car.id} type="button" aria-pressed={garage.modelKey===car.id} onMouseEnter={()=>setCarPreviewId(car.id)} onFocus={()=>{if(!window.matchMedia('(hover: none)').matches)setCarPreviewId(car.id);}} onBlur={()=>setCarPreviewId(null)} onClick={e=>{if(e.detail!==0 && window.matchMedia('(hover: none)').matches && carPreviewId!==car.id){setCarPreviewId(car.id);return;} const request=++carSelectionRequest.current;setCarPreviewId(null);void prepareSuppliedCar(car.id).then(ok=>{if(ok && request===carSelectionRequest.current)updateGarage({modelKey:car.id,paintIdx:car.defaultPaintIdx,spoiler:'none',kit:'stock'});});}} style={{flex:'0 1 105px',minWidth:0,transform:`translateY(${(2-Math.abs(i-2))*12}px) scale(${1-Math.abs(i-2)*.13})`,transition:'transform .2s',background:'#111c29',color:'white',border:garage.modelKey===car.id?'2px solid #38bdf8':'1px solid #405065',borderRadius:8,padding:4,fontSize:10}}><img src={UPLOADED_CAR_IMAGES[car.id]} alt="" style={{width:"100%",height:53,objectFit:'cover',borderRadius:4}}/>{car.label}</button>)}<button type="button" onClick={()=>setWheelIndex(i=>(i+1)%wheelCars.length)}>›</button></div>
             <div aria-hidden={!carPreview} style={{position:'absolute',top:'100%',left:'50%',transform:`translateX(-50%) scale(${carPreview?1:.94})`,opacity:carPreview?1:0,transition:'opacity 160ms ease, transform 160ms ease',pointerEvents:'none',width:'min(300px,65vw)',background:'#101a27',border:'1px solid #38bdf8',borderRadius:10,padding:7,color:'white',textAlign:'center',boxShadow:'0 8px 24px #0009'}}>{carPreview && <><img src={UPLOADED_CAR_IMAGES[carPreview.id]} alt={carPreview.label} style={{width:'100%',height:'auto',maxHeight:'24vh',objectFit:'contain',borderRadius:6}}/><div style={{fontSize:13,fontWeight:700}}>{carPreview.label}</div></>}</div>
           </div>}
           <nav className="buzz-garage-icons" aria-label="Garage">
-            {([{id:'cars',icon:'🚘',label:'Voitures'},{id:'style',icon:'🎨',label:'Style'},{id:'workshop',icon:'🔧',label:'Atelier'},{id:'race',icon:'⚙',label:'Réglages'},{id:'multi',icon:'♟',label:'Multi'}] as const).filter(item => !routeReady ? item.id === 'cars' : liftReady && !garageDeparting && (item.id === 'style' || item.id === 'workshop')).map(item => <button key={item.id} type="button" title={item.label} aria-label={item.label} aria-pressed={panelOpen && tab === item.id} onClick={() => {if(item.id === 'cars'){setShowroomOpen(true);return;} setPanelOpen(!(panelOpen && tab === item.id));setTab(item.id);}}>{item.icon}</button>)}
+            {([{id:'cars',icon:'🚘',label:'Voitures'},{id:'style',icon:'🎨',label:'Style'},{id:'workshop',icon:'🔧',label:'Atelier'},{id:'race',icon:'⚙',label:'Réglages'},{id:'multi',icon:'♟',label:'Multi'}] as const).filter(item => !routeReady ? false : liftReady && !garageDeparting && (item.id === 'style' || item.id === 'workshop')).map(item => <button key={item.id} type="button" title={item.label} aria-label={item.label} aria-pressed={panelOpen && tab === item.id} onClick={() => {if(item.id === 'cars'){setShowroomOpen(true);return;} setPanelOpen(!(panelOpen && tab === item.id));setTab(item.id);}}>{item.icon}</button>)}
           </nav>
-          <div className="race-garage-bottom-hint">
-            <div className="ws-quick-stats">
-              <div>
-                <div className="ws-qstat-label">Puissance</div>
-                <div className="ws-qstat-val">{activeStats.powerHp} ch</div>
-              </div>
-              <div>
-                <div className="ws-qstat-label">V. Max</div>
-                <div className="ws-qstat-val">{activeStats.topSpeedKmh}</div>
-              </div>
-              <div>
-                <div className="ws-qstat-label">Poids</div>
-                <div className="ws-qstat-val">{activeCar.weightKg} kg</div>
-              </div>
-              <div>
-                <div className="ws-qstat-label">Trans.</div>
-                <div className="ws-qstat-val">{activeCar.drivetrain}</div>
-              </div>
-            </div>
-            <div className="ws-orbit-hint">Glisser : 360° · Molette : Zoom</div>
+          <div style={{position:'absolute',bottom:12,right:12,zIndex:50}}>
             {!panelOpen && (!routeReady || liftReady) && !garageDeparting && (
               <button
                 type="button"
                 className="ws-launch-btn"
-                style={{ width: 'auto', minHeight: 40, padding: '0 22px', pointerEvents: 'auto' }}
+                style={{ width: 'auto', minHeight: 32, padding: '0 12px', pointerEvents: 'auto', background:'#ed8b19', color:'#171717', fontSize:12 }}
                 onClick={() => {if(routeReady){setMpRaceActive(false);setGarageDeparting(true);}else{setGarageVisited(true);setHubStep('mode');setPhase('hub');}}}
               >
                 {routeReady ? 'Lancer la course' : 'Choisir ma course →'}
@@ -3805,7 +3757,7 @@ export function RacingGame({
             <div className="race-pause-scroll">
               <div className="race-pause-actions">
                 <button type="button" className="hub-btn-primary" onClick={() => setLocalPaused(false)}>Reprendre</button>
-                <button type="button" className="hub-btn-secondary" onClick={() => { setLocalPaused(false); setPhase('garage'); }}>Garage</button>
+                <button type="button" className="hub-btn-secondary" onClick={() => { setLocalPaused(false); setGarageDeparting(false); setLiftReady(false); setPhase('garage'); }}>Garage</button>
                 <button type="button" className="hub-btn-secondary" onClick={() => { setLocalPaused(false); setPhase('hub'); }}>Courses</button>
               </div>
 
