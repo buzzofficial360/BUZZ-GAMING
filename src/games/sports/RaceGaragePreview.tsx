@@ -1,4 +1,4 @@
-import { applyCustomParts, type CustomParts } from './CustomParts';
+import { applyVinyl, applyCustomParts, type CustomParts } from './CustomParts';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -24,6 +24,7 @@ import type { AirFilterId, EngineBlockId, LiveryId, TurboId } from '../../three/
 
 export interface RaceGaragePreviewProps {
   customParts?: CustomParts;
+  vinylId?: string;
   partFocus?: {angle:number;seq:number};
   paused?: boolean;
   resolution?: string;
@@ -910,6 +911,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       applyCarDamageVisual(built, p.damagePct ?? 0);
       st.carAnchor.add(built.root);
       applyCustomParts(built.bodyGroup,p.customParts,p.paintHex);
+      applyVinyl(built.bodyGroup,p.vinylId);
       st.currentCar = built.root;
       st.carObj = built;
       st.hoodPivot = built.hoodPivot ?? null;
@@ -1349,6 +1351,8 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     props.rearBumper,
     props.mirrorStyle,
   ]);
+
+  useEffect(() => { const car=sceneStateRef.current.carObj; if(car) applyVinyl(car.bodyGroup,props.vinylId); }, [props.vinylId]);
 
   // Ultra-fast <1ms in-place material mutation (ZERO geometry rebuild lag!) + subtle bounce feedback
   useEffect(() => {

@@ -1,5 +1,5 @@
 import { loadModelGltf, type ModelKey } from '../../three/assetLoader';
-import { PARTS, partThumbnail, applyCustomParts, type CustomParts } from './CustomParts';
+import { applyVinyl, VINYLS, vinylUrl,  PARTS, partThumbnail, applyCustomParts, type CustomParts } from './CustomParts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GameComponentProps } from '../../core/types';
@@ -171,6 +171,8 @@ interface GarageConfig {
   customParts?: CustomParts;
   modelKey: string;
   paintIdx: number;
+  customPaint?: number;
+  vinylId?: string;
   rimIdx: number;
   flameIdx: number;
   finish: PaintFinish;
@@ -252,6 +254,8 @@ function loadGarageConfig(): GarageConfig {
     if (!savedUnlocked.includes(modelKey)) savedUnlocked.push(modelKey);
     return {
       modelKey,
+      customPaint: typeof p.customPaint === "number" ? p.customPaint & 0xffffff : undefined,
+      vinylId: VINYLS.includes(p.vinylId) ? p.vinylId : undefined,
       customParts: p.customParts && typeof p.customParts === "object" ? p.customParts : {},
       paintIdx: Math.max(0, Math.min(PAINT_PALETTE.length - 1, Number(p.paintIdx ?? DEFAULT_GARAGE.paintIdx))),
       rimIdx: Math.max(0, Math.min(RIM_PALETTE.length - 1, Number(p.rimIdx ?? DEFAULT_GARAGE.rimIdx))),
@@ -868,7 +872,7 @@ export function RacingGame({
   const buildMyMpCar = useCallback(
     (g: GarageConfig): MpCarAppearance => ({
       modelKey: g.modelKey,
-      paintHex: PAINT_PALETTE[g.paintIdx]?.hex ?? 0x1b8ce8,
+      paintHex: g.customPaint ?? PAINT_PALETTE[g.paintIdx]?.hex ?? 0x1b8ce8,
       rimHex: RIM_PALETTE[g.rimIdx]?.hex ?? 0xb9c2cb,
       kit: g.kit,
       spoiler: g.spoiler,
@@ -1180,7 +1184,7 @@ export function RacingGame({
     let skidAccum = 0;
     const skidDummy = new THREE.Object3D();
 
-    const paintHex = PAINT_PALETTE[cfg.paintIdx].hex;
+    const paintHex = cfg.customPaint ?? PAINT_PALETTE[cfg.paintIdx].hex;
     const rimHex = RIM_PALETTE[cfg.rimIdx].hex;
     const flameHex = FLAME_PALETTE[cfg.flameIdx].hex;
     const nitroTrail = createNitroTrail(flameHex, 0.34, -2.25);
@@ -1207,6 +1211,7 @@ export function RacingGame({
         });
         if (cfg.spoiler !== 'none') addSpoiler(car.bodyGroup, cfg.modelKey, cfg.spoiler, paintHex);
         applyCustomParts(car.bodyGroup,cfg.customParts,paintHex);
+        applyVinyl(car.bodyGroup,cfg.vinylId);
         return car;
       } catch (err) {
         console.error('[BUZZ Race] Erreur buildSportCar(detailed), repli sûr:', err);
@@ -2645,7 +2650,7 @@ export function RacingGame({
   }
 
   if (phase === 'garage') {
-    const paintHex = PAINT_PALETTE[garage.paintIdx].hex;
+    const paintHex = garage.customPaint ?? PAINT_PALETTE[garage.paintIdx].hex;
     const rimHex = RIM_PALETTE[garage.rimIdx].hex;
     const upgradeItems: Array<{
       key: 'engineTier' | 'tireTier' | 'brakeTier' | 'suspensionTier' | 'nitroTier';
@@ -2749,17 +2754,8 @@ export function RacingGame({
 {styleCategory.startsWith("Carrosserie:") && <div className="buzz-part-options"><WorkshopCarousel>{Object.keys(PARTS).map(kind=><button type="button" key={kind} className="buzz-category-card" aria-pressed={styleCategory===`Carrosserie:${kind}`} onClick={()=>setStyleCategory(`Carrosserie:${kind}`)}>{({spoiler:'Ailerons',front:'Pare-chocs avant',rear:'Pare-chocs arrière',hood:'Capots',skirt:'Bas de caisse',lights:'Phares',fenders:'Kit large / ailes',mirrors:'Rétroviseurs',taillights:'Feux arrière'} as Record<string,string>)[kind]}</button>)}</WorkshopCarousel>{PARTS[styleCategory.split(':')[1]] && <WorkshopCarousel><button type="button" className="ws-choice" onClick={()=>updateGarage({customParts:{...garage.customParts,[styleCategory.split(':')[1]]:''}})}>Origine</button>{PARTS[styleCategory.split(':')[1]].map((part,i)=><button type="button" key={i} className={`ws-choice${garage.customParts?.[styleCategory.split(':')[1]]===String(i)?' active':''}`} onClick={()=>updateGarage({customParts:{...garage.customParts,[styleCategory.split(':')[1]]:String(i)},...(styleCategory==='Carrosserie:spoiler'?{spoiler:'none' as const}:{})})}><PartThumb part={part}/>{part.label}</button>)}</WorkshopCarousel>}</div>}
 {styleCategory.startsWith("Décorations:") && (<> <WorkshopCarousel><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Décorations:5"} onClick={()=>setStyleCategory("Décorations:5")}><span>✨</span>Autocollants & Déco</button></WorkshopCarousel>{styleCategory==="Décorations:5" && (<div className="buzz-part-options"><strong>Autocollants & Déco</strong>
                   <WorkshopCarousel>
-                    {LIVERIES.map((liv) => (
-                      <button
-                        key={liv.id}
-                        type="button"
-                        className={`ws-choice${garage.livery === liv.id ? ' active' : ''}`}
-                        onClick={() => updateGarage({ livery: liv.id })}
-                        title={liv.desc}
-                      >
-                        {liv.label}
-                      </button>
-                    ))}
+                    <button type="button" className="ws-choice" onClick={()=>updateGarage({vinylId:undefined,livery:'none'})}>Sans vinyle</button>
+                    {VINYLS.map((id,i)=><button type="button" key={id} className={`ws-choice${garage.vinylId===id?' active':''}`} onClick={()=>{updateGarage({vinylId:id,livery:'none'});setPartFocus(f=>({angle:1.48,seq:f.seq+1}));}}><img src={vinylUrl(id)} alt={`Vinyle ${i+1}`} style={{width:78,height:40,objectFit:'contain',background:'#52616d'}}/>Vinyle {i+1}</button>)}
                   </WorkshopCarousel>
                 </div>)}</>) }
 {styleCategory.startsWith("Jantes et pneus:") && (<> <WorkshopCarousel><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Jantes et pneus:6"} onClick={()=>setStyleCategory("Jantes et pneus:6")}><span>🛞</span>Taille des roues</button><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Jantes et pneus:7"} onClick={()=>setStyleCategory("Jantes et pneus:7")}><span>🛞</span>Largeur des pneus</button><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Jantes et pneus:9"} onClick={()=>setStyleCategory("Jantes et pneus:9")}><span>🛞</span>Jantes</button></WorkshopCarousel>{styleCategory==="Jantes et pneus:6" && (<div className="buzz-part-options"><strong>Taille des roues</strong>
@@ -2800,14 +2796,14 @@ export function RacingGame({
                   </WorkshopCarousel>
                 </div>)}{styleCategory==="Jantes et pneus:9" && (<div className="buzz-part-options"><strong>Jantes</strong>                <RimPicker value={garage.rimStyle} onChange={(rimStyle) => updateGarage({ rimStyle })} />
 </div>)}</>) }
-{styleCategory.startsWith("Peinture:") && (<> <WorkshopCarousel><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Peinture:8"} onClick={()=>setStyleCategory("Peinture:8")}><span>🎨</span>Peinture</button><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Peinture:10"} onClick={()=>setStyleCategory("Peinture:10")}><span>✨</span>Couleurs et vitres</button></WorkshopCarousel>{styleCategory==="Peinture:8" && (<div className="buzz-part-options"><strong>Peinture</strong>                <FinishPicker value={garage.finish} onChange={(finish) => updateGarage({ finish })} />
+{styleCategory.startsWith("Peinture:") && (<> <WorkshopCarousel><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Peinture:8"} onClick={()=>setStyleCategory("Peinture:8")}><span>🎨</span>Peinture</button><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Peinture:10"} onClick={()=>setStyleCategory("Peinture:10")}><span>✨</span>Couleurs et vitres</button></WorkshopCarousel>{styleCategory==="Peinture:8" && (<div className="buzz-part-options"><strong>Peinture</strong><label style={{display:"flex",alignItems:"center",gap:8}}>Couleur libre <input type="color" value={`#${paintHex.toString(16).padStart(6,"0")}`} onChange={e=>updateGarage({customPaint:parseInt(e.target.value.slice(1),16)})}/></label>                <FinishPicker value={garage.finish} onChange={(finish) => updateGarage({ finish })} />
                 <ColorSamples
                   label="Peinture carrosserie"
                   options={PAINT_PALETTE}
                   value={paintHex}
                   onChange={(hex) => {
                     const idx = PAINT_PALETTE.findIndex((p) => p.hex === hex);
-                    if (idx >= 0) updateGarage({ paintIdx: idx });
+                    if (idx >= 0) updateGarage({ paintIdx: idx, customPaint: undefined });
                   }}
                 />
 </div>)}{styleCategory==="Peinture:10" && (<div className="buzz-part-options"><strong>Couleurs et vitres</strong>                <ColorSamples
@@ -3449,6 +3445,7 @@ export function RacingGame({
             turbo={garage.turbo}
             airFilter={garage.airFilter}
             livery={garage.livery}
+            vinylId={garage.vinylId}
             wheelScale={garage.wheelScale}
             tireWidthScale={garage.tireWidthScale}
             frontBumper={garage.frontBumper}

@@ -1,3 +1,4 @@
+import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 export type CustomParts = Record<string,string>;
@@ -32,4 +33,20 @@ let thumbRenderer:THREE.WebGLRenderer|undefined;
 export function partThumbnail(part:{file:string;match?:string}):Promise<string>{
  const key=part.file+'#'+(part.match||''); const existing=thumbs.get(key);if(existing)return existing;
  const job=thumbQueue.then(async()=>{const source=await load(part.file);source.updateMatrixWorld(true);const obj=new THREE.Group();source.traverse(n=>{if(n instanceof THREE.Mesh&&(!part.match||n.name.replace(/[ ._]/g,'').startsWith(part.match.replace(/[ ._]/g,'')))){const m=n.clone();n.matrixWorld.decompose(m.position,m.quaternion,m.scale);obj.add(m);}});if(!obj.children.length)throw Error('Pièce absente');const b=new THREE.Box3().setFromObject(obj);const c=b.getCenter(new THREE.Vector3());const d=Math.max(.001,b.getSize(new THREE.Vector3()).length());obj.position.sub(c);const scene=new THREE.Scene();scene.background=new THREE.Color(0x172534);scene.add(obj,new THREE.HemisphereLight(0xffffff,0x65768a,2.4));const light=new THREE.DirectionalLight(0xffffff,3);light.position.set(3,5,4);scene.add(light);const cam=new THREE.PerspectiveCamera(35,1.6,.001,d*10);cam.position.set(d*.95,d*.65,d*1.25);cam.lookAt(0,0,0);if(!thumbRenderer){thumbRenderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});thumbRenderer.setSize(160,100);}thumbRenderer.render(scene,cam);return thumbRenderer.domElement.toDataURL('image/webp');});thumbQueue=job.catch(()=>{});thumbs.set(key,job);return job;
+}
+
+export const VINYLS = ['1-1','1-2','1-3','2-1','2-2','2-3','2-4','3-1','3-2','3-3'];
+export const vinylUrl = (id:string) => base+'buzz-vinyle-'+id+'.png';
+const vinylTextures = new Map<string,THREE.Texture>();
+export function applyVinyl(body:THREE.Group,id?:string){
+ const old=body.getObjectByName('buzz-vinyl'); if(old){body.remove(old);old.traverse(n=>{if(n instanceof THREE.Mesh){n.geometry.dispose();(n.material as THREE.Material).dispose();}});}
+ if(!id||!VINYLS.includes(id))return;
+ body.updateWorldMatrix(true,true);
+ const inv=body.matrixWorld.clone().invert(); const bounds=new THREE.Box3(); const meshes:THREE.Mesh[]=[];
+ body.traverse(n=>{if(!(n instanceof THREE.Mesh)||!n.geometry||/wheel|tire|tyre|rim|glass|window|light|interior|seat|brake|spoiler/i.test(n.name))return; if(n.parent?.name==='buzz-custom-parts')return; n.geometry.computeBoundingBox();if(n.geometry.boundingBox){bounds.union(n.geometry.boundingBox.clone().applyMatrix4(inv.clone().multiply(n.matrixWorld)));meshes.push(n);}});
+ if(bounds.isEmpty())return; const size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+ let tex=vinylTextures.get(id);if(!tex){tex=new THREE.TextureLoader().load(vinylUrl(id));tex.colorSpace=THREE.SRGBColorSpace;vinylTextures.set(id,tex);}
+ const group=new THREE.Group();group.name='buzz-vinyl';
+ for(const side of [-1,1]){const pos=center.clone();pos.x+=side*size.x*.44;pos.y-=size.y*.12;const rot=new THREE.Euler(0,side*Math.PI/2,0);for(const mesh of meshes){const proxy=new THREE.Mesh(mesh.geometry);proxy.matrixWorld.copy(inv.clone().multiply(mesh.matrixWorld));const geo=new DecalGeometry(proxy,pos,rot,new THREE.Vector3(size.z*.68,size.y*.32,size.x*.28));if(!geo.getAttribute('position').count){geo.dispose();continue;}const mat=new THREE.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.08,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});mat.userData.__sharedMat=true;const decal=new THREE.Mesh(geo,mat);decal.renderOrder=4;group.add(decal);}}
+ body.add(group);
 }
