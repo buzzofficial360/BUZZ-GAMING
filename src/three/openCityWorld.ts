@@ -24,6 +24,7 @@ export interface BuildingBox {
 
 export interface OpenCityWorld {
   group: THREE.Group;
+  osmSpawn?: {x:number;z:number;heading:number};
   obstacles: TrackObstacle[];
   buildingBoxes: BuildingBox[];
   landmarkPos: THREE.Vector3;
@@ -1026,6 +1027,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean): OpenC
   const root = new THREE.Group(); root.add(world.group);
   const real = new THREE.Group();
   let ready = false, disposed = false;
+  let osmSpawn: OpenCityWorld["osmSpawn"];
   type Segment = { ax:number; az:number; bx:number; bz:number; w:number };
   const segments: Segment[] = [];
   const realBoxes: BuildingBox[] = [];
@@ -1115,9 +1117,20 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean): OpenC
         }
       }).catch(e=>console.warn('OSM street asset',e));
     }
+    // Pick a clear straight road with room for both car and chase camera.
+    let best=Infinity;
+    for(const seg of segments){
+      const dx=seg.bx-seg.ax,dz=seg.bz-seg.az,len=Math.hypot(dx,dz);
+      if(len<18||seg.w<6)continue;
+      const x=(seg.ax+seg.bx)/2,z=(seg.az+seg.bz)/2;
+      const score=Math.hypot(x,z);if(score>=best)continue;
+      const clear=[-8,-4,0,4].every(d=>!realBoxes.some(b=>x+dx/len*d>b.minX-2&&x+dx/len*d<b.maxX+2&&z+dz/len*d>b.minZ-2&&z+dz/len*d<b.maxZ+2));
+      if(clear){best=score;osmSpawn={x,z,heading:Math.atan2(dx,dz)};}
+    }
+    if(!osmSpawn)throw Error('No safe OSM spawn');
     root.remove(world.group);world.dispose();root.add(real);ready=true;
   }).catch(e=>{if(!disposed)console.warn('OSM fallback',e);});
-  return {group:root, get obstacles(){return ready?realObstacles:world.obstacles;},get buildingBoxes(){return ready?realBoxes:world.buildingBoxes;},landmarkPos:world.landmarkPos,
+  return {group:root, get osmSpawn(){return ready?osmSpawn:undefined;}, get obstacles(){return ready?realObstacles:world.obstacles;},get buildingBoxes(){return ready?realBoxes:world.buildingBoxes;},landmarkPos:world.landmarkPos,
     heightAt:(x,z)=>ready?.04:world.heightAt(x,z),isOnRoad:(x,z)=>ready?nearest(x,z)<=.5:world.isOnRoad(x,z),
     update(dt,t,p,s,h){if(!ready)world.update(dt,t,p,s,h);},dispose(){disposed=true;controller.abort();if(!ready)world.dispose();real.remove(props);props.clear();real.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});walkMat.dispose();lineMat.dispose();mat.dispose();groundMat.dispose();facade.dispose();roof.dispose();root.clear();}};
 }
