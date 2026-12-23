@@ -1,5 +1,5 @@
 import { loadModelGltf, type ModelKey } from '../../three/assetLoader';
-import { RIMS, applyCustomWheels, applyVinyl, VINYLS, vinylUrl,  PARTS, partThumbnail, applyCustomParts, type CustomParts } from './CustomParts';
+import { RIMS, applyCustomWheels, applyVinyl, VINYLS, vinylUrl,  PARTS, partThumbnail, applyCustomParts, updateUnderGlow, type CustomParts } from './CustomParts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GameComponentProps } from '../../core/types';
@@ -1205,7 +1205,7 @@ export function RacingGame({
           finish: cfg.finish,
           rimStyle: cfg.rimStyle,
           tint: cfg.glassTint,
-          neon: cfg.neonHex,
+          neon: 0,
           engineBlock: cfg.engineBlock,
           turbo: cfg.turbo,
           airFilter: cfg.airFilter,
@@ -1219,6 +1219,7 @@ export function RacingGame({
         });
         if (cfg.spoiler !== 'none') addSpoiler(car.bodyGroup, cfg.modelKey, cfg.spoiler, paintHex);
         applyCustomParts(car.bodyGroup,cfg.customParts,paintHex);
+        updateUnderGlow(car.root,cfg.neonHex);
         applyCustomWheels(car.wheels,cfg.customParts?.rim);
         applyVinyl(car.bodyGroup,cfg.vinylId);
         return car;
@@ -1790,9 +1791,9 @@ export function RacingGame({
         const isDriftCircuit = spec.circuitStyle === 'drift';
         const surfaceSpeed = openCity ? (offRoad ? 0.85 : 1) : offRoad ? 0.62 : onSand ? 0.90 : 1;
         const gearCapMult = isManual ? (manualGearRef.current === 0 ? 0.35 : Math.min(1.06, 0.28 + manualGearRef.current * 0.135)) : 1;
-        const maxSpeed = normalTop * surfaceSpeed * gearCapMult * (nosActive ? 1.32 * nitroBoost : 1) * damagePenalty;
-        const accelPower = 44 * carSpec.accelMult * accelBoost * (nosActive ? 1.78 : 1) * damagePenalty * (isManual && manualGearRef.current === 0 ? 0.4 : 1) * (inp.clutch ? 0.15 : 1);
-        const brakePower = 56 * carSpec.brakeMult * brakeBoost;
+        const maxSpeed = (openCity ? Math.min(normalTop, 55) : normalTop) * surfaceSpeed * gearCapMult * (nosActive ? 1.32 * nitroBoost : 1) * damagePenalty;
+        const accelPower = (openCity ? 9.5 : 12.5) * carSpec.accelMult * accelBoost * (1 - 0.65 * THREE.MathUtils.clamp(Math.max(0, fwdSpeed) / Math.max(1, maxSpeed), 0, 1)) * (nosActive ? 1.78 : 1) * damagePenalty * (isManual && manualGearRef.current === 0 ? 0.4 : 1) * (inp.clutch ? 0.15 : 1);
+        const brakePower = 15 * carSpec.brakeMult * brakeBoost;
 
         if (throttle > 0 && (!isManual || manualGearRef.current > 0)) {
           fwdSpeed += accelPower * dt;
@@ -2144,7 +2145,7 @@ export function RacingGame({
 
       // Interpolate remote multiplayer peer cars + broadcast our state at ~16 Hz
       if (isMp) {
-        const lerpF = Math.min(1, dt * 12);
+        const lerpF = 1 - Math.exp(-dt * 16);
         for (const [peerId, rc] of remoteCars.entries()) {
           const delta = mpPeersRef.current.get(peerId);
           if (delta) {
@@ -2235,14 +2236,14 @@ export function RacingGame({
       playerCar.bodyGroup.visible = !showCockpit;
 
       if (view === 0) {
-        desiredCamPos.set(playerPos.x - nfx * camDir * (9.2 + speedKmh * 0.008) + sx, playerPos.y + 3.4 + sy, playerPos.z - nfz * camDir * (9.2 + speedKmh * 0.008));
+        desiredCamPos.set(playerPos.x - nfx * camDir * (6.8 + speedKmh * 0.004) + sx, playerPos.y + 2.45 + sy, playerPos.z - nfz * camDir * (6.8 + speedKmh * 0.004));
         desiredCamTarget.set(playerPos.x + nfx * camDir * 6.5, playerPos.y + 1.15, playerPos.z + nfz * camDir * 6.5);
-        camPos.lerp(desiredCamPos, Math.min(1, dt * 8.5));
-        camTarget.lerp(desiredCamTarget, Math.min(1, dt * 12));
+        camPos.lerp(desiredCamPos, 1 - Math.exp(-dt * 14));
+        camTarget.lerp(desiredCamTarget, 1 - Math.exp(-dt * 16));
       } else if (view === 1) {
         desiredCamPos.set(playerPos.x - nfx * camDir * 6.2 + sx, playerPos.y + 1.65 + sy, playerPos.z - nfz * camDir * 6.2);
         desiredCamTarget.set(playerPos.x + nfx * camDir * 10, playerPos.y + 0.85, playerPos.z + nfz * camDir * 10);
-        camPos.lerp(desiredCamPos, Math.min(1, dt * 12));
+        camPos.lerp(desiredCamPos, 1 - Math.exp(-dt * 16));
         camTarget.lerp(desiredCamTarget, Math.min(1, dt * 14));
       } else if (view === 2) {
         camPos.set(playerPos.x + nfx * 1.15 + sx, playerPos.y + 1.28 + sy, playerPos.z + nfz * 1.15);
@@ -2259,7 +2260,7 @@ export function RacingGame({
         updateCockpitCluster(cockpit, speedKmh, gear, rpmNorm, nos);
       }
 
-      ctx.camera.fov = THREE.MathUtils.lerp(ctx.camera.fov, nosActive ? 78 : 60 + Math.min(13, speedKmh * 0.032), Math.min(1, dt * 6));
+      ctx.camera.fov = THREE.MathUtils.lerp(ctx.camera.fov, nosActive ? 88 : 66 + Math.min(16, speedKmh * 0.065), Math.min(1, dt * 6));
       ctx.camera.updateProjectionMatrix();
       ctx.camera.position.copy(camPos);
       ctx.camera.lookAt(camTarget);
@@ -2420,7 +2421,7 @@ export function RacingGame({
       setFreeChoice(free);
       updateMeta({ mode: free ? 'freeroam' : cid === 'drift' ? 'drift' : cid === 'drag' ? 'drag' : 'race' });
       setCircuitQuery('');
-      setCircuitFilter(cid === 'mountain' ? 'touge' : cid === 'rally' || cid === 'drift' ? 'drift' : cid === 'circuit' ? 'circuit' : cid === 'country' ? 'speed' : 'all');
+      setCircuitFilter(cid === 'drag' ? 'speed' : cid === 'mountain' ? 'touge' : cid === 'rally' || cid === 'drift' ? 'drift' : cid === 'circuit' ? 'circuit' : cid === 'country' ? 'speed' : 'all');
       setHubStep(cid === 'cities' ? 'city' : 'track');
     };
     const enterGarage = () => {
@@ -2428,6 +2429,7 @@ export function RacingGame({
       setLocalPaused(false);
       setTab('workshop');
       setLiftReady(false);
+      setGarageDeparting(false);
       setGarageVisited(true);
       setRouteReady(true);
       setPanelOpen(false);
@@ -2467,7 +2469,7 @@ export function RacingGame({
         {hubStep === 'city' && <div className="buzz-step-content"><div className="buzz-swipe" tabIndex={0}>{CITY_CATALOG.map(city => <button key={city.id} type="button" className="buzz-mode-card" onClick={() => {setSelectedCityId(city.id); const route=URBAN_CIRCUITS.find(u=>u.cityId===city.id); if(route){setSelectedUrbanId(route.id);setSelectedLevel(route.trackLevel);} if(freeChoice)enterGarage();else setHubStep('track');}}><img alt={city.name} src={`/assets/aistudio/city-${city.id}.webp`} loading="lazy" decoding="async"/><strong>{city.name}</strong></button>)}</div></div>}
         {(hubStep === 'mode' || hubStep === 'city') && <div className="buzz-carousel-arrows">{[-1,1].map(dir => <button key={dir} type="button" aria-label={dir < 0 ? 'Précédent' : 'Suivant'} onClick={e => {const list=e.currentTarget.closest('.hub-shell')?.querySelector('.buzz-swipe');if(list) list.scrollBy({left:dir*list.clientWidth*.8,behavior:'smooth'});}}>{dir < 0 ? '‹' : '›'}</button>)}</div>}
         <div className="hub-body buzz-step-body" hidden={hubStep !== 'track' && hubStep !== 'setup'}>
-          <div className="hub-col" hidden={hubStep !== 'setup'}>
+          <div className="hub-col" style={{display:hubStep === 'setup' ? undefined : 'none'}} hidden={hubStep !== 'setup'}>
             {/* GT / ACC / Forza Preview Banner + Real SVG Minimap */}
             <div className="hub-banner-card">
               <img src={bannerUrl} alt={activeCity.name} className="hub-banner-img" />
@@ -2564,7 +2566,7 @@ export function RacingGame({
             </section>
           </div>
 
-          <div className="hub-col" hidden={hubStep !== 'track'}>
+          <div className="hub-col" style={{display:hubStep === 'track' ? undefined : 'none'}} hidden={hubStep !== 'track'}>
             {hubCategory === 'cities' ? (
               <>
                 <section className="hub-section-box">
@@ -3698,8 +3700,8 @@ export function RacingGame({
             <div className="race-pause-scroll">
               <div className="race-pause-actions">
                 <button type="button" className="hub-btn-primary" onClick={() => setLocalPaused(false)}>Reprendre</button>
-                <button type="button" className="hub-btn-secondary" onClick={() => { setLocalPaused(false); setGarageDeparting(false); setLiftReady(false); setPhase('garage'); }}>Garage</button>
-                <button type="button" className="hub-btn-secondary" onClick={() => { setLocalPaused(false); setPhase('hub'); }}>Courses</button>
+                <button type="button" className="hub-btn-secondary" onClick={() => { setLocalPaused(false); setGarageDeparting(false); setLiftReady(false); setPanelOpen(false); setRouteReady(true); setGarageVisited(true); setPhase('garage'); }}>Garage</button>
+                <button type="button" className="hub-btn-secondary" onClick={() => { setLocalPaused(false); setGarageDeparting(false); setHubStep('mode'); setPhase('hub'); }}>Courses</button>
               </div>
 
               <div className="hub-setup-grid">
