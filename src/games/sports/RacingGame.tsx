@@ -1,3 +1,4 @@
+import { loadModelGltf, type ModelKey } from '../../three/assetLoader';
 import { PARTS, partThumbnail, applyCustomParts, type CustomParts } from './CustomParts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -515,6 +516,9 @@ export function RacingGame({
   const [garage, setGarage] = useState<GarageConfig>(() => ({...loadGarageConfig(),modelKey:"noir_phantom",paintIdx:4}));
   const [meta, setMeta] = useState<RacingMetaSettings>(() => loadRacingMeta());
   const [phase, setPhase] = useState<'hub' | 'garage' | 'race'>('garage')
+  const [resolution,setResolutionState]=useState(()=>localStorage.getItem('buzz-race-resolution')||'ultra');
+  const setResolution=(value:string)=>{setResolutionState(value);localStorage.setItem('buzz-race-resolution',value);};
+  const resolutionRef=useRef(resolution);resolutionRef.current=resolution;
   const [routeReady, setRouteReady] = useState(false);
   const [liftReady, setLiftReady] = useState(false);
   const [garageVisited, setGarageVisited] = useState(false);
@@ -996,6 +1000,8 @@ export function RacingGame({
     void prepareSuppliedCar(garage.modelKey);
   }, [garage.modelKey]);
 
+  // Serial, low-priority asset warmup. Shared loader cache is reused by the city world.
+  useEffect(()=>{if(phase!=='garage'||!routeReady)return;let cancelled=false;let timer=0;const keys:ModelKey[]=['bush_1','streetlight','cone','birch_tree_1','pine_tree_1','pine_tree_3','palm_tree_1','athlete'];let i=0;const next=()=>{if(cancelled||i>=keys.length)return;timer=window.setTimeout(()=>{if(cancelled)return;void loadModelGltf(keys[i++]).catch(()=>{}).finally(next);},350);};next();return()=>{cancelled=true;window.clearTimeout(timer);};},[phase,routeReady,selectedCityId]);
   // Sync HUD header while in race selection hub or garage
   useEffect(() => {
     if (phase === 'hub' || phase === 'garage') {
@@ -1626,7 +1632,9 @@ export function RacingGame({
       });
     };
 
+    let lastResolution='';
     ctx.startLoop((dt, elapsed) => {
+      if(lastResolution!==resolutionRef.current){lastResolution=resolutionRef.current;ctx.renderer.setPixelRatio(lastResolution==='ultra'?Math.min(2,Math.max(1.5,window.devicePixelRatio||1)):Math.min(2,(lastResolution==='720'?720:1080)/Math.max(1,container.clientHeight)));}
 
       if (pausedRef.current) {
         audio.update({
@@ -3414,6 +3422,9 @@ export function RacingGame({
 
         <div className="race-garage-stage">
           <RaceGaragePreview
+            paused={paused}
+            resolution={resolution}
+            onResolution={setResolution}
             customParts={garage.customParts}
             modelKey={garage.modelKey}
             paintHex={paintHex}
