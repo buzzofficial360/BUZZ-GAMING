@@ -1148,7 +1148,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
         let diff = st.targetYaw - carYaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        carYaw += diff * Math.min(1, dt * 8.5);
+        carYaw += diff * Math.min(1, dt * 2.2);
         if (Math.abs(diff) < 0.02) st.targetYaw = null;
       } else if (!dragging && !propsRef.current.workshop && cinematicTime>=4.8 && elapsed - lastUserTouch > 2.2) {
         carYaw -= dt * 0.22;
@@ -1178,7 +1178,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
               st.dropVel = 0;
             }
           }
-          st.dropPitch += (0 - st.dropPitch) * Math.min(1, dt * 8.5);
+          st.dropPitch += (0 - st.dropPitch) * Math.min(1, dt * 2.2);
           st.currentCar.position.set(0, st.dropY, 0);
           st.currentCar.rotation.x = st.dropPitch;
         } else {
@@ -1289,10 +1289,10 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
         st.carAnchor.position.set(0,0.045,13*u);
         st.carAnchor.rotation.y=carYaw*(1-align);
         
-        if(workshopTime>=2.8){if(elapsed>focusUntil && !dragging && st.targetYaw===null)deckYaw+=dt*0.20;liftDeck.rotation.y=deckYaw;st.carAnchor.rotation.y=deckYaw;}
+        if(workshopTime>=2.8){if(elapsed>focusUntil && !dragging && st.targetYaw===null)deckYaw+=dt*0.075;liftDeck.rotation.y=deckYaw;st.carAnchor.rotation.y=deckYaw;}
 
         if(u>0 && u<1) for(const wheel of st.carObj?.wheels ?? []) wheel.pivot.rotation.x+=dt*12;
-        if(workshopTime>=2.8){camera.position.set(Math.sin(carYaw)*distance,1.6+Math.sin(pitch)*distance,13-Math.cos(carYaw)*distance);}else{camera.position.set(3.2*u,2.5,13*u+6*(1-u)-5*u);}camera.lookAt(0,1.1,13*u);
+        if(workshopTime>=2.8){camera.position.set(Math.sin(carYaw)*Math.min(distance,4.7),1.6+Math.sin(pitch)*Math.min(distance,4.7),13-Math.cos(carYaw)*Math.min(distance,4.7));}else{camera.position.set(3.2*u,2.5,13*u+6*(1-u)-5*u);}camera.lookAt(0,1.1,13*u);
       } else if(st.carAnchor) {st.carAnchor.position.set(0,0.045,0);}
       renderer.render(scene, camera);
       if (leaving && departureTime >= 3 && !departureSent) {

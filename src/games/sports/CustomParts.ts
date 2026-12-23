@@ -18,7 +18,7 @@ const cache=new Map<string,Promise<THREE.Group>>();
 export function load(file:string){let p=cache.get(file);if(!p){p=new GLTFLoader().loadAsync(base+encodeURIComponent(file)).then(g=>g.scene);cache.set(file,p);p.catch(()=>cache.delete(file));}return p;}
 export function applyCustomParts(body:THREE.Group, choices:CustomParts={}, paint=0xffffff){
  const old=body.getObjectByName('buzz-custom-parts');if(old)body.remove(old);
- const bounds=new THREE.Box3().setFromObject(body); const size=bounds.getSize(new THREE.Vector3()); const center=body.worldToLocal(bounds.getCenter(new THREE.Vector3()));
+ body.updateWorldMatrix(true,true); const bounds=new THREE.Box3(); const inv=body.matrixWorld.clone().invert(); body.traverse(n=>{if(n instanceof THREE.Mesh){n.geometry.computeBoundingBox(); if(n.geometry.boundingBox) bounds.union(n.geometry.boundingBox.clone().applyMatrix4(inv.clone().multiply(n.matrixWorld)));}}); if(bounds.isEmpty())return; const size=bounds.getSize(new THREE.Vector3()); const center=bounds.getCenter(new THREE.Vector3());
  const group=new THREE.Group();group.name='buzz-custom-parts';body.add(group);
  for(const [kind,id] of Object.entries(choices)){const part=PARTS[kind]?.[Number(id)];if(!part||id==='')continue;
  void load(part.file).then(scene=>{if(group.parent!==body||!body.parent)return;scene.updateMatrixWorld(true);const obj=new THREE.Group();scene.traverse(n=>{if(n instanceof THREE.Mesh&&(!part.match||n.name.replace(/[ ._]/g,'').startsWith(part.match.replace(/[ ._]/g,'')))){const m=n.clone();m.matrix.copy(n.matrixWorld);m.matrix.decompose(m.position,m.quaternion,m.scale);m.material=Array.isArray(n.material)?n.material.map(x=>x.clone()):n.material.clone();obj.add(m);}});if(!obj.children.length)return;
