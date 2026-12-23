@@ -726,8 +726,10 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     const windowMat=new THREE.MeshBasicMaterial({color:0x9a8059});
     const parkingSlots: {x:number;z:number;side:number}[]=[];
     for(const side of [-1,1]) {
-      exteriorBox(3.2,0.10,100,side*18.5,0.16,-65,grassMat);
-      exteriorBox(3.2,0.10,30,side*18.5,0.16,34,grassMat);
+      exteriorBox(5.2,0.22,108,side*19.5,0.24,-64,grassMat);
+      exteriorBox(10.2,0.12,100,side*11.7,0.065,-65,vergeMat);
+      exteriorBox(5.2,0.22,30,side*19.5,0.24,34,grassMat);
+      exteriorBox(10.2,0.12,30,side*11.7,0.065,34,vergeMat);
       for(let z=-20;z>=-110;z-=5.5) {
         if(Math.round((-z-20)/5.5)%3!==2) parkingSlots.push({x:side*11.5,z:z-2.75,side});
       }
@@ -773,7 +775,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
           const width=Math.min(4,10-x), length=Math.min(4,end-z);
           const holder=new THREE.Group(); holder.add(source.clone(true));
           holder.scale.set(width/size.x,0.135/size.y,length/size.z);
-          holder.position.set(side*11.7-5+x+width/2,0,z+length/2);
+          holder.position.set(side*(6.7+x+width/2),0.14,z+length/2);
           parkedAssets.add(holder);
         }
       }
@@ -789,7 +791,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     addParkingModels('/assets/models/refresh/birch-tree.glb',treeSlots.filter((_,i)=>i%2===0),4.4,true);
     addParkingModels('/assets/models/refresh/acacia-tree.glb',treeSlots.filter((_,i)=>i%2===1),4.0,true);
     // Original grass GLB accents behind the paving, not on it.
-    addParkingModels('/assets/models/refresh/grass-tuft.glb',treeSlots.map(slot=>({...slot,x:slot.side*17.65,z:slot.z+0.6})),0.48,true);
+    addParkingModels('/assets/models/refresh/grass-tuft.glb',treeSlots.map(slot=>({...slot,x:slot.side*18.1,z:slot.z+0.6})),0.48,true);
     const approachLights=[-1,1].map(side=>{const light=new THREE.PointLight(0xffefd9,35,18,2);light.position.set(side*3.75,5.3,-16);scene.add(light);return light;}); scene.add(exitRoad);
     for(const side of [-1,1]) for(let z=16;z<=32;z+=5) {
       exteriorBox(0.13,4.6,0.13,side*3.9,2.3,z,steelMat);
@@ -1010,15 +1012,23 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     const lift = new THREE.Group();
     const liftDeck = new THREE.Group();
     const steel = new THREE.MeshStandardMaterial({color:0x929ca6,metalness:0.8,roughness:0.38});
-    for (const x of [-0.85,0.85]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.65,0.12,4.7),steel);
-      rail.position.set(x,0.06,0); liftDeck.add(rail);
-      
-      for(const z of [-2.15,2.15]) { const column=new THREE.Mesh(new THREE.BoxGeometry(0.23,2.65,0.26),steel);column.position.set(x*1.65,1.325,z);lift.add(column); const foot=new THREE.Mesh(new THREE.BoxGeometry(0.48,0.06,0.48),steel);foot.position.set(x*1.65,0.03,z);lift.add(foot); }
-      for(let j=0;j<20;j++){const tread=new THREE.Mesh(new THREE.BoxGeometry(0.62,0.014,0.035),steel);tread.position.set(x,0.128,-2.2+j*0.23);liftDeck.add(tread);}
-    }
-    lift.add(liftDeck); lift.position.set(0,0,13); scene.add(lift); lift.visible=true;
-    
+    const darkSteel = new THREE.MeshStandardMaterial({color:0x303943,metalness:0.65,roughness:0.5});
+    const yellow = new THREE.MeshStandardMaterial({color:0xe6b52c,roughness:0.6});
+    const part = (parent:THREE.Group,w:number,h:number,d:number,x:number,y:number,z:number,mat:THREE.Material) => {const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);parent.add(m);return m;};
+    part(lift,3.35,0.04,6.1,0,0.02,0,darkSteel);
+    part(liftDeck,3.15,0.10,5.8,0,0.07,0,steel);
+    for(const x of [-1.52,1.52]) part(liftDeck,0.08,0.012,5.8,x,0.126,0,yellow);
+    const tread = new THREE.InstancedMesh(new THREE.BoxGeometry(0.13,0.008,0.035),darkSteel, 24*12);
+    const tm = new THREE.Matrix4(); let ti=0;
+    for(let i=0;i<24;i++)for(let j=0;j<12;j++){tm.makeRotationY((i+j)%2?0.65:-0.65);tm.setPosition(-1.32+j*0.24,0.124,-2.65+i*0.23);tread.setMatrixAt(ti++,tm);}
+    liftDeck.add(tread);
+    for(const z of [-3.15,3.15]) {const ramp=part(lift,3.15,0.055,0.55,0,0.065,z,steel);ramp.rotation.x=z<0?-0.19:0.19;}
+    const arms:THREE.Mesh[]=[]; const rams:THREE.Mesh[]=[];
+    for(const x of [-1.02,1.02]){for(let i=0;i<2;i++)arms.push(part(lift,0.17,1,0.16,x+(i?0.11:-0.11),0,0,darkSteel));rams.push(new THREE.Mesh(new THREE.CylinderGeometry(0.075,0.075,1,12),steel));lift.add(rams[rams.length-1]);}
+    const axis=new THREE.Vector3(0,1,0);
+    const link=(m:THREE.Mesh,x:number,y1:number,z1:number,y2:number,z2:number)=>{const v=new THREE.Vector3(0,y2-y1,z2-z1);m.position.set(x,(y1+y2)/2,(z1+z2)/2);m.quaternion.setFromUnitVectors(axis,v.clone().normalize());m.scale.y=v.length();};
+    const setLiftHeight=(h:number)=>{liftDeck.position.y=h;const span=Math.sqrt(Math.max(0.2,2.4*2.4-(h+0.07)**2))/2;for(let i=0;i<2;i++){const x=i?1.02:-1.02;link(arms[i*2],x-0.11,0.035,-span,h+0.07,span);link(arms[i*2+1],x+0.11,0.035,span,h+0.07,-span);link(rams[i],x,0.04,-span*0.8,h+0.055,0.15);}};
+    setLiftHeight(0);lift.add(liftDeck);lift.position.set(0,0,13);scene.add(lift);
     const equipmentLoader=new GLTFLoader();
     const addEquipment=(name:string,x:number,z:number,w:number,h:number,d:number,ready?:(root:THREE.Object3D)=>void)=>{
       pendingAssets++; equipmentLoader.load('/assets/models/refresh/'+name,gltf=>{
@@ -1089,12 +1099,17 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     skip.onclick = () => { if (propsRef.current.departing) { departureTime = 5; } else { cinematicTime = 13; } };
     let rafId = 0;
     let prevTime = performance.now();
+    const maxDpr=renderer.getPixelRatio();let adaptiveDpr=maxDpr;let sampleMs=0,sampleFrames=0;
+
     const animate = () => {
       if (!alive) return;
       rafId = requestAnimationFrame(animate);
       const now = performance.now();
       const dt = Math.min(0.05, (now - prevTime) * 0.001);
+      const frameMs=now-prevTime;
       prevTime = now;
+      if(frameMs>0 && frameMs<250 && !document.hidden){sampleMs+=frameMs;sampleFrames++;if(sampleMs>=1800){const fps=1000*sampleFrames/sampleMs;const next=fps<38?Math.max(0.65,adaptiveDpr-0.15):fps>56?Math.min(maxDpr,adaptiveDpr+0.05):adaptiveDpr;if(Math.abs(next-adaptiveDpr)>0.01){adaptiveDpr=next;renderer.setPixelRatio(next);}sampleMs=0;sampleFrames=0;}}
+
       const elapsed = now * 0.001;
 
       const st = sceneStateRef.current;
@@ -1230,22 +1245,22 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       } else if(st.carAnchor && leaving) {
         const down=THREE.MathUtils.smoothstep(departureTime,0,1.4);
         const u=THREE.MathUtils.smoothstep(departureTime,1.4,4.8);
-        liftDeck.position.y=0.9*(1-down);
+        setLiftHeight(0.9*(1-down));
 
         const z=13+13*u;
-        st.carAnchor.position.set(0,0.12*(1-u)+liftDeck.position.y,z);st.carAnchor.rotation.y=0;
+        st.carAnchor.position.set(0,0.128*(1-THREE.MathUtils.smoothstep(u,0.18,0.35))+liftDeck.position.y,z);st.carAnchor.rotation.y=0;
         if(u>0) for(const wheel of st.carObj?.wheels ?? []) wheel.pivot.rotation.x+=dt*9;
         camera.position.set(3.6,2.5,z-5);camera.lookAt(0,1,z);
       } else if(st.carAnchor && propsRef.current.workshop) {
         const u=THREE.MathUtils.smoothstep(workshopTime,0.8,4.2);
         const rise=THREE.MathUtils.smoothstep(workshopTime,4.2,6);
         const align=THREE.MathUtils.smoothstep(workshopTime,0,0.8);
-        st.carAnchor.position.set(0,0.045+0.075*u+rise*0.9,13*u);
-        st.carAnchor.rotation.y=workshopTime>=6 ? carYaw : carYaw*(1-align);
-        liftDeck.position.y=rise*0.9;
+        st.carAnchor.position.set(0,0.045*(1-u)+0.128*THREE.MathUtils.smoothstep(u,0.65,0.82)+rise*0.9,13*u);
+        st.carAnchor.rotation.y=carYaw*(1-align);
+        setLiftHeight(rise*0.9);
 
         if(u>0 && u<1) for(const wheel of st.carObj?.wheels ?? []) wheel.pivot.rotation.x+=dt*5;
-        if(workshopTime>=6){camera.position.set(distance*0.48,1.6+Math.sin(pitch)*distance,13-Math.cos(pitch)*distance*0.85);}else{camera.position.set(3.2*u,2.5+rise*0.5,13*u+6*(1-u)-5*u);}camera.lookAt(0,1.1+rise,13*u);
+        if(workshopTime>=6){camera.position.set(Math.sin(carYaw)*distance,1.6+Math.sin(pitch)*distance,13-Math.cos(carYaw)*distance);}else{camera.position.set(3.2*u,2.5+rise*0.5,13*u+6*(1-u)-5*u);}camera.lookAt(0,1.1+rise,13*u);
       } else if(st.carAnchor) {st.carAnchor.position.set(0,0.045,0);}
       renderer.render(scene, camera);
       if (leaving && departureTime >= 5 && !departureSent) {

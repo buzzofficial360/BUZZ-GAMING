@@ -1600,7 +1600,11 @@ export function RacingGame({
       });
     };
 
+    let adaptiveDpr=gfx.pixelRatio, frameSampleMs=0, frameSampleCount=0, lastFrameAt=performance.now();
     ctx.startLoop((dt, elapsed) => {
+      const frameAt=performance.now(), frameMs=frameAt-lastFrameAt;lastFrameAt=frameAt;
+      if(!pausedRef.current && !document.hidden && frameMs>0 && frameMs<250){frameSampleMs+=frameMs;frameSampleCount++;if(frameSampleMs>=2000){const fps=1000*frameSampleCount/frameSampleMs;const next=fps<38?Math.max(Math.min(0.65,gfx.pixelRatio),adaptiveDpr-0.15):fps>56?Math.min(gfx.pixelRatio,adaptiveDpr+0.05):adaptiveDpr;if(Math.abs(next-adaptiveDpr)>0.01){adaptiveDpr=next;ctx.renderer.setPixelRatio(next);}frameSampleMs=0;frameSampleCount=0;}}
+
       if (pausedRef.current) {
         audio.update({
           active: false,
@@ -2621,11 +2625,11 @@ export function RacingGame({
     return (
       <div className={`race-garage-shell buzz-premium-garage${panelOpen && liftReady ? '' : ' panel-hidden'}`}>
         {panelOpen && liftReady && !garageDeparting && (
-        <aside className="race-garage-panel">
+        <aside className="race-garage-panel buzz-top-workshop">
           <button type="button" className="buzz-close-panel" onClick={() => finishStyle(false)}>✕ Fermer</button>
           <nav className="buzz-mini-tabs" aria-label="Personnalisation">
-            <button type="button" title="Carrosserie" aria-label="Carrosserie" aria-pressed={tab==='style'} onClick={openStyle}>🎨</button>
-            <button type="button" title="Mécanique" aria-label="Mécanique" aria-pressed={tab==='workshop'} onClick={()=>{if(styleBaseline.current){saveGarageConfig(garage);styleBaseline.current=null;}setTab('workshop');}}>🔧</button>
+            <button type="button" title="Carrosserie" aria-label="Carrosserie" aria-pressed={tab==='style'} onClick={openStyle}>Personnalisation</button>
+            <button type="button" title="Mécanique" aria-label="Mécanique" aria-pressed={tab==='workshop'} onClick={()=>{if(styleBaseline.current){saveGarageConfig(garage);styleBaseline.current=null;}setTab('workshop');}}>Mécanique</button>
           </nav>
           <div className="ws-scroll">
             {tab === 'cars' && (
@@ -3501,8 +3505,8 @@ export function RacingGame({
             <div style={{display:'flex',touchAction:'pan-y',gap:5,justifyContent:'center',alignItems:'flex-start',padding:5,height:105}} aria-label="Sélection des véhicules" onPointerDown={e=>{wheelTouch.current=e.clientX;wheelDragging.current=true;wheelMoved.current=false;}} onPointerMove={e=>{if(!wheelDragging.current)return;const dx=e.clientX-wheelTouch.current;if(Math.abs(dx)>35){wheelMoved.current=true;wheelTouch.current=e.clientX;setWheelIndex(i=>(i+(dx<0?1:-1)+wheelCars.length)%wheelCars.length);}}} onPointerUp={()=>{wheelDragging.current=false;}} onPointerCancel={()=>{wheelDragging.current=false;}} onPointerLeave={()=>{wheelDragging.current=false;}} onClickCapture={e=>{if(wheelMoved.current){e.preventDefault();e.stopPropagation();wheelMoved.current=false;}}} onWheel={e=>{e.stopPropagation();setWheelIndex(i=>(i+((e.deltaY||e.deltaX)>0?1:-1)+wheelCars.length)%wheelCars.length);}}><button className="buzz-car-arrow" aria-label="Voiture précédente" type="button" onClick={()=>setWheelIndex(i=>(i-1+wheelCars.length)%wheelCars.length)}>‹</button>{[-2,-1,0,1,2].map((offset)=>wheelCars[(wheelIndex+offset+wheelCars.length)%wheelCars.length]).map((car,i)=><button key={car.id} type="button" aria-pressed={garage.modelKey===car.id} onMouseEnter={()=>setCarPreviewId(car.id)} onFocus={()=>{if(!window.matchMedia('(hover: none)').matches)setCarPreviewId(car.id);}} onBlur={()=>setCarPreviewId(null)} onClick={e=>{setWheelIndex(wheelCars.findIndex(c=>c.id===car.id));const request=++carSelectionRequest.current;setCarPreviewId(null);void prepareSuppliedCar(car.id).then(ok=>{if(ok && request===carSelectionRequest.current)updateGarage({modelKey:car.id,paintIdx:car.defaultPaintIdx,spoiler:'none',kit:'stock'});});}} style={{flex:'0 1 105px',minWidth:0,transform:`translateY(${(2-Math.abs(i-2))*12}px) scale(${1-Math.abs(i-2)*.13})`,transition:'transform .2s',background:'#111c29',color:'white',border:garage.modelKey===car.id?'2px solid #38bdf8':'1px solid #405065',borderRadius:8,padding:4,fontSize:10}}><img draggable={false} src={UPLOADED_CAR_IMAGES[car.id]} alt="" style={{width:"100%",height:53,objectFit:'cover',borderRadius:4}}/>{car.label}</button>)}<button className="buzz-car-arrow" aria-label="Voiture suivante" type="button" onClick={()=>setWheelIndex(i=>(i+1)%wheelCars.length)}>›</button></div>
             <div aria-hidden={!carPreview} style={{position:'absolute',top:'100%',left:'50%',transform:`translateX(-50%) scale(${carPreview?1:.94})`,opacity:carPreview?1:0,transition:'opacity 160ms ease, transform 160ms ease',pointerEvents:'none',width:'min(300px,65vw)',background:'#101a27',border:'1px solid #38bdf8',borderRadius:10,padding:7,color:'white',textAlign:'center',boxShadow:'0 8px 24px #0009'}}>{carPreview && <><img src={UPLOADED_CAR_IMAGES[carPreview.id]} alt={carPreview.label} style={{width:'100%',height:'auto',maxHeight:'24vh',objectFit:'contain',borderRadius:6}}/><div style={{fontSize:13,fontWeight:700}}>{carPreview.label}</div></>}</div>
           </div>}
-          <nav className="buzz-garage-icons" aria-label="Garage">
-            {([{id:'cars',icon:'🚘',label:'Voitures'},{id:'style',icon:'🎨',label:'Style'},{id:'workshop',icon:'🔧',label:'Atelier'},{id:'race',icon:'⚙',label:'Réglages'},{id:'multi',icon:'♟',label:'Multi'}] as const).filter(item => !routeReady ? false : liftReady && !garageDeparting && (item.id === 'style' || item.id === 'workshop')).map(item => <button key={item.id} type="button" title={item.label} aria-label={item.label} aria-pressed={panelOpen && tab === item.id} onClick={() => {if(item.id === 'cars'){setShowroomOpen(true);return;} if(item.id==='style'){if(panelOpen && tab==='style')finishStyle(false);else openStyle();return;} if(styleBaseline.current){saveGarageConfig(garage);styleBaseline.current=null;}setPanelOpen(!(panelOpen && tab === item.id));setTab(item.id);}}>{item.icon}</button>)}
+          <nav className="buzz-garage-icons buzz-top-icons" aria-label="Garage">
+            {([{id:'cars',icon:'🚘',label:'Voitures'},{id:'style',icon:'🎨',label:'Style'},{id:'workshop',icon:'🔧',label:'Atelier'},{id:'race',icon:'⚙',label:'Réglages'},{id:'multi',icon:'♟',label:'Multi'}] as const).filter(item => !routeReady ? false : liftReady && !garageDeparting && !panelOpen && (item.id === 'style' || item.id === 'workshop')).map(item => <button key={item.id} type="button" title={item.label} aria-label={item.label} aria-pressed={panelOpen && tab === item.id} onClick={() => {if(item.id === 'cars'){setShowroomOpen(true);return;} if(item.id==='style'){if(panelOpen && tab==='style')finishStyle(false);else openStyle();return;} if(styleBaseline.current){saveGarageConfig(garage);styleBaseline.current=null;}setPanelOpen(!(panelOpen && tab === item.id));setTab(item.id);}}>{item.icon}</button>)}
           </nav>
           <div style={{position:'absolute',bottom:12,right:12,zIndex:50}}>
             {!panelOpen && (!routeReady || liftReady) && !garageDeparting && (
