@@ -721,15 +721,14 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       }
     }
     // Parking and landscaping, using existing lightweight game assets.
-    const markingMat=new THREE.MeshStandardMaterial({color:0xb8bec3,roughness:0.9});
     const grassMat=new THREE.MeshStandardMaterial({color:0x263c28,roughness:1});
     const buildingMat=new THREE.MeshStandardMaterial({color:0x303b48,roughness:0.85});
     const windowMat=new THREE.MeshBasicMaterial({color:0x9a8059});
     const parkingSlots: {x:number;z:number;side:number}[]=[];
     for(const side of [-1,1]) {
-      exteriorBox(3.2,0.14,100,side*18.5,0.07,-65,grassMat);
+      exteriorBox(3.2,0.10,100,side*18.5,0.05,-65,grassMat);
+      exteriorBox(3.2,0.10,30,side*18.5,0.05,34,grassMat);
       for(let z=-20;z>=-110;z-=5.5) {
-        exteriorBox(6.6,0.018,0.075,side*11.4,0.15,z,markingMat);
         if(Math.round((-z-20)/5.5)%3!==2) parkingSlots.push({x:side*11.5,z:z-2.75,side});
       }
       for(let z=-25;z>=-105;z-=20) {
@@ -786,8 +785,11 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     sports.forEach((name,i)=>{if(slots[i])parkingTimers.push(window.setTimeout(()=>{pendingAssets--; if(parkingAlive)addParkingModels('/assets/models/refresh/cars/'+name+'.glb',[slots[i]],4.3,false);},i*40));});
     addParkingModels('/assets/models/refresh/cars/four-door-super-saloon.glb',[{x:-7,z:23,side:-1}],4.3,false);
     addParkingModels('/assets/models/refresh/cars/pocket-rocket-hatch.glb',[{x:7,z:29,side:1}],3.8,false);
-    addParkingModels('/assets/models/refresh/birch-tree.glb',[-1,1].flatMap(side=>Array.from({length:5},(_,i)=>({x:side*18.5,z:-22-i*18,side}))),5.4,true);
-    addParkingModels('/assets/models/refresh/acacia-tree.glb',[-1,1].flatMap(side=>Array.from({length:4},(_,i)=>({x:side*18.5,z:-31-i*18,side}))),4.8,true);
+    const treeSlots=[-1,1].flatMap(side=>[[-113,-17],[21,47]].flatMap(([start,end])=>Array.from({length:Math.floor((end-start)/3.7)+1},(_,i)=>({x:side*18.5,z:start+i*3.7,side}))));
+    addParkingModels('/assets/models/refresh/birch-tree.glb',treeSlots.filter((_,i)=>i%2===0),4.4,true);
+    addParkingModels('/assets/models/refresh/acacia-tree.glb',treeSlots.filter((_,i)=>i%2===1),4.0,true);
+    // Original grass GLB accents behind the paving, not on it.
+    addParkingModels('/assets/models/refresh/grass-tuft.glb',treeSlots.map(slot=>({...slot,x:slot.side*17.65,z:slot.z+0.6})),0.23,true);
     const approachLights=[-1,1].map(side=>{const light=new THREE.PointLight(0xffefd9,35,18,2);light.position.set(side*3.75,5.3,-16);scene.add(light);return light;}); scene.add(exitRoad);
     for(const side of [-1,1]) for(let z=16;z<=32;z+=5) {
       exteriorBox(0.13,4.6,0.13,side*3.9,2.3,z,steelMat);
@@ -1038,7 +1040,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     pendingAssets++;
     equipmentLoader.load('/assets/models/refresh/auto-repair-garage.glb',gltf=>{
       pendingAssets--; if(!alive){disposeObject3D(gltf.scene);return;}
-      for(const [name,x,z,angle] of [['Tool_Chest_30',-6.1,-5.5,Math.PI/2],['Tool_Chest_31',6.1,-5.5,-Math.PI/2],['Tyre_Rack_42',-6.0,8,Math.PI/2]] as const){
+      for(const [name,x,z,angle] of [['Tool_Chest_30',-6.1,-5.5,Math.PI/2],['Tool_Chest_31',6.1,-5.5,-Math.PI/2],['Tool_Chest_31',6.2,6.5,-Math.PI/2],['Tyre_Rack_42',-6.0,8,Math.PI/2]] as const){
         const original=gltf.scene.getObjectByName(name); if(!original)continue;
         const item=original.clone(true);item.position.set(0,0,0);item.rotation.set(0,0,0);
         const bounds=new THREE.Box3().setFromObject(item);const center=bounds.getCenter(new THREE.Vector3());
@@ -1048,8 +1050,8 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     },undefined,()=>{pendingAssets--;});
     for(const side of [-1,1]){
       addEquipment('fern.glb',side*6.2,5.5,0.65,0.75,0.65);
-      const name=side<0?'cars/hypercar.glb':'cars/wedge-supercar.glb';
-      addEquipment(name,side*4.8,0,2.0,1.15,4.4,root=>{if(root.parent)root.parent.rotation.y=side<0?0:Math.PI;});
+      const name=side<0?'cars/front-engine-track-supercar.glb':'cars/wedge-supercar.glb';
+      addEquipment(name,side*5.0,side<0?-1.5:1.5,2.0,1.15,4.4,root=>{if(root.parent)root.parent.rotation.y=side<0?0:Math.PI;});
     }
     pendingAssets++;
     equipmentLoader.load('/assets/models/refresh/alloy-wheel.glb',gltf=>{
@@ -1061,7 +1063,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
         holder.position.set(side*(i<3?6.15:5.48)-c.x,(i<3?i*0.245:0)-bounds.min.y,3.8-c.z);scene.add(holder);
       }
     },undefined,()=>{pendingAssets--;});
-    for(const [side,image] of [[-1,'hypercar_a71cef04.webp'],[1,'gt-race-supercar_c77dd79c.webp']] as const) {
+    for(const [side,image] of [[-1,'electric-super-gt_3f08989e.webp'],[1,'v12-grand-coupe_9794da4c.webp']] as const) {
       const tex=trackTex(new THREE.TextureLoader().load('/assets/aistudio/'+image)); tex.colorSpace=THREE.SRGBColorSpace;
       const poster=new THREE.Mesh(new THREE.PlaneGeometry(3,1.5),new THREE.MeshBasicMaterial({map:tex}));
       poster.position.set(side*7.59,3.8,-2);poster.rotation.y=-side*Math.PI/2;scene.add(poster);

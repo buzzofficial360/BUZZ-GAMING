@@ -1954,3 +1954,6 @@
 .hub-shell .hub-topbar,.hub-shell .hub-summary{display:none!important}.buzz-premium-garage .race-garage-topbar{display:none!important}
 
 .buzz-car-arrow{flex:0 0 34px!important;min-width:34px!important;height:48px!important;align-self:center;background:#142438!important;color:#fff!important;border:1px solid #65caff!important;border-radius:8px;font-size:30px!important;cursor:pointer;z-index:25;touch-action:manipulation}
+
+.buzz-step-nav .hub-btn-secondary{min-height:28px;padding:4px 10px;font-size:12px}
+body:has(.hub-shell) button[aria-label="Retour au catalogue"]{display:none!important}
