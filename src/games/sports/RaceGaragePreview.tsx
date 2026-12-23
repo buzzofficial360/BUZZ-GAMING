@@ -18,6 +18,7 @@ import {
   type PaintFinish,
   type RimStyle,
 } from '../../three/raceVehicles';
+import { UPLOADED_CAR_CATALOG } from '../../three/raceSettings';
 import type { AirFilterId, EngineBlockId, LiveryId, TurboId } from '../../three/raceSettings';
 
 export interface RaceGaragePreviewProps {
@@ -679,7 +680,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     );
     outsideLight.position.set(0, 2.1, -8.45);
     outsideLight.geometry.dispose(); outsideLight.material.dispose();
-    const road = new THREE.Mesh(new THREE.PlaneGeometry(7, 110), createPbrMaterial('asphalt', {repeatX:2,repeatY:28,normalScale:0.68,fallbackColor:0x171a1e,tint:0x333333,roughness:0.86,metalness:0.08,anisotropy:4,isAlive:()=>true}));
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(7, 110), createPbrMaterial('asphalt', {repeatX:2,repeatY:28,normalScale:0.68,fallbackColor:0x171a1e,tint:0x202020,roughness:0.86,metalness:0.08,anisotropy:4,isAlive:()=>true}));
     road.rotation.x = -Math.PI / 2; road.position.set(0, 0.012, -63.3); scene.add(road);
     const curbLed=new THREE.MeshBasicMaterial({color:0x9caab5});
     for(const x of [-3.3,3.3]) for(let z=-116;z<-9;z+=2.8){const led=new THREE.Mesh(new THREE.BoxGeometry(.13,.025,.32),curbLed);led.position.set(x,.04,z);scene.add(led);}
@@ -720,7 +721,8 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       }
     }
     // Parking and landscaping, using existing lightweight game assets.
-    const parkingMat=createPbrMaterial('asphalt', {repeatX:4,repeatY:24,normalScale:0.9,fallbackColor:0x353535,tint:0x777777,roughness:1,metalness:0,anisotropy:4,isAlive:()=>true});
+    const pavingTex=new THREE.TextureLoader().load('/assets/aistudio/paving-buzz_224a6af2.jpg'); pavingTex.wrapS=pavingTex.wrapT=THREE.RepeatWrapping; pavingTex.repeat.set(5,45); pavingTex.colorSpace=THREE.SRGBColorSpace; const parkingMat=new THREE.MeshStandardMaterial({map:pavingTex,color:0x888888,roughness:1});
+    for(const side of [-1,1]) { const lot=new THREE.Mesh(new THREE.PlaneGeometry(10,30),parkingMat); lot.rotation.x=-Math.PI/2; lot.position.set(side*9,0.015,32); scene.add(lot); }
     const markingMat=new THREE.MeshStandardMaterial({color:0xb8bec3,roughness:0.9});
     const grassMat=new THREE.MeshStandardMaterial({color:0x263c28,roughness:1});
     const buildingMat=new THREE.MeshStandardMaterial({color:0x303b48,roughness:0.85});
@@ -741,9 +743,10 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     }
     const parkingLoader=new GLTFLoader();
     const parkedAssets=new THREE.Group();scene.add(parkedAssets);
-    let parkingAlive=true;
+    let parkingAlive=true; let pendingAssets=0;
     const addParkingModels=(url:string, placements:{x:number;z:number;side:number}[], target:number, tree:boolean)=>{
-      parkingLoader.load(url,gltf=>{
+      pendingAssets++; parkingLoader.load(url,gltf=>{
+        pendingAssets--;
         if(!parkingAlive){disposeObject3D(gltf.scene);return;}
         const source=gltf.scene;
         const bounds=new THREE.Box3().setFromObject(source);
@@ -758,13 +761,13 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
           holder.rotation.y=tree?i*1.7:slot.side*Math.PI/2;
           holder.add(source.clone(true));parkedAssets.add(holder);
         });
-      },undefined,err=>console.warn('BUZZ parking asset',url,err));
+      },undefined,err=>{pendingAssets--;console.warn('BUZZ parking asset',url,err);});
     };
     const sports=['hypercar','wedge-supercar','gt-race-supercar','electric-hypercar','electric-super-gt','endurance-prototype','v12-grand-tourer','front-engine-track-supercar','american-v8-supercar','gt-race-car','black-sports-car','orange-sports-car','v12-grand-coupe','classic-v8-fastback','electric-sports-saloon','drag-coupe'];
     const slots=parkingSlots.sort((a,b)=>b.z-a.z);
     // Stagger loading to avoid a burst of simultaneous GLB decoding.
-    const parkingTimers:number[]=[];
-    sports.forEach((name,i)=>{if(slots[i])parkingTimers.push(window.setTimeout(()=>{if(parkingAlive)addParkingModels('/assets/models/refresh/cars/'+name+'.glb',[slots[i]],4.3,false);},i*180));});
+    const parkingTimers:number[]=[]; pendingAssets+=sports.length;
+    sports.forEach((name,i)=>{if(slots[i])parkingTimers.push(window.setTimeout(()=>{pendingAssets--; if(parkingAlive)addParkingModels('/assets/models/refresh/cars/'+name+'.glb',[slots[i]],4.3,false);},i*180));});
     addParkingModels('/assets/models/refresh/cars/four-door-super-saloon.glb',[{x:-7,z:23,side:-1}],4.3,false);
     addParkingModels('/assets/models/refresh/cars/pocket-rocket-hatch.glb',[{x:7,z:29,side:1}],3.8,false);
     addParkingModels('/assets/models/refresh/birch-tree.glb',[-1,1].flatMap(side=>Array.from({length:5},(_,i)=>({x:side*18.5,z:-22-i*18,side}))),5.4,true);
@@ -997,28 +1000,24 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       for(let j=0;j<20;j++){const tread=new THREE.Mesh(new THREE.BoxGeometry(0.62,0.014,0.035),steel);tread.position.set(x,0.128,-2.2+j*0.23);liftDeck.add(tread);}
     }
     lift.add(liftDeck); lift.position.set(0,0,13); scene.add(lift);
-    for(const x of [-0.85,0.85]) {
-      const shape=new THREE.Shape(); shape.moveTo(0,0);shape.lineTo(1.25,0);shape.lineTo(1.25,0.12);shape.closePath();
-      const ramp=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:0.62,bevelEnabled:false}),steel); ramp.rotation.y=-Math.PI/2; ramp.position.set(x+0.31,0,3.35); scene.add(ramp);
-      for(let j=1;j<12;j++){const tread=new THREE.Mesh(new THREE.BoxGeometry(0.61,0.012,0.025),steel);tread.position.set(x,j*0.01+0.008,3.35+j*0.1);scene.add(tread);}
-    }
     let realDeck: THREE.Object3D | undefined; let realDeckBase=0;
     const equipmentLoader=new GLTFLoader();
     const addEquipment=(name:string,x:number,z:number,w:number,h:number,d:number,ready?:(root:THREE.Object3D)=>void)=>{
-      equipmentLoader.load('/assets/models/refresh/'+name,gltf=>{
+      pendingAssets++; equipmentLoader.load('/assets/models/refresh/'+name,gltf=>{
+        pendingAssets--;
         if(!alive){disposeObject3D(gltf.scene);return;}
         const root=gltf.scene; const bounds=new THREE.Box3().setFromObject(root);const size=bounds.getSize(new THREE.Vector3());
         if(Math.min(size.x,size.y,size.z)<0.00001){disposeObject3D(root);return;}
         const holder=new THREE.Group(); holder.add(root);holder.scale.set(w/size.x,h/size.y,d/size.z);
         root.position.sub(new THREE.Vector3((bounds.min.x+bounds.max.x)/2,bounds.min.y,(bounds.min.z+bounds.max.z)/2));
         holder.position.set(x,0,z);scene.add(holder);ready?.(root);
-      },undefined,err=>console.warn('BUZZ equipment',name,err));
+      },undefined,err=>{pendingAssets--;console.warn('BUZZ equipment',name,err);});
     };
     addEquipment('buzz17-lift.glb',0,13,3.8,2.7,5.8,root=>{lift.visible=false;realDeck=root.getObjectByName('car-repair-garage-and-mot-workshop-four-post-vehicle-lift_0');if(realDeck)realDeckBase=realDeck.position.y;});
     addEquipment('buzz17-diagnostic.glb',5.2,12,0.8,1.3,0.7);
     addEquipment('buzz17-crane.glb',-5.3,13,1.4,2,1.8);
     addEquipment('buzz17-jack.glb',4.9,9,0.45,0.35,1);
-    for(const x of [-0.85,0.85]) addEquipment('buzz17-ramp.glb',x,4.2,0.65,0.18,1.5);
+
     let cinematicTime = propsRef.current.skipEntry ? 13 : 0;
     let entrySent = false;
     let workshopTime = 0;
@@ -1030,6 +1029,11 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     skip.textContent = 'Passer l’animation ›';
     skip.style.cssText = 'position:absolute;bottom:12px;left:12px;z-index:60;padding:10px 16px;border:1px solid #ffffff66;border-radius:12px;background:#142133;color:white;cursor:pointer';
     container.appendChild(skip);
+    const loading=document.createElement("div"); loading.style.cssText="position:absolute;inset:0;z-index:90;background:#101722;color:white;display:grid;place-items:center;font:700 20px sans-serif;pointer-events:auto"; container.appendChild(loading); let countdown=0;
+    let catalogReady=false; let failedCars=0;
+    void (async()=>{for(const car of UPLOADED_CAR_CATALOG){if(!alive)return; if(!await prepareSuppliedCar(car.id))failedCars++;}catalogReady=true;})();
+    loading.style.position='fixed'; loading.style.zIndex='1000'; loading.style.background='linear-gradient(180deg,#07101c55,#07101cee),url(/assets/aistudio/gt-race-supercar_c77dd79c.webp) center/cover no-repeat';
+    loading.style.fontSize='clamp(28px,6vw,72px)'; loading.style.textShadow='0 3px 12px #000';
     skip.onclick = () => { if (propsRef.current.departing) { departureTime = 5; } else { cinematicTime = 13; } };
     let rafId = 0;
     let prevTime = performance.now();
@@ -1049,7 +1053,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
         while (diff < -Math.PI) diff += Math.PI * 2;
         carYaw += diff * Math.min(1, dt * 8.5);
         if (Math.abs(diff) < 0.02) st.targetYaw = null;
-      } else if (!dragging && elapsed - lastUserTouch > 2.2) {
+      } else if (!dragging && !propsRef.current.workshop && cinematicTime>=8.5 && elapsed - lastUserTouch > 2.2) {
         carYaw -= dt * 0.22;
       }
 
@@ -1110,15 +1114,17 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
 
       if (propsRef.current.departing && departureTime < 0) departureTime = 0;
       if (departureTime >= 0) departureTime += dt;
-      else if (carReady) cinematicTime += dt;
-      if (reducedMotion) { cinematicTime = 13; if (departureTime >= 0) departureTime = 5; }
+      else if (carReady && catalogReady && pendingAssets===0 && countdown>=3) cinematicTime += dt;
+      if(carReady && catalogReady && pendingAssets===0) countdown+=dt;
+      loading.style.display=countdown>=3?"none":"grid"; loading.textContent=carReady && catalogReady && pendingAssets===0 ? (failedCars ? "Véhicules indisponibles : "+failedCars+" — "+String(Math.max(1,3-Math.floor(countdown))) : String(Math.max(1,3-Math.floor(countdown)))) : "BUZZ RACING · Chargement…";
+      if (reducedMotion && countdown>=3) { cinematicTime = 13; if (departureTime >= 0) departureTime = 5; }
       const entering = departureTime < 0 && cinematicTime < 8.5;
-      if (!entering && !entrySent) { entrySent = true; propsRef.current.onEntryComplete?.(); }
-      if (!entering && propsRef.current.workshop && departureTime < 0) workshopTime += dt;
-      if (reducedMotion && propsRef.current.workshop) workshopTime = 6;
+      if (countdown>=3 && !entering && !entrySent) { entrySent = true; propsRef.current.onEntryComplete?.(); }
+      if (countdown>=3 && !entering && propsRef.current.workshop && departureTime < 0) workshopTime += dt;
+      if (countdown>=3 && reducedMotion && propsRef.current.workshop) workshopTime = 6;
       if (workshopTime >= 6 && !workshopSent) { workshopSent = true; propsRef.current.onWorkshopReady?.(); }
       const leaving = departureTime >= 0;
-      skip.style.display = entering || leaving ? 'block' : 'none';
+      skip.style.display = countdown>=3 && (entering || leaving) ? 'block' : 'none';
       const targetDoorY = ((entering && cinematicTime >= 2.8) || (!entering && propsRef.current.doorOpen)) ? 4.5 : 0;
       shutterGroup.position.y += (targetDoorY - shutterGroup.position.y) * Math.min(1, dt * 7.5);
       exitDoor.position.y += ((leaving ? 4.5 : 0)-exitDoor.position.y)*Math.min(1,dt*7.5);
@@ -1159,7 +1165,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
         if(st.currentCar) {st.currentCar.position.y=0;st.currentCar.rotation.x=0;}
         const spin=t<2.8 ? 35*(1-q) : (t>4.5 && t<8.0 ? 7 : 0);
         for(const wheel of st.carObj?.wheels ?? []) wheel.pivot.rotation.x+=dt*spin;
-        for(const light of approachLights) light.position.z=Math.min(-16,Math.round((z+16)/12)*12-16);
+        for(const light of approachLights) light.position.z=Math.min(-16,z);
         const outside=1-THREE.MathUtils.smoothstep(t,4.5,8.0);
         // Front three-quarter -> side -> rear three-quarter, before the door opens.
         const orbit=THREE.MathUtils.smoothstep(t,0.15,2.65);
@@ -1195,7 +1201,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     rafId = requestAnimationFrame(animate);
 
     return () => {
-      alive = false;
+      alive = false; loading.remove(); skip.remove(); pavingTex.dispose();
       parkingAlive = false; parkingTimers.forEach(window.clearTimeout);
       cancelAnimationFrame(rafId);
       ro.disconnect();

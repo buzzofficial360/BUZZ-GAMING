@@ -2610,39 +2610,10 @@ export function RacingGame({
         {panelOpen && liftReady && !garageDeparting && (
         <aside className="race-garage-panel">
           <button type="button" className="buzz-close-panel" onClick={() => setPanelOpen(false)}>✕ Fermer</button>
-          <div className="ws-panel-head">
-            <div>
-              <div style={{ fontSize: 10, color: '#0f172a', fontWeight: 900, letterSpacing: '0.08em', textTransform: 'uppercase', opacity: 0.78 }}>
-                Circuit #{effectiveLevel} / {TOTAL_CAR_CIRCUITS} · {RACE_MODE_META[meta.mode].label}
-              </div>
-              <div style={{ fontSize: 13, fontWeight: 900, color: '#0f172a' }}>{trackSpec.name}</div>
-            </div>
-            <div className="ws-credits">{garage.credits} CR</div>
-          </div>
-
-          <nav className="ws-tabs" aria-label="Sections du garage">
-            <button type="button" className={`ws-tab${tab === 'cars' ? ' active' : ''}`} onClick={() => setTab('cars')}>
-              Voitures
-            </button>
-            <button type="button" className={`ws-tab${tab === 'style' ? ' active' : ''}`} onClick={() => setTab('style')}>
-              Style
-            </button>
-            <button type="button" className={`ws-tab${tab === 'workshop' ? ' active' : ''}`} onClick={() => setTab('workshop')}>
-              Atelier
-            </button>
-            <button type="button" className={`ws-tab${tab === 'race' ? ' active' : ''}`} onClick={() => setTab('race')}>
-              Circuits
-            </button>
-            <button
-              type="button"
-              className={`ws-tab${tab === 'multi' ? ' active' : ''}`}
-              onClick={() => setTab('multi')}
-              style={mpRoom ? { color: '#ff007a', fontWeight: 900 } : undefined}
-            >
-              Multi
-            </button>
+          <nav className="buzz-mini-tabs" aria-label="Personnalisation">
+            <button type="button" title="Carrosserie" aria-label="Carrosserie" aria-pressed={tab==='style'} onClick={()=>setTab('style')}>🎨</button>
+            <button type="button" title="Mécanique" aria-label="Mécanique" aria-pressed={tab==='workshop'} onClick={()=>setTab('workshop')}>🔧</button>
           </nav>
-
           <div className="ws-scroll">
             {tab === 'cars' && (
               <>
@@ -2721,8 +2692,7 @@ export function RacingGame({
 
             {tab === 'style' && (
               <>
-                <div className="ws-field">
-                  <div className="ws-field-label">Pare-choc avant</div>
+                <details className="ws-field buzz-part"><summary><span>🚘</span> Pare-choc avant</summary>
                   <div className="ws-grid-2">
                     {([
                       { id: 'stock', label: 'Origine' },
@@ -2740,10 +2710,9 @@ export function RacingGame({
                       </button>
                     ))}
                   </div>
-                </div>
+                </details>
 
-                <div className="ws-field">
-                  <div className="ws-field-label">Pare-choc arrière</div>
+                <details className="ws-field buzz-part"><summary><span>🚘</span> Pare-choc arrière</summary>
                   <div className="ws-grid-2">
                     {([
                       { id: 'stock', label: 'Origine' },
@@ -2761,10 +2730,9 @@ export function RacingGame({
                       </button>
                     ))}
                   </div>
-                </div>
+                </details>
 
-                <div className="ws-field">
-                  <div className="ws-field-label">Rétroviseurs</div>
+                <details className="ws-field buzz-part"><summary><span>🪞</span> Rétroviseurs</summary>
                   <div className="ws-grid-2">
                     {([
                       { id: 'stock', label: 'Origine' },
@@ -2782,10 +2750,9 @@ export function RacingGame({
                       </button>
                     ))}
                   </div>
-                </div>
+                </details>
 
-                <div className="ws-field">
-                  <div className="ws-field-label">Kit carrosserie</div>
+                <details className="ws-field buzz-part"><summary><span>🏎️</span> Kit carrosserie</summary>
                   <div className="ws-grid-3">
                     {(['stock', 'track', 'wide'] as BodyKit[]).map((k) => (
                       <button
@@ -2798,10 +2765,9 @@ export function RacingGame({
                       </button>
                     ))}
                   </div>
-                </div>
+                </details>
 
-                <div className="ws-field">
-                  <div className="ws-field-label">Aileron arrière</div>
+                <details className="ws-field buzz-part"><summary><span>🏁</span> Aileron arrière</summary>
                   <div className="ws-grid-3">
                     {(['none', 'sport', 'gt'] as const).map((sp) => (
                       <button
@@ -2814,10 +2780,9 @@ export function RacingGame({
                       </button>
                     ))}
                   </div>
-                </div>
+                </details>
 
-                <div className="ws-field">
-                  <div className="ws-field-label">Autocollants & Déco</div>
+                <details className="ws-field buzz-part"><summary><span>✨</span> Autocollants & Déco</summary>
                   <div className="ws-grid-3">
                     {LIVERIES.map((liv) => (
                       <button
@@ -2831,7 +2796,7 @@ export function RacingGame({
                       </button>
                     ))}
                   </div>
-                </div>
+                </details>
 
                 <FinishPicker value={garage.finish} onChange={(finish) => updateGarage({ finish })} />
                 <ColorSamples
@@ -2844,8 +2809,7 @@ export function RacingGame({
                   }}
                 />
                 <RimPicker value={garage.rimStyle} onChange={(rimStyle) => updateGarage({ rimStyle })} />
-                <div className="ws-field">
-                  <div className="ws-field-label">Taille des roues</div>
+                <details className="ws-field buzz-part"><summary><span>🛞</span> Taille des roues</summary>
                   <div className="ws-grid-2">
                     {[
                       { label: '17" Compact', val: 0.88 },
@@ -2863,9 +2827,8 @@ export function RacingGame({
                       </button>
                     ))}
                   </div>
-                </div>
-                <div className="ws-field">
-                  <div className="ws-field-label">Largeur des pneus</div>
+                </details>
+                <details className="ws-field buzz-part"><summary><span>🛞</span> Largeur des pneus</summary>
                   <div className="ws-grid-2">
                     {[
                       { label: 'Étroits', val: 0.82 },
@@ -2883,7 +2846,7 @@ export function RacingGame({
                       </button>
                     ))}
                   </div>
-                </div>
+                </details>
                 <ColorSamples
                   label="Couleur des jantes"
                   options={RIM_PALETTE}
@@ -2957,8 +2920,7 @@ export function RacingGame({
                   </button>
                 </div>
 
-                <div className="ws-field">
-                  <div className="ws-field-label">Bloc moteur (coffre arrière ouvert)</div>
+                <details className="ws-field buzz-part"><summary><span>⚙️</span> Bloc moteur (coffre arrière ouvert)</summary>
                   <div className="ws-grid-2">
                     {ENGINE_BLOCKS.map((eb) => (
                       <button
@@ -2975,10 +2937,9 @@ export function RacingGame({
                       </button>
                     ))}
                   </div>
-                </div>
+                </details>
 
-                <div className="ws-field">
-                  <div className="ws-field-label">Turbo / Compresseur</div>
+                <details className="ws-field buzz-part"><summary><span>💨</span> Turbo / Compresseur</summary>
                   <div className="ws-grid-2">
                     {TURBO_OPTIONS.map((tb) => (
                       <button
@@ -2995,10 +2956,9 @@ export function RacingGame({
                       </button>
                     ))}
                   </div>
-                </div>
+                </details>
 
-                <div className="ws-field">
-                  <div className="ws-field-label">Filtre à air</div>
+                <details className="ws-field buzz-part"><summary><span>🔩</span> Filtre à air</summary>
                   <div className="ws-grid-2">
                     {AIR_FILTERS.map((af) => (
                       <button
@@ -3015,7 +2975,7 @@ export function RacingGame({
                       </button>
                     ))}
                   </div>
-                </div>
+                </details>
 
                 {upgradeItems.map((u) => {
                   const tier = garage[u.key];
@@ -3534,8 +3494,8 @@ export function RacingGame({
             onDepartureComplete={() => setPhase("race")}
           />
 
-          {!routeReady && garageVisited && <div style={{position:'absolute',top:12,left:'50%',transform:'translateX(-50%)',width:'min(76vw,850px)',zIndex:12}} onMouseLeave={()=>setCarPreviewId(null)}>
-            <div style={{display:'flex',gap:5,justifyContent:'center',alignItems:'flex-start',padding:5,height:105}} aria-label="Sélection des véhicules" onTouchStart={e=>{wheelTouch.current=e.touches[0].clientX;}} onTouchEnd={e=>{const dx=e.changedTouches[0].clientX-wheelTouch.current;if(Math.abs(dx)>25)setWheelIndex(i=>(i+(dx<0?1:-1)+wheelCars.length)%wheelCars.length);}} onWheel={e=>setWheelIndex(i=>(i+(e.deltaY>0?1:-1)+wheelCars.length)%wheelCars.length)}><button type="button" onClick={()=>setWheelIndex(i=>(i-1+wheelCars.length)%wheelCars.length)}>‹</button>{[-2,-1,0,1,2].map((offset)=>wheelCars[(wheelIndex+offset+wheelCars.length)%wheelCars.length]).map((car,i)=><button key={car.id} type="button" aria-pressed={garage.modelKey===car.id} onMouseEnter={()=>setCarPreviewId(car.id)} onFocus={()=>{if(!window.matchMedia('(hover: none)').matches)setCarPreviewId(car.id);}} onBlur={()=>setCarPreviewId(null)} onClick={e=>{if(e.detail!==0 && window.matchMedia('(hover: none)').matches && carPreviewId!==car.id){setCarPreviewId(car.id);return;} const request=++carSelectionRequest.current;setCarPreviewId(null);void prepareSuppliedCar(car.id).then(ok=>{if(ok && request===carSelectionRequest.current)updateGarage({modelKey:car.id,paintIdx:car.defaultPaintIdx,spoiler:'none',kit:'stock'});});}} style={{flex:'0 1 105px',minWidth:0,transform:`translateY(${(2-Math.abs(i-2))*12}px) scale(${1-Math.abs(i-2)*.13})`,transition:'transform .2s',background:'#111c29',color:'white',border:garage.modelKey===car.id?'2px solid #38bdf8':'1px solid #405065',borderRadius:8,padding:4,fontSize:10}}><img src={UPLOADED_CAR_IMAGES[car.id]} alt="" style={{width:"100%",height:53,objectFit:'cover',borderRadius:4}}/>{car.label}</button>)}<button type="button" onClick={()=>setWheelIndex(i=>(i+1)%wheelCars.length)}>›</button></div>
+          {!routeReady && garageVisited && <div style={{position:'absolute',top:12,left:'50%',transform:'translateX(-50%)',width:'min(76vw,850px)',zIndex:80,pointerEvents:'auto',touchAction:'pan-y'}} onMouseLeave={()=>setCarPreviewId(null)}>
+            <div style={{display:'flex',gap:5,justifyContent:'center',alignItems:'flex-start',padding:5,height:105}} aria-label="Sélection des véhicules" onTouchStart={e=>{wheelTouch.current=e.touches[0].clientX;}} onTouchEnd={e=>{const dx=e.changedTouches[0].clientX-wheelTouch.current;if(Math.abs(dx)>25)setWheelIndex(i=>(i+(dx<0?1:-1)+wheelCars.length)%wheelCars.length);}} onWheel={e=>{e.stopPropagation();setWheelIndex(i=>(i+((e.deltaY||e.deltaX)>0?1:-1)+wheelCars.length)%wheelCars.length);}}><button type="button" onClick={()=>setWheelIndex(i=>(i-1+wheelCars.length)%wheelCars.length)}>‹</button>{[-2,-1,0,1,2].map((offset)=>wheelCars[(wheelIndex+offset+wheelCars.length)%wheelCars.length]).map((car,i)=><button key={car.id} type="button" aria-pressed={garage.modelKey===car.id} onMouseEnter={()=>setCarPreviewId(car.id)} onFocus={()=>{if(!window.matchMedia('(hover: none)').matches)setCarPreviewId(car.id);}} onBlur={()=>setCarPreviewId(null)} onClick={e=>{if(e.detail!==0 && window.matchMedia('(hover: none)').matches && carPreviewId!==car.id){setCarPreviewId(car.id);return;} setWheelIndex(wheelCars.findIndex(c=>c.id===car.id));const request=++carSelectionRequest.current;setCarPreviewId(null);void prepareSuppliedCar(car.id).then(ok=>{if(ok && request===carSelectionRequest.current)updateGarage({modelKey:car.id,paintIdx:car.defaultPaintIdx,spoiler:'none',kit:'stock'});});}} style={{flex:'0 1 105px',minWidth:0,transform:`translateY(${(2-Math.abs(i-2))*12}px) scale(${1-Math.abs(i-2)*.13})`,transition:'transform .2s',background:'#111c29',color:'white',border:garage.modelKey===car.id?'2px solid #38bdf8':'1px solid #405065',borderRadius:8,padding:4,fontSize:10}}><img src={UPLOADED_CAR_IMAGES[car.id]} alt="" style={{width:"100%",height:53,objectFit:'cover',borderRadius:4}}/>{car.label}</button>)}<button type="button" onClick={()=>setWheelIndex(i=>(i+1)%wheelCars.length)}>›</button></div>
             <div aria-hidden={!carPreview} style={{position:'absolute',top:'100%',left:'50%',transform:`translateX(-50%) scale(${carPreview?1:.94})`,opacity:carPreview?1:0,transition:'opacity 160ms ease, transform 160ms ease',pointerEvents:'none',width:'min(300px,65vw)',background:'#101a27',border:'1px solid #38bdf8',borderRadius:10,padding:7,color:'white',textAlign:'center',boxShadow:'0 8px 24px #0009'}}>{carPreview && <><img src={UPLOADED_CAR_IMAGES[carPreview.id]} alt={carPreview.label} style={{width:'100%',height:'auto',maxHeight:'24vh',objectFit:'contain',borderRadius:6}}/><div style={{fontSize:13,fontWeight:700}}>{carPreview.label}</div></>}</div>
           </div>}
           <nav className="buzz-garage-icons" aria-label="Garage">
@@ -3591,7 +3551,7 @@ export function RacingGame({
 
       {/* ULTRA-CLEAN CORNER HUD (no bulky top banner — unobstructed circuit & realistic pedals!) */}
       <div className="race-min-hud-tl">
-        <div className="race-min-pill">
+        <div className="race-min-pill" style={hud.isOpenCity ? {display:"none"} : undefined}>
           {hud.isOpenCity ? (
             <span>{hud.cityName} · <b>LIBRE</b></span>
           ) : (
