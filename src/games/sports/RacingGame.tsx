@@ -474,6 +474,11 @@ interface RaceHudSnapshot {
   manualMode: boolean;
 }
 
+function WorkshopCarousel({children}: {children: React.ReactNode}) {
+  const rail = useRef<HTMLDivElement>(null);
+  return <div className="buzz-parts-carousel"><button type="button" aria-label="Précédent" onClick={()=>rail.current?.scrollBy({left:-110,behavior:'smooth'})}>‹</button><div className="buzz-parts-rail" ref={rail}>{children}</div><button type="button" aria-label="Suivant" onClick={()=>rail.current?.scrollBy({left:110,behavior:'smooth'})}>›</button></div>;
+}
+
 export function RacingGame({
   level,
   paused,
@@ -499,6 +504,7 @@ export function RacingGame({
   useEffect(() => { if (phase !== "garage") setGarageDeparting(false); }, [phase]);
   const [hubStep, setHubStep] = useState<'mode' | 'city' | 'track' | 'setup'>('mode');
   const [freeChoice, setFreeChoice] = useState(false);
+  const [styleCategory, setStyleCategory] = useState('');
   const [tab, setTab] = useState<'cars' | 'style' | 'workshop' | 'race' | 'multi'>('cars');
   const [selectedLevel, setSelectedLevel] = useState<number>(() => {
     if (typeof window !== 'undefined') {
@@ -570,6 +576,7 @@ export function RacingGame({
   steerModeRef.current = steerMode;
   const [gyroReady, setGyroReady] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
+  const styleBaseline = useRef<GarageConfig | null>(null);
   const [showroomOpen, setShowroomOpen] = useState(false);
   const [camView, setCamView] = useState<CamView>(0);
   const [localMuted, setLocalMuted] = useState(muted);
@@ -898,10 +905,25 @@ export function RacingGame({
   const updateGarage = useCallback((patch: Partial<GarageConfig>) => {
     setGarage((prev) => {
       const next = { ...prev, ...patch };
-      saveGarageConfig(next);
+      if (!styleBaseline.current) saveGarageConfig(next);
       return next;
     });
   }, []);
+
+  const finishStyle = (accept: boolean) => {
+    const baseline = styleBaseline.current;
+    if (baseline) {
+      const next = accept ? garage : baseline;
+      styleBaseline.current = null;
+      setGarage(next);
+      saveGarageConfig(next);
+    }
+    setPanelOpen(false);
+  };
+  const openStyle = () => {
+    if (!styleBaseline.current) styleBaseline.current = {...garage};
+    setTab('style'); setPanelOpen(true);
+  };
 
   const updateMeta = useCallback((patch: Partial<RacingMetaSettings>) => {
     setMeta((prev) => {
@@ -1134,7 +1156,7 @@ export function RacingGame({
           finish: cfg.finish,
           rimStyle: cfg.rimStyle,
           tint: cfg.glassTint,
-          neon: 0,
+          neon: cfg.neonHex,
           engineBlock: cfg.engineBlock,
           turbo: cfg.turbo,
           airFilter: cfg.airFilter,
@@ -2600,10 +2622,10 @@ export function RacingGame({
       <div className={`race-garage-shell buzz-premium-garage${panelOpen && liftReady ? '' : ' panel-hidden'}`}>
         {panelOpen && liftReady && !garageDeparting && (
         <aside className="race-garage-panel">
-          <button type="button" className="buzz-close-panel" onClick={() => setPanelOpen(false)}>✕ Fermer</button>
+          <button type="button" className="buzz-close-panel" onClick={() => finishStyle(false)}>✕ Fermer</button>
           <nav className="buzz-mini-tabs" aria-label="Personnalisation">
-            <button type="button" title="Carrosserie" aria-label="Carrosserie" aria-pressed={tab==='style'} onClick={()=>setTab('style')}>🎨</button>
-            <button type="button" title="Mécanique" aria-label="Mécanique" aria-pressed={tab==='workshop'} onClick={()=>setTab('workshop')}>🔧</button>
+            <button type="button" title="Carrosserie" aria-label="Carrosserie" aria-pressed={tab==='style'} onClick={openStyle}>🎨</button>
+            <button type="button" title="Mécanique" aria-label="Mécanique" aria-pressed={tab==='workshop'} onClick={()=>{if(styleBaseline.current){saveGarageConfig(garage);styleBaseline.current=null;}setTab('workshop');}}>🔧</button>
           </nav>
           <div className="ws-scroll">
             {tab === 'cars' && (
@@ -2681,10 +2703,11 @@ export function RacingGame({
               </>
             )}
 
-            {tab === 'style' && (
-              <>
-                <details className="ws-field buzz-part"><summary><span>🚘</span> Pare-choc avant</summary>
-                  <div className="ws-grid-2">
+            {tab === 'style' && (<>
+<WorkshopCarousel><button type="button" className="buzz-category-card" aria-pressed={styleCategory.startsWith("Carrosserie:")} onClick={()=>setStyleCategory("Carrosserie:")}><span>🚘</span>Carrosserie</button><button type="button" className="buzz-category-card" aria-pressed={styleCategory.startsWith("Décorations:")} onClick={()=>setStyleCategory("Décorations:")}><span>✨</span>Décorations</button><button type="button" className="buzz-category-card" aria-pressed={styleCategory.startsWith("Jantes et pneus:")} onClick={()=>setStyleCategory("Jantes et pneus:")}><span>🛞</span>Jantes et pneus</button><button type="button" className="buzz-category-card" aria-pressed={styleCategory.startsWith("Peinture:")} onClick={()=>setStyleCategory("Peinture:")}><span>🎨</span>Peinture</button><button type="button" className="buzz-category-card" onClick={()=>setStyleCategory("Néons:")}><span>💡</span>Néons</button></WorkshopCarousel>
+{styleCategory==="Néons:" && <WorkshopCarousel>{[0,0x00aaff,0xff0044,0x00ff88,0x9933ff,0xffffff].map(hex=><button key={hex} type="button" className={`ws-choice${garage.neonHex===hex?" active":""}`} onClick={()=>updateGarage({neonHex:hex})}><span style={{display:"block",height:20,background:hex?`#${hex.toString(16).padStart(6,"0")}`:"#222"}}/>{hex?"Néon":"Éteint"}</button>)}</WorkshopCarousel>}
+{styleCategory.startsWith("Carrosserie:") && (<> <WorkshopCarousel><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Carrosserie:0"} onClick={()=>setStyleCategory("Carrosserie:0")}><span>🚘</span>Pare-choc avant</button><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Carrosserie:1"} onClick={()=>setStyleCategory("Carrosserie:1")}><span>🚘</span>Pare-choc arrière</button><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Carrosserie:2"} onClick={()=>setStyleCategory("Carrosserie:2")}><span>🪞</span>Rétroviseurs</button><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Carrosserie:3"} onClick={()=>setStyleCategory("Carrosserie:3")}><span>🏎️</span>Kit carrosserie</button><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Carrosserie:4"} onClick={()=>setStyleCategory("Carrosserie:4")}><span>🏁</span>Aileron arrière</button></WorkshopCarousel>{styleCategory==="Carrosserie:0" && (<div className="buzz-part-options"><strong>Pare-choc avant</strong>
+                  <WorkshopCarousel>
                     {([
                       { id: 'stock', label: 'Origine' },
                       { id: 'sport', label: 'Sport Aero' },
@@ -2700,11 +2723,9 @@ export function RacingGame({
                         {b.label}
                       </button>
                     ))}
-                  </div>
-                </details>
-
-                <details className="ws-field buzz-part"><summary><span>🚘</span> Pare-choc arrière</summary>
-                  <div className="ws-grid-2">
+                  </WorkshopCarousel>
+                </div>)}{styleCategory==="Carrosserie:1" && (<div className="buzz-part-options"><strong>Pare-choc arrière</strong>
+                  <WorkshopCarousel>
                     {([
                       { id: 'stock', label: 'Origine' },
                       { id: 'sport', label: 'Diffuseur Sport' },
@@ -2720,11 +2741,9 @@ export function RacingGame({
                         {b.label}
                       </button>
                     ))}
-                  </div>
-                </details>
-
-                <details className="ws-field buzz-part"><summary><span>🪞</span> Rétroviseurs</summary>
-                  <div className="ws-grid-2">
+                  </WorkshopCarousel>
+                </div>)}{styleCategory==="Carrosserie:2" && (<div className="buzz-part-options"><strong>Rétroviseurs</strong>
+                  <WorkshopCarousel>
                     {([
                       { id: 'stock', label: 'Origine' },
                       { id: 'carbon', label: 'Carbone GT' },
@@ -2740,11 +2759,9 @@ export function RacingGame({
                         {m.label}
                       </button>
                     ))}
-                  </div>
-                </details>
-
-                <details className="ws-field buzz-part"><summary><span>🏎️</span> Kit carrosserie</summary>
-                  <div className="ws-grid-3">
+                  </WorkshopCarousel>
+                </div>)}{styleCategory==="Carrosserie:3" && (<div className="buzz-part-options"><strong>Kit carrosserie</strong>
+                  <WorkshopCarousel>
                     {(['stock', 'track', 'wide'] as BodyKit[]).map((k) => (
                       <button
                         key={k}
@@ -2755,11 +2772,9 @@ export function RacingGame({
                         {k === 'stock' ? 'Série' : k === 'track' ? 'Track' : 'Large'}
                       </button>
                     ))}
-                  </div>
-                </details>
-
-                <details className="ws-field buzz-part"><summary><span>🏁</span> Aileron arrière</summary>
-                  <div className="ws-grid-3">
+                  </WorkshopCarousel>
+                </div>)}{styleCategory==="Carrosserie:4" && (<div className="buzz-part-options"><strong>Aileron arrière</strong>
+                  <WorkshopCarousel>
                     {(['none', 'sport', 'gt'] as const).map((sp) => (
                       <button
                         key={sp}
@@ -2770,11 +2785,10 @@ export function RacingGame({
                         {sp === 'none' ? 'Aucun' : sp === 'sport' ? 'Sport' : 'GT Wing'}
                       </button>
                     ))}
-                  </div>
-                </details>
-
-                <details className="ws-field buzz-part"><summary><span>✨</span> Autocollants & Déco</summary>
-                  <div className="ws-grid-3">
+                  </WorkshopCarousel>
+                </div>)}</>) }
+{styleCategory.startsWith("Décorations:") && (<> <WorkshopCarousel><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Décorations:5"} onClick={()=>setStyleCategory("Décorations:5")}><span>✨</span>Autocollants & Déco</button></WorkshopCarousel>{styleCategory==="Décorations:5" && (<div className="buzz-part-options"><strong>Autocollants & Déco</strong>
+                  <WorkshopCarousel>
                     {LIVERIES.map((liv) => (
                       <button
                         key={liv.id}
@@ -2786,22 +2800,10 @@ export function RacingGame({
                         {liv.label}
                       </button>
                     ))}
-                  </div>
-                </details>
-
-                <FinishPicker value={garage.finish} onChange={(finish) => updateGarage({ finish })} />
-                <ColorSamples
-                  label="Peinture carrosserie"
-                  options={PAINT_PALETTE}
-                  value={paintHex}
-                  onChange={(hex) => {
-                    const idx = PAINT_PALETTE.findIndex((p) => p.hex === hex);
-                    if (idx >= 0) updateGarage({ paintIdx: idx });
-                  }}
-                />
-                <RimPicker value={garage.rimStyle} onChange={(rimStyle) => updateGarage({ rimStyle })} />
-                <details className="ws-field buzz-part"><summary><span>🛞</span> Taille des roues</summary>
-                  <div className="ws-grid-2">
+                  </WorkshopCarousel>
+                </div>)}</>) }
+{styleCategory.startsWith("Jantes et pneus:") && (<> <WorkshopCarousel><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Jantes et pneus:6"} onClick={()=>setStyleCategory("Jantes et pneus:6")}><span>🛞</span>Taille des roues</button><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Jantes et pneus:7"} onClick={()=>setStyleCategory("Jantes et pneus:7")}><span>🛞</span>Largeur des pneus</button><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Jantes et pneus:9"} onClick={()=>setStyleCategory("Jantes et pneus:9")}><span>🛞</span>Jantes</button></WorkshopCarousel>{styleCategory==="Jantes et pneus:6" && (<div className="buzz-part-options"><strong>Taille des roues</strong>
+                  <WorkshopCarousel>
                     {[
                       { label: '17" Compact', val: 0.88 },
                       { label: '19" Origine', val: 1.0 },
@@ -2817,10 +2819,9 @@ export function RacingGame({
                         {opt.label}
                       </button>
                     ))}
-                  </div>
-                </details>
-                <details className="ws-field buzz-part"><summary><span>🛞</span> Largeur des pneus</summary>
-                  <div className="ws-grid-2">
+                  </WorkshopCarousel>
+                </div>)}{styleCategory==="Jantes et pneus:7" && (<div className="buzz-part-options"><strong>Largeur des pneus</strong>
+                  <WorkshopCarousel>
                     {[
                       { label: 'Étroits', val: 0.82 },
                       { label: 'Sport', val: 1.0 },
@@ -2836,9 +2837,20 @@ export function RacingGame({
                         {opt.label}
                       </button>
                     ))}
-                  </div>
-                </details>
+                  </WorkshopCarousel>
+                </div>)}{styleCategory==="Jantes et pneus:9" && (<div className="buzz-part-options"><strong>Jantes</strong>                <RimPicker value={garage.rimStyle} onChange={(rimStyle) => updateGarage({ rimStyle })} />
+</div>)}</>) }
+{styleCategory.startsWith("Peinture:") && (<> <WorkshopCarousel><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Peinture:8"} onClick={()=>setStyleCategory("Peinture:8")}><span>🎨</span>Peinture</button><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Peinture:10"} onClick={()=>setStyleCategory("Peinture:10")}><span>✨</span>Couleurs et vitres</button></WorkshopCarousel>{styleCategory==="Peinture:8" && (<div className="buzz-part-options"><strong>Peinture</strong>                <FinishPicker value={garage.finish} onChange={(finish) => updateGarage({ finish })} />
                 <ColorSamples
+                  label="Peinture carrosserie"
+                  options={PAINT_PALETTE}
+                  value={paintHex}
+                  onChange={(hex) => {
+                    const idx = PAINT_PALETTE.findIndex((p) => p.hex === hex);
+                    if (idx >= 0) updateGarage({ paintIdx: idx });
+                  }}
+                />
+</div>)}{styleCategory==="Peinture:10" && (<div className="buzz-part-options"><strong>Couleurs et vitres</strong>                <ColorSamples
                   label="Couleur des jantes"
                   options={RIM_PALETTE}
                   value={rimHex}
@@ -2857,8 +2869,8 @@ export function RacingGame({
                     if (idx >= 0) updateGarage({ flameIdx: idx });
                   }}
                 />
-              </>
-            )}
+</div>)}</>) }
+</>)}
 
             {tab === 'workshop' && (
               <>
@@ -3439,7 +3451,7 @@ export function RacingGame({
           </div>
 
           <div className="ws-panel-footer">
-            <button
+            {tab === "style" ? <div className="buzz-preview-actions"><button type="button" onClick={()=>finishStyle(false)}>Annuler</button><button type="button" onClick={()=>finishStyle(true)}>Valider</button></div> : <button
               type="button"
               className="ws-launch-btn"
               onClick={() => {
@@ -3448,7 +3460,7 @@ export function RacingGame({
               }}
             >
               {routeReady ? "Lancer la course solo" : "Choisir ma course →"}
-            </button>
+            </button>}
           </div>
         </aside>
         )}
@@ -3461,7 +3473,7 @@ export function RacingGame({
             finish={garage.finish}
             rimStyle={garage.rimStyle}
             glassTint={garage.glassTint}
-            neonHex={0}
+            neonHex={garage.neonHex}
             kit={garage.kit}
             spoiler={garage.spoiler}
             doorOpen={doorOpen}
@@ -3490,7 +3502,7 @@ export function RacingGame({
             <div aria-hidden={!carPreview} style={{position:'absolute',top:'100%',left:'50%',transform:`translateX(-50%) scale(${carPreview?1:.94})`,opacity:carPreview?1:0,transition:'opacity 160ms ease, transform 160ms ease',pointerEvents:'none',width:'min(300px,65vw)',background:'#101a27',border:'1px solid #38bdf8',borderRadius:10,padding:7,color:'white',textAlign:'center',boxShadow:'0 8px 24px #0009'}}>{carPreview && <><img src={UPLOADED_CAR_IMAGES[carPreview.id]} alt={carPreview.label} style={{width:'100%',height:'auto',maxHeight:'24vh',objectFit:'contain',borderRadius:6}}/><div style={{fontSize:13,fontWeight:700}}>{carPreview.label}</div></>}</div>
           </div>}
           <nav className="buzz-garage-icons" aria-label="Garage">
-            {([{id:'cars',icon:'🚘',label:'Voitures'},{id:'style',icon:'🎨',label:'Style'},{id:'workshop',icon:'🔧',label:'Atelier'},{id:'race',icon:'⚙',label:'Réglages'},{id:'multi',icon:'♟',label:'Multi'}] as const).filter(item => !routeReady ? false : liftReady && !garageDeparting && (item.id === 'style' || item.id === 'workshop')).map(item => <button key={item.id} type="button" title={item.label} aria-label={item.label} aria-pressed={panelOpen && tab === item.id} onClick={() => {if(item.id === 'cars'){setShowroomOpen(true);return;} setPanelOpen(!(panelOpen && tab === item.id));setTab(item.id);}}>{item.icon}</button>)}
+            {([{id:'cars',icon:'🚘',label:'Voitures'},{id:'style',icon:'🎨',label:'Style'},{id:'workshop',icon:'🔧',label:'Atelier'},{id:'race',icon:'⚙',label:'Réglages'},{id:'multi',icon:'♟',label:'Multi'}] as const).filter(item => !routeReady ? false : liftReady && !garageDeparting && (item.id === 'style' || item.id === 'workshop')).map(item => <button key={item.id} type="button" title={item.label} aria-label={item.label} aria-pressed={panelOpen && tab === item.id} onClick={() => {if(item.id === 'cars'){setShowroomOpen(true);return;} if(item.id==='style'){if(panelOpen && tab==='style')finishStyle(false);else openStyle();return;} if(styleBaseline.current){saveGarageConfig(garage);styleBaseline.current=null;}setPanelOpen(!(panelOpen && tab === item.id));setTab(item.id);}}>{item.icon}</button>)}
           </nav>
           <div style={{position:'absolute',bottom:12,right:12,zIndex:50}}>
             {!panelOpen && (!routeReady || liftReady) && !garageDeparting && (

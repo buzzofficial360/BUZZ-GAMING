@@ -1957,3 +1957,6 @@
 
 .buzz-step-nav .hub-btn-secondary{min-height:28px;padding:4px 10px;font-size:12px}
 body:has(.hub-shell) button[aria-label="Retour au catalogue"]{display:none!important}
+.buzz-parts-carousel{display:flex;align-items:center;gap:4px;margin:8px 0;min-width:0}.buzz-parts-carousel>button{flex:0 0 24px;height:42px;border:1px solid #405065;background:#142438;color:white;border-radius:6px;font-size:23px}.buzz-parts-rail{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;min-width:0;flex:1;padding:4px 0}.buzz-parts-rail::-webkit-scrollbar{display:none}.buzz-parts-rail>button{flex:0 0 88px;min-height:65px;white-space:normal;scroll-snap-align:start}.buzz-category-card{background:#152235;color:#fff;border:1px solid #405065;border-radius:8px;font-size:11px;padding:5px}.buzz-category-card span{display:block;font-size:23px}.buzz-category-card[aria-pressed=true]{border-color:#38bdf8;background:#18384b}.buzz-part-options{padding:5px;color:#e5edf8;font-size:12px}
+
+.buzz-preview-actions{display:flex;gap:8px}.buzz-preview-actions button{flex:1;padding:10px;border:1px solid #45627c;border-radius:8px;background:#172534;color:white;cursor:pointer}.buzz-preview-actions button:last-child{background:#087eae}

@@ -1241,11 +1241,11 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
         const rise=THREE.MathUtils.smoothstep(workshopTime,4.2,6);
         const align=THREE.MathUtils.smoothstep(workshopTime,0,0.8);
         st.carAnchor.position.set(0,0.045+0.075*u+rise*0.9,13*u);
-        st.carAnchor.rotation.y=carYaw*(1-align);
+        st.carAnchor.rotation.y=workshopTime>=6 ? carYaw : carYaw*(1-align);
         liftDeck.position.y=rise*0.9;
 
         if(u>0 && u<1) for(const wheel of st.carObj?.wheels ?? []) wheel.pivot.rotation.x+=dt*5;
-        camera.position.set(3.2*u,2.5+rise*0.5,13*u+6*(1-u)-5*u);camera.lookAt(0,1.1+rise,13*u);
+        if(workshopTime>=6){camera.position.set(distance*0.48,1.6+Math.sin(pitch)*distance,13-Math.cos(pitch)*distance*0.85);}else{camera.position.set(3.2*u,2.5+rise*0.5,13*u+6*(1-u)-5*u);}camera.lookAt(0,1.1+rise,13*u);
       } else if(st.carAnchor) {st.carAnchor.position.set(0,0.045,0);}
       renderer.render(scene, camera);
       if (leaving && departureTime >= 5 && !departureSent) {
@@ -1284,6 +1284,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       hasMountedRef.current = true;
       return;
     }
+    if(isSuppliedCarReady(props.modelKey)){st.rebuildCar('none');return;}
     let cancelled=false; void prepareSuppliedCar(props.modelKey).then(ok=>{if(!cancelled && ok) st.rebuildCar('none');}); return ()=>{cancelled=true;};
   }, [
     props.modelKey,
