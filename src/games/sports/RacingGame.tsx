@@ -1073,7 +1073,7 @@ export function RacingGame({
       if (raw && raw.length >= 4) {
         const points = raw.filter((p,i) => i === 0 || Math.hypot(p[0]-raw[i-1][0],p[2]-raw[i-1][2]) > .05);
         if (points.length > 4 && Math.hypot(points[0][0]-points[points.length-1][0],points[0][2]-points[points.length-1][2]) < .05) points.pop();
-        if (points.length >= 4) spec = {...spec, points, name: cityRoutes[index]?.name ?? spec.name, hasBuildings: true, roadWidth: 9, circuitStyle: 'city_gp'};
+        if (points.length >= 4) spec = {...spec, nativeAsset: undefined, hasSea: false, sandIntensity: 0, points, name: cityRoutes[index]?.name ?? spec.name, hasBuildings: true, roadWidth: 9, circuitStyle: 'city_gp'};
       }
     }
     const isMp = mpRaceActiveRef.current && !!mpRoomRef.current;
@@ -1610,8 +1610,11 @@ export function RacingGame({
 
     let lastHudPush = 0;
     let brakeHoldSec = 0;
-    const camPos = new THREE.Vector3();
-    const camTarget = new THREE.Vector3();
+    const camPos = playerPos.clone().add(new THREE.Vector3(-Math.sin(heading)*7,2.6,-Math.cos(heading)*7));
+    const camTarget = playerPos.clone().add(new THREE.Vector3(Math.sin(heading)*6,1.1,Math.cos(heading)*6));
+    ctx.camera.position.copy(camPos); ctx.camera.lookAt(camTarget);
+    playerCar.root.position.copy(playerPos); playerCar.root.rotation.y=heading;
+    let osmSpawnApplied=false;
     const desiredCamPos = new THREE.Vector3();
     const desiredCamTarget = new THREE.Vector3();
     const tmpVec = new THREE.Vector3();
@@ -1700,6 +1703,14 @@ export function RacingGame({
         return;
       }
 
+      if(openCity?.osmSpawn && !osmSpawnApplied){
+        const spawn=openCity.osmSpawn; osmSpawnApplied=true;
+        playerPos.set(spawn.x,.08,spawn.z); heading=spawn.heading; vx=0; vz=0; airV=0;
+        prevPlayerPos.copy(playerPos); playerCar.root.position.copy(playerPos); playerCar.root.rotation.y=heading;
+        camPos.copy(playerPos).add(new THREE.Vector3(-Math.sin(heading)*7,2.6,-Math.cos(heading)*7));
+        camTarget.copy(playerPos).add(new THREE.Vector3(Math.sin(heading)*6,1.1,Math.cos(heading)*6));
+        ctx.camera.position.copy(camPos);ctx.camera.lookAt(camTarget);
+      }
       const inp = inputsRef.current;
       const ctrl = controlsRef.current;
       const isManual = ctrl.transmission === 'manual';
@@ -2287,6 +2298,11 @@ export function RacingGame({
 
       ctx.camera.fov = THREE.MathUtils.lerp(ctx.camera.fov, nosActive ? 88 : 66 + Math.min(16, speedKmh * 0.065), Math.min(1, dt * 6));
       ctx.camera.updateProjectionMatrix();
+      if(openCity && view<2){
+        const blocked=(x:number,z:number)=>openCity.buildingBoxes.some(b=>x>b.minX-.25&&x<b.maxX+.25&&z>b.minZ-.25&&z<b.maxZ+.25);
+        for(let i=0;i<12&&blocked(camPos.x,camPos.z);i++)camPos.lerp(new THREE.Vector3(playerPos.x,playerPos.y+3,playerPos.z),.25);
+        if(blocked(ctx.camera.position.x,ctx.camera.position.z))ctx.camera.position.copy(camPos);
+      }
       ctx.camera.position.lerp(camPos,1-Math.exp(-dt*12));
       ctx.camera.lookAt(camTarget);
 
@@ -3575,14 +3591,6 @@ export function RacingGame({
         <button
           type="button"
           className="race-min-icon-btn"
-          aria-label="Pause"
-          onClick={() => setLocalPaused((p) => !p)}
-        >
-          ⏸
-        </button>
-        <button
-          type="button"
-          className="race-min-icon-btn"
           aria-label="Caméra"
           onClick={() => setCamView((prev) => ((prev + 1) % 4) as CamView)}
         >
@@ -3606,8 +3614,9 @@ export function RacingGame({
           </div>
           <div className="race-nos-lbl">NOS {Math.round(hud.nos)}%</div>
         </div>
+      </div>
         {hud.svgPath && (
-          <div className="race-tiny-map">
+          <div className="race-tiny-map" style={{position:"absolute",left:12,bottom:64,top:"auto",right:"auto",width:"clamp(112px, 16vw, 155px)",height:"clamp(112px, 16vw, 155px)",zIndex:12,pointerEvents:"none"}}>
             <svg viewBox="0 0 100 100" className="w-full h-full">
               <path d={hud.svgPath} fill="none" stroke="rgba(255,255,255,0.45)" strokeWidth={hud.isOpenCity ? 0.65 : 5.5} strokeLinejoin="round" />
               {hud.rivalMaps.map(([rx, ry], i) => (
@@ -3617,7 +3626,6 @@ export function RacingGame({
             </svg>
           </div>
         )}
-      </div>
 
       {/* Live Drift Combo Badge (appears ONLY while actively drifting!) */}
       {hud.driftCombo > 15 && (
