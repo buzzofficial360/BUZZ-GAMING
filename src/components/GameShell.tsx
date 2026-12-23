@@ -54,6 +54,7 @@ export function GameShell({
   onExit,
   children,
 }: GameShellProps) {
+  const isRacing = game.id === 'racing';
   const [showTutorial, setShowTutorial] = useState(false);
   const [showLevels, setShowLevels] = useState(false);
 
@@ -86,7 +87,7 @@ export function GameShell({
       <div className="absolute inset-0 z-0">{children}</div>
 
       {/* Top-Left ultra-compact HUD strip (solid rgba, NO backdrop-filter over WebGL) */}
-      <div className="pointer-events-none absolute top-2 left-2 sm:top-2.5 sm:left-3 z-20 flex flex-wrap items-center gap-1.5 max-w-[66vw]">
+      <div style={isRacing ? {display:"none"} : undefined} className="pointer-events-none absolute top-2 left-2 sm:top-2.5 sm:left-3 z-20 flex flex-wrap items-center gap-1.5 max-w-[66vw]">
         <div className="rounded-lg bg-[#08101d]/68 border border-white/12 px-2.5 py-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] leading-tight tabular-nums shadow">
           <span className="inline-flex items-center gap-1 font-display font-semibold text-white whitespace-nowrap">
             <BuzzBoltIcon className="w-3 h-3 shrink-0" />
@@ -130,13 +131,14 @@ export function GameShell({
       </div>
 
       {/* Top-Right compact utility icons */}
-      <div className="absolute top-2 right-2 sm:top-2.5 sm:right-3 z-20 flex items-center gap-1">
+      <div style={isRacing ? {top:"auto",bottom:12,right:"50%",transform:"translateX(50%)"} : undefined} className="absolute top-2 right-2 sm:top-2.5 sm:right-3 z-20 flex items-center gap-1">
         <button
           type="button"
           onClick={() => {
             buzzAudio.click();
             setShowLevels(true);
           }}
+          style={isRacing ? {display:"none"} : undefined}
           title="Choisir un niveau (1 à 100)"
           className="h-8 px-2 rounded-lg bg-[#08101d]/68 hover:bg-[#13223b]/90 border border-white/12 text-[11px] font-medium text-white/90 flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
         >
@@ -149,6 +151,7 @@ export function GameShell({
             buzzAudio.click();
             setShowTutorial(true);
           }}
+          style={isRacing ? {display:"none"} : undefined}
           title="Tutoriel rapide"
           className="w-8 h-8 rounded-lg bg-[#08101d]/68 hover:bg-[#13223b]/90 border border-white/12 text-white flex items-center justify-center transition-colors cursor-pointer"
           aria-label="Tutoriel"
@@ -193,7 +196,7 @@ export function GameShell({
       </button>
 
       {/* Top-center minimal transient status hint */}
-      {hud.statusText && (
+      {!isRacing && hud.statusText && (
         <div className="pointer-events-none absolute top-11 sm:top-11 left-1/2 -translate-x-1/2 z-20 rounded-md bg-[#08101d]/72 border border-sky-400/25 px-3 py-0.5 text-[11px] font-medium text-sky-100 whitespace-nowrap">
           {hud.statusText}
         </div>
