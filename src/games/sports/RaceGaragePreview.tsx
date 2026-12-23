@@ -1029,26 +1029,9 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
 
     const lift = new THREE.Group();
     const liftDeck = new THREE.Group();
-    const steel = new THREE.MeshStandardMaterial({color:0xc2cbd4,metalness:1,roughness:0.28,envMapIntensity:2.5});
-    const darkSteel = new THREE.MeshStandardMaterial({color:0x68737e,metalness:0.95,roughness:0.24,envMapIntensity:2.2});
-    const yellow = new THREE.MeshStandardMaterial({color:0xe6b52c,roughness:0.6});
-    const part = (parent:THREE.Group,w:number,h:number,d:number,x:number,y:number,z:number,mat:THREE.Material) => {const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);parent.add(m);return m;};
-    part(lift,3.35,0.04,6.1,0,0.02,0,darkSteel);
-    part(liftDeck,3.15,0.10,5.8,0,0.07,0,steel);
-    for(const x of [-1.52,1.52]) part(liftDeck,0.08,0.012,5.8,x,0.126,0,yellow);
-    const tread = new THREE.InstancedMesh(new THREE.BoxGeometry(0.13,0.008,0.035),darkSteel, 24*12);
-    const tm = new THREE.Matrix4(); let ti=0;
-    for(let i=0;i<24;i++)for(let j=0;j<12;j++){tm.makeRotationY((i+j)%2?0.65:-0.65);tm.setPosition(-1.32+j*0.24,0.124,-2.65+i*0.23);tread.setMatrixAt(ti++,tm);}
-    liftDeck.add(tread);
-    for(const x of [-1.45,1.45]) for(let j=0;j<14;j++){const bolt=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,0.018,6),darkSteel);bolt.position.set(x,0.137,-2.65+j*0.4);liftDeck.add(bolt);}
-    const chrome=new THREE.MeshStandardMaterial({color:0xe6edf5,metalness:1,roughness:0.09,envMapIntensity:2.5});
-    for(const z of [-3.15,3.15]) {const ramp=part(lift,3.15,0.055,0.55,0,0.065,z,steel);ramp.rotation.x=z<0?-0.19:0.19;}
-    const arms:THREE.Mesh[]=[]; const rams:THREE.Mesh[]=[];
-    for(const x of [-1.02,1.02]){for(let i=0;i<2;i++)arms.push(part(lift,0.17,1,0.16,x+(i?0.11:-0.11),0,0,darkSteel));rams.push(new THREE.Mesh(new THREE.CylinderGeometry(0.075,0.075,1,12),chrome));lift.add(rams[rams.length-1]);}
-    const axis=new THREE.Vector3(0,1,0);
-    const link=(m:THREE.Mesh,x:number,y1:number,z1:number,y2:number,z2:number)=>{const v=new THREE.Vector3(0,y2-y1,z2-z1);m.position.set(x,(y1+y2)/2,(z1+z2)/2);m.quaternion.setFromUnitVectors(axis,v.clone().normalize());m.scale.y=v.length();};
-    const setLiftHeight=(h:number)=>{liftDeck.position.y=h;const span=Math.sqrt(Math.max(0.2,2.4*2.4-(h+0.07)**2))/2;for(let i=0;i<2;i++){const x=i?1.02:-1.02;link(arms[i*2],x-0.11,0.035,-span,h+0.07,span);link(arms[i*2+1],x+0.11,0.035,span,h+0.07,-span);link(rams[i],x,0.04,-span*0.8,h+0.055,0.15);}};
-    setLiftHeight(0);lift.add(liftDeck);lift.position.set(0,0,13);scene.add(lift);
+    for(const source of [plinth,plinthRing,ledRing]) liftDeck.add(source.clone());
+    lift.add(liftDeck); lift.add(spill.clone()); lift.position.set(0,0,13);scene.add(lift);
+    for(let i=0;i<4;i++){const a=i*Math.PI/2;const light=new THREE.PointLight(0x009dff,2.4,2.4,2);light.position.set(Math.cos(a)*3.6,.16,13+Math.sin(a)*3.6);scene.add(light);}
     const equipmentLoader=new GLTFLoader();
     const addEquipment=(name:string,x:number,z:number,w:number,h:number,d:number,ready?:(root:THREE.Object3D)=>void)=>{
       pendingAssets++; equipmentLoader.load('/assets/models/refresh/'+name,gltf=>{
@@ -1292,24 +1275,24 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       } else if(st.carAnchor && leaving) {
         const down=THREE.MathUtils.smoothstep(departureTime,0,0.8);
         const u=THREE.MathUtils.smoothstep(departureTime,0.8,2.8);
-        setLiftHeight(0.9*(1-down));
+        
         liftDeck.rotation.y=deckYaw*(1-down);
 
         const z=13+13*u;
-        st.carAnchor.position.set(0,0.134*(1-THREE.MathUtils.smoothstep(u,0.18,0.35))+liftDeck.position.y,z);st.carAnchor.rotation.y=liftDeck.rotation.y;
+        st.carAnchor.position.set(0,0.045*(1-THREE.MathUtils.smoothstep(u,0.18,0.35)),z);st.carAnchor.rotation.y=liftDeck.rotation.y;
         if(u>0) for(const wheel of st.carObj?.wheels ?? []) wheel.pivot.rotation.x+=dt*9;
         camera.position.set(3.6,2.5,z-5);camera.lookAt(0,1,z);
       } else if(st.carAnchor && propsRef.current.workshop) {
         const u=THREE.MathUtils.smoothstep(workshopTime,0.25,1.85);
-        const rise=THREE.MathUtils.smoothstep(workshopTime,1.85,2.8);
+        
         const align=THREE.MathUtils.smoothstep(workshopTime,0,0.25);
-        st.carAnchor.position.set(0,0.045*(1-u)+0.134*THREE.MathUtils.smoothstep(u,0.65,0.82)+rise*0.9,13*u);
+        st.carAnchor.position.set(0,0.045,13*u);
         st.carAnchor.rotation.y=carYaw*(1-align);
-        setLiftHeight(rise*0.9);
+        
         if(workshopTime>=2.8){if(elapsed>focusUntil && !dragging && st.targetYaw===null)deckYaw+=dt*0.20;liftDeck.rotation.y=deckYaw;st.carAnchor.rotation.y=deckYaw;}
 
         if(u>0 && u<1) for(const wheel of st.carObj?.wheels ?? []) wheel.pivot.rotation.x+=dt*12;
-        if(workshopTime>=2.8){camera.position.set(Math.sin(carYaw)*distance,1.6+Math.sin(pitch)*distance,13-Math.cos(carYaw)*distance);}else{camera.position.set(3.2*u,2.5+rise*0.5,13*u+6*(1-u)-5*u);}camera.lookAt(0,1.1+rise,13*u);
+        if(workshopTime>=2.8){camera.position.set(Math.sin(carYaw)*distance,1.6+Math.sin(pitch)*distance,13-Math.cos(carYaw)*distance);}else{camera.position.set(3.2*u,2.5,13*u+6*(1-u)-5*u);}camera.lookAt(0,1.1,13*u);
       } else if(st.carAnchor) {st.carAnchor.position.set(0,0.045,0);}
       renderer.render(scene, camera);
       if (leaving && departureTime >= 3 && !departureSent) {
