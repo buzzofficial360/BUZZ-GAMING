@@ -411,6 +411,25 @@ export function buildOpenCityWorld(city: CityDefinition, isNight: boolean): Open
   const landmark = buildLandmark(city.landmarkStyle, city.palette.accent);
   landmark.position.copy(landmarkPos);
   group.add(landmark);
+  // Preserve the existing road grid and collision footprint. The original district
+  // is a decorative landmark, not a replacement for the navigable street network.
+  const districtNames: Record<string, string> = { paris: 'paris-montmartre-hill', san_francisco: 'san-francisco-hill-district', dubrovnik: 'dubrovnik-walled-town' };
+  const districtName = districtNames[city.id];
+  if (districtName) {
+    void new GLTFLoader().loadAsync(`/assets/models/refresh/${districtName}.glb`).then(gltf => {
+      if (disposed) return;
+      const district = cloneNormalized(gltf.scene, 30, 0, false);
+      district.updateMatrixWorld(true);
+      const bounds = new THREE.Box3().setFromObject(district).getSize(new THREE.Vector3());
+      if (!Number.isFinite(bounds.x + bounds.y + bounds.z) || bounds.x <= 0 || bounds.z <= 0) return;
+      district.scale.setScalar(Math.min(1, 23 / Math.max(bounds.x, bounds.z)));
+      district.position.copy(landmarkPos);
+      district.position.y = 0.17;
+      group.add(district);
+      landmark.visible = false;
+    }).catch(error => console.warn('[BUZZ City] District unavailable', districtName, error));
+  }
+
 
   // Continuous base ground underneath road grid
   const baseGround = new THREE.Mesh(
