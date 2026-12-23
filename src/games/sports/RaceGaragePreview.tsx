@@ -25,7 +25,7 @@ import type { AirFilterId, EngineBlockId, LiveryId, TurboId } from '../../three/
 export interface RaceGaragePreviewProps {
   customParts?: CustomParts;
   vinylId?: string;
-  partFocus?: {angle:number;seq:number};
+  partFocus?: {angle:number;seq:number;kind?:string};
   paused?: boolean;
   resolution?: string;
   onResolution?: (value: string) => void;
@@ -969,7 +969,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     propsRef.current.onReady?.();
     let carYaw = -0.62;
     let lastPartFocus=0;
-    let deckYaw=0; let focusUntil=0;
+    let deckYaw=0; let focusUntil=0; let focusHeight=0.65; let focusElevation=0; const smoothLook=new THREE.Vector3(0,1.05,0);
     let lastShadowYaw = carYaw;
     let pitch = 0.16;
     let distance = 7.0; let focusDistance=5.5; const orbitTarget=new THREE.Vector3(); const lookTarget=new THREE.Vector3();
@@ -1165,7 +1165,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
 
       const st = sceneStateRef.current;
 
-      if(propsRef.current.workshop && propsRef.current.partFocus && propsRef.current.partFocus.seq!==lastPartFocus){lastPartFocus=propsRef.current.partFocus.seq;st.targetYaw=propsRef.current.partFocus.angle+deckYaw;focusUntil=elapsed+12;focusDistance= Math.abs(propsRef.current.partFocus.angle-1.48)<0.3?3.5:4.5;}
+      if(propsRef.current.workshop && propsRef.current.partFocus && propsRef.current.partFocus.seq!==lastPartFocus){lastPartFocus=propsRef.current.partFocus.seq;st.targetYaw=propsRef.current.partFocus.angle+deckYaw;focusUntil=Infinity; const kind=propsRef.current.partFocus.kind; const wheel=['rim','tire','9','6','7'].includes(kind||'') || (!kind && Math.abs(propsRef.current.partFocus.angle-1.48)<0.3); focusDistance=wheel?3.5:kind==='engine'?4.2:4.5; focusHeight=kind==='skirt'?0.35:kind==='hood'||kind==='spoiler'||kind==='engine'?1.1:0.65; focusElevation=kind==='engine'?1.8:kind==='hood'||kind==='spoiler'?0.9:kind==='skirt'?-0.7:0;}
       if (st.targetYaw !== null && !dragging) {
         let diff = st.targetYaw - carYaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
@@ -1307,8 +1307,8 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       } else if(st.carAnchor && propsRef.current.workshop) {
         st.carAnchor.position.set(0,0.045,0);
         st.carAnchor.rotation.y=0;
-        if(elapsed>focusUntil && !dragging && st.targetYaw===null) carYaw+=dt*.15;
-        const radius=Math.min(distance,elapsed<focusUntil&&!dragging?focusDistance:5.5); orbitTarget.set(Math.sin(carYaw)*radius,1.6+Math.sin(pitch)*radius,Math.cos(carYaw)*radius); camera.position.copy(orbitTarget); lookTarget.set(0,elapsed<focusUntil?0.65:1.05,0); camera.lookAt(lookTarget);
+        
+        const radius=Math.min(distance,elapsed<focusUntil&&!dragging?focusDistance:5.5); orbitTarget.set(Math.sin(carYaw)*radius,THREE.MathUtils.clamp(1.6+Math.sin(pitch)*radius+(dragging?0:focusElevation),0.65,5.5),Math.cos(carYaw)*radius); const blend=1-Math.exp(-dt*8); camera.position.lerp(orbitTarget,blend); lookTarget.set(0,elapsed<focusUntil?focusHeight:1.05,0); smoothLook.lerp(lookTarget,blend); camera.lookAt(smoothLook);
       } else if(st.carAnchor) {st.carAnchor.position.set(0,0.045,0);}
       if (st.carObj) st.carObj.bodyGroup.position.y = propsRef.current.rideHeight ?? 0;
       renderer.render(scene, camera);
