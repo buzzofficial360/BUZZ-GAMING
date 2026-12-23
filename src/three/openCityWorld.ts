@@ -297,7 +297,7 @@ function cloneNormalized(scene: THREE.Object3D, targetHeight: number, groundY = 
   return wrap;
 }
 
-export function buildOpenCityWorld(city: CityDefinition, isNight: boolean): OpenCityWorld {
+function buildProceduralCityWorld(city: CityDefinition, isNight: boolean): OpenCityWorld {
   const group = new THREE.Group();
   const obstacles: TrackObstacle[] = [];
   const buildingBoxes: BuildingBox[] = [];
@@ -1018,4 +1018,110 @@ export function buildOpenCityWorld(city: CityDefinition, isNight: boolean): Open
       disposables.forEach((d) => d.dispose());
     },
   };
+}
+
+// OSM stage 1: real road network, with procedural fallback on download failure.
+export function buildOsmCityWorld(city: CityDefinition, isNight: boolean): OpenCityWorld {
+  const world = buildProceduralCityWorld(city, isNight);
+  const root = new THREE.Group(); root.add(world.group);
+  const real = new THREE.Group();
+  let ready = false, disposed = false;
+  type Segment = { ax:number; az:number; bx:number; bz:number; w:number };
+  const segments: Segment[] = [];
+  const realBoxes: BuildingBox[] = [];
+  const realObstacles: TrackObstacle[] = [];
+  const facade = new THREE.MeshStandardMaterial({color:0xb5aea0,roughness:.88});
+  const roof = new THREE.MeshStandardMaterial({color:0x66615d,roughness:.95});
+  const cells = new Map<string, Segment[]>();
+  const mat = new THREE.MeshStandardMaterial({color:city.palette.road, roughness:0.92, side:THREE.DoubleSide});
+  const groundMat = new THREE.MeshStandardMaterial({color:0x77766b, roughness:1});
+  const walkMat = new THREE.MeshStandardMaterial({color:0xaaa79e,roughness:.95,side:THREE.DoubleSide});
+  const lineMat = new THREE.MeshStandardMaterial({color:0xe8e5d7,roughness:.8,side:THREE.DoubleSide});
+  const props=new THREE.Group();
+  const controller = new AbortController();
+  const key = city.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'_');
+  const aliases: Record<string,string> = {barcelona:'barcelone',brussels:'bruxelles',brugge:'bruges',lisbon:'lisbonne',london:'londres'};
+  const nearest = (x:number,z:number) => {
+    let best = Infinity; const cx=Math.floor(x/32), cz=Math.floor(z/32);
+    for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++) for(const s of cells.get(`${cx+i},${cz+j}`) || []) {
+      const dx=s.bx-s.ax,dz=s.bz-s.az; const t=Math.max(0,Math.min(1,((x-s.ax)*dx+(z-s.az)*dz)/(dx*dx+dz*dz)));
+      best=Math.min(best,Math.hypot(x-s.ax-t*dx,z-s.az-t*dz)-s.w/2);
+    } return best;
+  };
+  void fetch(`/assets/maps/${city.id || aliases[key] || key}.json`,{signal:controller.signal}).then(r=>{if(!r.ok)throw Error(`OSM ${r.status}`);return r.json();}).then(data=>{
+    if(disposed)return;
+    const vertices:number[]=[];
+    const walks:number[]=[], markings:number[]=[];
+    const streetSlots: {x:number;z:number;tree:boolean}[]=[];
+    const strip=(out:number[],ax:number,az:number,bx:number,bz:number,lo:number,hi:number,y:number)=>{
+      const l=Math.hypot(bx-ax,bz-az);if(l<.01)return;
+      const nx=-(bz-az)/l,nz=(bx-ax)/l;
+      out.push(ax+nx*lo,y,az+nz*lo,ax+nx*hi,y,az+nz*hi,bx+nx*lo,y,bz+nz*lo,bx+nx*lo,y,bz+nz*lo,ax+nx*hi,y,az+nz*hi,bx+nx*hi,y,bz+nz*hi);
+    };
+    const widths:Record<string,number>={motorway:14,trunk:12,primary:10,secondary:9,tertiary:8,residential:6,service:4,unclassified:6,living_street:5};
+    for(const [kind,points] of data.roads as [string,number[][]][]) {
+      const w=widths[kind] || 5;
+      for(let i=1;i<points.length;i++) {
+        const [ax,az]=points[i-1], [bx,bz]=points[i]; const dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz); if(len<0.01)continue;
+        const nx=-dz/len*w/2,nz=dx/len*w/2;
+        vertices.push(ax+nx,.035,az+nz,ax-nx,.035,az-nz,bx+nx,.035,bz+nz,bx+nx,.035,bz+nz,ax-nx,.035,az-nz,bx-nx,.035,bz-nz);
+        if(!['motorway','trunk','service'].includes(kind)){
+          strip(walks,ax,az,bx,bz,w/2,w/2+1.6,.12);
+          strip(walks,ax,az,bx,bz,-w/2-1.6,-w/2,.12);
+          if(w>=6)for(let d=2;d+3<len;d+=9)strip(markings,ax+dx*d/len,az+dz*d/len,ax+dx*(d+3)/len,az+dz*(d+3)/len,-.065,.065,.05);
+          if(len>18 && streetSlots.length<180)streetSlots.push({x:(ax+bx)/2-dz/len*(w/2+1.15),z:(az+bz)/2+dx/len*(w/2+1.15),tree:streetSlots.length%3!==0});
+        }
+        const s={ax,az,bx,bz,w};segments.push(s);
+        for(let x=Math.floor((Math.min(ax,bx)-w)/32);x<=Math.floor((Math.max(ax,bx)+w)/32);x++)for(let z=Math.floor((Math.min(az,bz)-w)/32);z<=Math.floor((Math.max(az,bz)+w)/32);z++){const k=`${x},${z}`;const a=cells.get(k)||[];a.push(s);cells.set(k,a);}
+      }
+    }
+    if(!segments.length)throw Error('OSM empty');
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geo.computeVertexNormals();real.add(new THREE.Mesh(geo,mat));
+    const ground=new THREE.Mesh(new THREE.PlaneGeometry(2000,2000),groundMat);ground.rotation.x=-Math.PI/2;real.add(ground);
+    // Extrude actual OSM footprints. Heights are estimates, not OSM measurements.
+    const walls:number[] = [], roofs:number[] = [];
+    for (const raw of data.buildings as number[][][]) {
+      const pts = raw.filter(p=>p.length>=2 && Number.isFinite(p[0]) && Number.isFinite(p[1]));
+      if(pts.length>3 && pts[0][0]===pts[pts.length-1][0] && pts[0][1]===pts[pts.length-1][1])pts.pop();
+      if(pts.length<3)continue;
+      const minX=Math.min(...pts.map(p=>p[0])),maxX=Math.max(...pts.map(p=>p[0]));
+      const minZ=Math.min(...pts.map(p=>p[1])),maxZ=Math.max(...pts.map(p=>p[1]));
+      if(maxX-minX<1 || maxZ-minZ<1)continue;
+      const h=6+Math.abs(Math.sin(minX*12.9898+minZ*78.233))*12;
+      const contour=pts.map(p=>new THREE.Vector2(p[0],p[1]));
+      const triangles=THREE.ShapeUtils.triangulateShape(contour,[]);
+      if(!triangles.length)continue;
+      for(const tri of triangles)for(const i of tri){const p=pts[i];roofs.push(p[0],h,p[1]);}
+      for(let i=0;i<pts.length;i++){
+        const [a,b]=pts[i], [c,d]=pts[(i+1)%pts.length];
+        walls.push(a,0,b,c,0,d,a,h,b,a,h,b,c,0,d,c,h,d);
+      }
+      // Conservative collision approximation, not exact polygon collision.
+      realBoxes.push({minX,maxX,minZ,maxZ});
+    }
+    facade.side=roof.side=THREE.DoubleSide;
+    for(const [positions,material] of [[walls,facade],[roofs,roof]] as [number[],THREE.Material][]){
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.computeVertexNormals();real.add(new THREE.Mesh(g,material));
+    }
+    for(const [positions,material] of [[walks,walkMat],[markings,lineMat]] as [number[],THREE.Material][]){
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.computeVertexNormals();real.add(new THREE.Mesh(g,material));
+    }
+    real.add(props);
+    for(const [tree,key] of [[true,'birch_tree_1'],[false,'streetlight']] as [boolean,ModelKey][]){
+      void loadModelGltf(key).then(g=>{if(disposed)return;
+        const bounds=new THREE.Box3().setFromObject(g.scene);const size=bounds.getSize(new THREE.Vector3());const scale=(tree?6:5)/Math.max(size.y,.01);
+        for(const slot of streetSlots){if(slot.tree!==tree || nearest(slot.x,slot.z)<.65 || realBoxes.some(b=>slot.x>b.minX&&slot.x<b.maxX&&slot.z>b.minZ&&slot.z<b.maxZ))continue;
+          const obj=g.scene.clone(true);obj.scale.multiplyScalar(scale);obj.position.set(slot.x,.12-bounds.min.y*scale,slot.z);props.add(obj);
+        }
+      }).catch(e=>console.warn('OSM street asset',e));
+    }
+    root.remove(world.group);world.dispose();root.add(real);ready=true;
+  }).catch(e=>{if(!disposed)console.warn('OSM fallback',e);});
+  return {group:root, get obstacles(){return ready?realObstacles:world.obstacles;},get buildingBoxes(){return ready?realBoxes:world.buildingBoxes;},landmarkPos:world.landmarkPos,
+    heightAt:(x,z)=>ready?.04:world.heightAt(x,z),isOnRoad:(x,z)=>ready?nearest(x,z)<=.5:world.isOnRoad(x,z),
+    update(dt,t,p,s,h){if(!ready)world.update(dt,t,p,s,h);},dispose(){disposed=true;controller.abort();if(!ready)world.dispose();real.remove(props);props.clear();real.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});walkMat.dispose();lineMat.dispose();mat.dispose();groundMat.dispose();facade.dispose();roof.dispose();root.clear();}};
+}
+export function buildOpenCityWorld(city: CityDefinition, isNight: boolean): OpenCityWorld {
+  const supported = new Set(['barcelone','berlin','bruges','bruxelles','dubrovnik','istanbul','lisbonne','londres','marseille','miami','new_york','paris','rotterdam','san_francisco','tokyo']);
+  return supported.has(city.id) ? buildOsmCityWorld(city,isNight) : buildProceduralCityWorld(city,isNight);
 }
