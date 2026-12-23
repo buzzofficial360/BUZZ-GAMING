@@ -387,6 +387,7 @@ export function updateCarMaterialsInPlace(
     if (obj instanceof THREE.Mesh) {
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       for (const m of mats) {
+        if (m instanceof THREE.MeshStandardMaterial && /^paint(?:_| |$)/i.test(m.name)) { m.color.setHex(paintHex); if(m instanceof THREE.MeshPhysicalMaterial) customizePaint(m,{finish}); }
         if (m.userData?.__isRim && m instanceof THREE.MeshStandardMaterial) {
           m.color.setHex(rimHex);
           m.needsUpdate = true;
@@ -2424,6 +2425,7 @@ function suppliedCar(id:string,color:number):CarMesh|null {
  }
  const paint=paintMat(color), glass=glassMat(), headlight=lightMat(0xffffff,'headlight'), brake=lightMat(0xff0000,'brakelight');
  root.traverse(o=>{if(o instanceof THREE.Mesh){o.userData.__sharedGeo=true;o.castShadow=true;o.receiveShadow=true;o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();}});
+ bodyGroup.traverse(o=>{if(o instanceof THREE.Mesh)for(const m of Array.isArray(o.material)?o.material:[o.material])if(m instanceof THREE.MeshStandardMaterial&&/^paint(?:_| |$)/i.test(m.name))m.color.setHex(color);});
  return {root,bodyGroup,wheels,paint,glass,headlight,brake};
 }
 
