@@ -2316,16 +2316,7 @@ export function RacingGame({
       cityRoutes.find((u) => u.id === selectedUrbanId) ?? cityRoutes[0];
     const bannerUrl =
       hubCategory === 'cities'
-        ? getTrackPreviewBanner({
-            key: `city_${activeCity.id}_${activeUrban.kind}`,
-            skyTop: activeCity.palette.skyTop,
-            skyBottom: activeCity.palette.skyBottom,
-            accent: activeCity.palette.accent,
-            landmarkStyle: activeCity.landmarkStyle,
-            label: activeCity.name,
-            sublabel: `${activeUrban.kindLabel} · ${activeCity.landmarkName}`,
-            modeTag: activeCity.osmFile,
-          })
+        ? `/assets/aistudio/city-${activeCity.id}.webp`
         : getTrackPreviewBanner({
             key: `disc_${hubCategory}_${effectiveLevel}`,
             skyTop: hubCategory === 'drift' ? '#4c1d95' : hubCategory === 'drag' ? '#7c2d12' : hubCategory === 'mountain' ? '#1e3a5f' : '#0f172a',
@@ -2392,11 +2383,11 @@ export function RacingGame({
         </div>
 
         <div className="buzz-step-nav">
-          {<button type="button" className="hub-btn-secondary" onClick={() => hubStep === 'mode' ? (setRouteReady(false),setGarageDeparting(false),setPhase('garage')) : setHubStep(hubStep === 'setup' ? (freeChoice ? 'city' : 'track') : hubStep === 'track' && hubCategory === 'cities' ? 'city' : 'mode')}>← Retour</button>}
+          {<button type="button" className="hub-btn-secondary" onClick={() => hubStep === 'mode' ? (setRouteReady(false),setGarageDeparting(false),setPhase('garage')) : setHubStep(hubStep === 'setup' ? (freeChoice ? 'city' : 'track') : hubStep === 'track' && hubCategory === 'cities' ? 'city' : 'mode')} aria-label="Retour">←</button>}
           <span>{hubStep === 'mode' ? '1 · Mode de jeu' : hubStep === 'city' ? '2 · Destination' : hubStep === 'track' ? '3 · Parcours' : '4 · Réglages'}</span>
         </div>
         {hubStep === 'mode' && <div className="buzz-step-content"><div className="buzz-swipe" tabIndex={0}>{modes.map((m,i) => <button key={i} type="button" className="buzz-mode-card" onClick={() => chooseMode(m.id, !!m.free)}><img src={'/assets/aistudio/'+m.image} alt=""/><strong>{m.label}</strong></button>)}</div><p>Glissez horizontalement pour découvrir les modes.</p></div>}
-        {hubStep === 'city' && <div className="buzz-step-content"><div className="buzz-swipe" tabIndex={0}>{CITY_CATALOG.map(city => <button key={city.id} type="button" className="buzz-mode-card" onClick={() => {setSelectedCityId(city.id); const route=URBAN_CIRCUITS.find(u=>u.cityId===city.id); if(route){setSelectedUrbanId(route.id);setSelectedLevel(route.trackLevel);} if(freeChoice)enterGarage();else setHubStep('track');}}><img alt={city.name} onLoad={e=>{const img=e.currentTarget;if(img.dataset.cityPhotoRequested)return;img.dataset.cityPhotoRequested='1';const pages:Record<string,string>={barcelone:'Barcelona',berlin:'Berlin',bruges:'Bruges',bruxelles:'Brussels',istanbul:'Istanbul',lisbonne:'Lisbon',londres:'London',marseille:'Marseille',miami:'Miami',new_york:'New_York_City',paris:'Paris',rotterdam:'Rotterdam',san_francisco:'San_Francisco',tokyo:'Tokyo',dubrovnik:'Dubrovnik'};const fallback=img.src;void fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(pages[city.id]||city.name)).then(r=>r.ok?r.json():null).then(data=>{if(img.isConnected&&data?.thumbnail?.source){img.onerror=()=>{img.onerror=null;img.src=fallback;};img.src=data.thumbnail.source;}}).catch(()=>{});}} src={getTrackPreviewBanner({key:'step_'+city.id,skyTop:city.palette.skyTop,skyBottom:city.palette.skyBottom,accent:city.palette.accent,landmarkStyle:city.landmarkStyle,label:city.name,sublabel:city.landmarkName,modeTag:city.code})}/><strong>{city.name}</strong></button>)}</div></div>}
+        {hubStep === 'city' && <div className="buzz-step-content"><div className="buzz-swipe" tabIndex={0}>{CITY_CATALOG.map(city => <button key={city.id} type="button" className="buzz-mode-card" onClick={() => {setSelectedCityId(city.id); const route=URBAN_CIRCUITS.find(u=>u.cityId===city.id); if(route){setSelectedUrbanId(route.id);setSelectedLevel(route.trackLevel);} if(freeChoice)enterGarage();else setHubStep('track');}}><img alt={city.name} src={`/assets/aistudio/city-${city.id}.webp`} loading="lazy" decoding="async"/><strong>{city.name}</strong></button>)}</div></div>}
         {(hubStep === 'mode' || hubStep === 'city') && <div className="buzz-carousel-arrows">{[-1,1].map(dir => <button key={dir} type="button" aria-label={dir < 0 ? 'Précédent' : 'Suivant'} onClick={e => {const list=e.currentTarget.closest('.hub-shell')?.querySelector('.buzz-swipe');if(list) list.scrollBy({left:dir*list.clientWidth*.8,behavior:'smooth'});}}>{dir < 0 ? '‹' : '›'}</button>)}</div>}
         <div className="hub-body buzz-step-body" hidden={hubStep !== 'track' && hubStep !== 'setup'}>
           <div className="hub-col" hidden={hubStep !== 'setup'}>
