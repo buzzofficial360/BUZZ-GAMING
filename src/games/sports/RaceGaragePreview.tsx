@@ -1085,7 +1085,8 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     },undefined,()=>{pendingAssets--;});
     for(const side of [-1,1]){
 
-      buildToolCabinet(scene,side*2.6,8.5,Math.PI);
+      buildToolCabinet(scene,side*4.5,-7.7,0);
+      buildWallCabinet(scene,side*1.35,-7.7);
 
       const name=side<0?'cars/front-engine-track-supercar.glb':'cars/wedge-supercar.glb';
       addEquipment(name,side*5.0,side<0?-1.5:1.5,2.0,1.15,4.4,root=>{if(root.parent)root.parent.rotation.y=side<0?0:Math.PI;});
@@ -1230,7 +1231,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
         impactRing.visible = false;
       }
 
-      if (propsRef.current.departing && departureTime < 0) departureTime = 0;
+      if (propsRef.current.departing && departureTime < 0 && warmed && carReady && catalogReady && pendingAssets===0) departureTime = 0;
       if (departureTime >= 0) departureTime += dt;
       else if (warmed && carReady && catalogReady && pendingAssets===0 && countdown>=3) cinematicTime += dt;
       const loaded=carReady && catalogReady && pendingAssets===0;

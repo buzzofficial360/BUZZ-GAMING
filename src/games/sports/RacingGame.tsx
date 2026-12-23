@@ -2429,11 +2429,11 @@ export function RacingGame({
       setMpRaceActive(false);
       setLocalPaused(false);
       setTab('workshop');
-      setLiftReady(false);
-      setGarageDeparting(false);
+      setLiftReady(true);
       setGarageVisited(true);
       setRouteReady(true);
       setPanelOpen(false);
+      setGarageDeparting(true);
       setPhase('garage');
     };
     const modes: Array<{id: typeof hubCategory; label: string; image: string; free?: boolean}> = [
@@ -2467,7 +2467,7 @@ export function RacingGame({
           <span>{hubStep === 'mode' ? '1 · Mode de jeu' : hubStep === 'city' ? '2 · Destination' : hubStep === 'track' ? '3 · Parcours' : '4 · Réglages'}</span>
         </div>
         {hubStep === 'mode' && <div className="buzz-step-content"><div className="buzz-swipe" tabIndex={0}>{modes.map((m,i) => <button key={i} type="button" className="buzz-mode-card" onClick={() => chooseMode(m.id, !!m.free)}><img src={'/assets/aistudio/'+m.image} alt=""/><strong>{m.label}</strong></button>)}</div><p>Glissez horizontalement pour découvrir les modes.</p></div>}
-        {hubStep === 'city' && <div className="buzz-step-content"><div className="buzz-swipe" tabIndex={0}>{CITY_CATALOG.map(city => <button key={city.id} type="button" className="buzz-mode-card" onClick={() => {setSelectedCityId(city.id); const route=URBAN_CIRCUITS.find(u=>u.cityId===city.id); if(route){setSelectedUrbanId(route.id);setSelectedLevel(route.trackLevel);} if(freeChoice)enterGarage();else setHubStep('track');}}><img alt={city.name} src={`/assets/aistudio/city-${city.id}.webp`} loading="lazy" decoding="async"/><strong>{city.name}</strong></button>)}</div></div>}
+        {hubStep === 'city' && <div className="buzz-step-content"><div className="buzz-swipe" tabIndex={0}>{CITY_CATALOG.map(city => <button key={city.id} type="button" className="buzz-mode-card" onClick={() => {setSelectedCityId(city.id); const route=URBAN_CIRCUITS.find(u=>u.cityId===city.id); if(route){setSelectedUrbanId(route.id);setSelectedLevel(route.trackLevel);} if(freeChoice)setHubStep('setup');else setHubStep('track');}}><img alt={city.name} src={`/assets/aistudio/city-${city.id}.webp`} loading="lazy" decoding="async"/><strong>{city.name}</strong></button>)}</div></div>}
         {(hubStep === 'mode' || hubStep === 'city') && <div className="buzz-carousel-arrows">{[-1,1].map(dir => <button key={dir} type="button" aria-label={dir < 0 ? 'Précédent' : 'Suivant'} onClick={e => {const list=e.currentTarget.closest('.hub-shell')?.querySelector('.buzz-swipe');if(list) list.scrollBy({left:dir*list.clientWidth*.8,behavior:'smooth'});}}>{dir < 0 ? '‹' : '›'}</button>)}</div>}
         <div className="hub-body buzz-step-body" hidden={hubStep !== 'track' && hubStep !== 'setup'}>
           <div className="hub-col" style={{display:hubStep === 'setup' ? undefined : 'none'}} hidden={hubStep !== 'setup'}>
@@ -2655,7 +2655,7 @@ export function RacingGame({
 
         {(hubStep === 'track' || hubStep === 'setup') && <div className="hub-footer">
           <div className="hub-summary"><div className="hub-summary-main">{freeChoice ? activeCity.name + ' · Libre' : hubCategory === 'cities' ? activeUrban.name : trackSpec.name}</div></div>
-          <button type="button" className="hub-btn-primary" onClick={() => enterGarage()}>{'Garage →'}</button>
+          <button type="button" className="hub-btn-primary" onClick={() => enterGarage()}>{'Lancer la course →'}</button>
         </div>}
       </div>
     );
@@ -2681,7 +2681,7 @@ export function RacingGame({
         {panelOpen && liftReady && !garageDeparting && (
         <aside className="race-garage-panel buzz-top-workshop">
           <button type="button" className="buzz-close-panel" onClick={() => finishStyle(false)}>✕ Fermer</button>
-          <div className="buzz-compact-selects"><div className="buzz-round-categories">{[['Carrosserie','🚘'],['Jantes et pneus','🛞'],['Peinture','🎨'],['mechanical','🔧'],['Décorations','✨'],['Néons','💡']].map(([v,icon])=><button type="button" key={v} title={v==='mechanical'?'Moteur et mécanique':v} aria-label={v==='mechanical'?'Moteur et mécanique':v} aria-pressed={v==='mechanical'?tab==='workshop':tab==='style'&&styleCategory.startsWith(v+':')} onClick={()=>{if(v==='mechanical'){setTab('workshop');setStyleCategory('');setTrunkOpen(true);setPartFocus(f=>({angle:0.45,seq:f.seq+1}));}else{setTab('style');if(v==='Jantes et pneus')setPartFocus(f=>({angle:1.48,seq:f.seq+1}));setStyleCategory(v+':'+(v==='Carrosserie'?'front':v==='Jantes et pneus'?'9':v==='Peinture'?'8':v==='Décorations'?'5':''));}}}><span style={{display:'block',fontSize:20}}>{icon}</span><span style={{fontSize:9}}>{v==='mechanical'?'Moteur':v==='Carrosserie'?'Kits':v==='Jantes et pneus'?'Jantes':v}</span></button>)}</div>
+          <div className="buzz-compact-selects"><div className="buzz-round-categories">{[['Carrosserie','🚘'],['Jantes et pneus','🛞'],['Peinture','🎨'],['mechanical','🔧'],['Décorations','✨'],['Néons','💡']].map(([v])=><button type="button" key={v} title={v==='mechanical'?'Moteur et mécanique':v} aria-label={v==='mechanical'?'Moteur et mécanique':v} aria-pressed={v==='mechanical'?tab==='workshop':tab==='style'&&styleCategory.startsWith(v+':')} onClick={()=>{if(v==='mechanical'){setTab('workshop');setStyleCategory('');setHoodOpen(true);setPartFocus(f=>({angle:0.45,seq:f.seq+1}));}else{setTab('style');if(v==='Jantes et pneus')setPartFocus(f=>({angle:1.48,seq:f.seq+1}));setStyleCategory(v+':'+(v==='Carrosserie'?'front':v==='Jantes et pneus'?'9':v==='Peinture'?'8':v==='Décorations'?'5':''));}}}><svg aria-hidden="true" viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">{v==='mechanical'?<><path d="M4 8h4l2-3h6l2 3h3v11H7l-3-4H2V9h2zM11 5V2m-3 0h6M21 11h2v5h-2"/><path d="m12 9-2 4h4l-2 4"/></>:v==='Jantes et pneus'?<><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><path d="M12 6v12M6 12h12M8 8l8 8m0-8-8 8"/></>:v==='Carrosserie'?<><path d="m3 11 3-6h12l3 6v8H3zM3 11h18M6 19v2m12-2v2M6 15h3m6 0h3"/></>:v==='Peinture'?<><path d="m4 8 9-5 5 9-9 5zM15 15l4-3 3 6a3 3 0 0 1-6 0zM2 21h12"/></>:v==='Néons'?<><path d="M3 7h18v5H3zM5 15l-2 4m9-4v5m7-5 2 4"/></>:<><path d="M3 4h18v16H3zM5 16l7-9-2 7 9-6-5 10"/></>}</svg><span style={{fontSize:9}}>{v==='mechanical'?'Moteur':v==='Carrosserie'?'Kits':v==='Jantes et pneus'?'Jantes':v}</span></button>)}</div>
           {tab==='style' && styleCategory.startsWith('Carrosserie:') && <select aria-label="Pièce" value={styleCategory.split(':')[1]} onChange={e=>{const k=e.target.value;setStyleCategory('Carrosserie:'+k);setPartFocus(f=>({angle:k==='front'||k==='hood'||k==='lights'?2.65:k==='rear'||k==='spoiler'?0.45:1.48,seq:f.seq+1}));}}><option value="">Choisir une pièce</option>{Object.keys(PARTS).map(k=><option key={k} value={k}>{({spoiler:'Ailerons',front:'Pare-chocs avant',rear:'Pare-chocs arrière',hood:'Capots',skirt:'Bas de caisse',lights:'Phares',fenders:'Kit large / ailes',mirrors:'Rétroviseurs',taillights:'Feux arrière'} as Record<string,string>)[k]}</option>)}</select>}
           {tab==='style' && ['Jantes et pneus','Peinture','Décorations'].includes(styleCategory.split(':')[0]) && <select aria-label="Sous-catégorie" value={styleCategory.split(':')[1]} onChange={e=>setStyleCategory(styleCategory.split(':')[0]+':'+e.target.value)}><option value="">Choisir</option>{(styleCategory.startsWith('Jantes')?[['9','Jantes'],['6','Diamètre'],['7','Largeur']]:styleCategory.startsWith('Peinture')?[['8','Carrosserie'],['10','Jantes et vitres']]:[['5','Vinyles']]).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>}</div>
           <div className="ws-scroll">
@@ -3473,8 +3473,8 @@ export function RacingGame({
             departing={garageDeparting}
             skipEntry={garageVisited}
             onEntryComplete={() => setGarageVisited(true)}
-            workshop={routeReady}
-            onWorkshopReady={() => {setLiftReady(true);openStyle();}}
+            workshop={vehicleConfirmed && !garageDeparting}
+            onWorkshopReady={() => {setLiftReady(true);}}
             onDepartureComplete={() => setPhase("race")}
           />
 
