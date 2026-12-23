@@ -782,7 +782,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     const sports=['hypercar','wedge-supercar','gt-race-supercar','electric-hypercar','electric-super-gt','endurance-prototype','v12-grand-tourer','front-engine-track-supercar','american-v8-supercar','gt-race-car','black-sports-car','orange-sports-car','v12-grand-coupe','classic-v8-fastback','electric-sports-saloon','drag-coupe'];
     const slots=parkingSlots.sort((a,b)=>b.z-a.z);
     // Stagger loading to avoid a burst of simultaneous GLB decoding.
-    const parkingTimers:number[]=[]; pendingAssets+=sports.length;
+    const parkingTimers:number[]=[]; pendingAssets+=Math.min(sports.length,slots.length);
     sports.forEach((name,i)=>{if(slots[i])parkingTimers.push(window.setTimeout(()=>{pendingAssets--; if(parkingAlive)addParkingModels('/assets/models/refresh/cars/'+name+'.glb',[slots[i]],4.3,false);},i*40));});
     addParkingModels('/assets/models/refresh/cars/four-door-super-saloon.glb',[{x:-7,z:23,side:-1}],4.3,false);
     addParkingModels('/assets/models/refresh/cars/pocket-rocket-hatch.glb',[{x:7,z:29,side:1}],3.8,false);
@@ -1034,11 +1034,33 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     addEquipment('buzz17-crane.glb',-5.3,13,1.4,2,1.8);
     addEquipment('buzz17-jack.glb',3.5,7,0.8,0.55,1.5);
     addEquipment('buzz17-jack.glb',-5.8,3,0.8,0.55,1.5);
-    for(const side of [-1,1]) {
-      addEquipment('repair-tyre-bay.glb',side*5.8,-5.7,2.1,2.1,2.2);
-      addEquipment('repair-parts-store.glb',side*5.8,2,2.1,2.2,2.4);
+    // Extract individual original workshop objects, never the enclosing building.
+    pendingAssets++;
+    equipmentLoader.load('/assets/models/refresh/auto-repair-garage.glb',gltf=>{
+      pendingAssets--; if(!alive){disposeObject3D(gltf.scene);return;}
+      for(const [name,x,z,angle] of [['Tool_Chest_30',-6.1,-5.5,Math.PI/2],['Tool_Chest_31',6.1,-5.5,-Math.PI/2],['Tyre_Rack_42',-6.0,8,Math.PI/2]] as const){
+        const original=gltf.scene.getObjectByName(name); if(!original)continue;
+        const item=original.clone(true);item.position.set(0,0,0);item.rotation.set(0,0,0);
+        const bounds=new THREE.Box3().setFromObject(item);const center=bounds.getCenter(new THREE.Vector3());
+        item.position.sub(new THREE.Vector3(center.x,bounds.min.y,center.z));
+        const holder=new THREE.Group();holder.add(item);holder.rotation.y=angle;holder.position.set(x,0,z);scene.add(holder);
+      }
+    },undefined,()=>{pendingAssets--;});
+    for(const side of [-1,1]){
       addEquipment('fern.glb',side*6.2,5.5,0.65,0.75,0.65);
+      const name=side<0?'cars/hypercar.glb':'cars/wedge-supercar.glb';
+      addEquipment(name,side*4.8,0,2.0,1.15,4.4,root=>{if(root.parent)root.parent.rotation.y=side<0?0:Math.PI;});
     }
+    pendingAssets++;
+    equipmentLoader.load('/assets/models/refresh/alloy-wheel.glb',gltf=>{
+      pendingAssets--;if(!alive){disposeObject3D(gltf.scene);return;}
+      for(const side of [-1,1])for(let i=0;i<4;i++){
+        const wheel=gltf.scene.clone(true);const holder=new THREE.Group();holder.add(wheel);
+        holder.rotation.z=i<3?Math.PI/2:side*0.16;
+        const bounds=new THREE.Box3().setFromObject(holder);const c=bounds.getCenter(new THREE.Vector3());
+        holder.position.set(side*(i<3?6.15:5.48)-c.x,(i<3?i*0.245:0)-bounds.min.y,3.8-c.z);scene.add(holder);
+      }
+    },undefined,()=>{pendingAssets--;});
     for(const [side,image] of [[-1,'hypercar_a71cef04.webp'],[1,'gt-race-supercar_c77dd79c.webp']] as const) {
       const tex=trackTex(new THREE.TextureLoader().load('/assets/aistudio/'+image)); tex.colorSpace=THREE.SRGBColorSpace;
       const poster=new THREE.Mesh(new THREE.PlaneGeometry(3,1.5),new THREE.MeshBasicMaterial({map:tex}));
@@ -1057,7 +1079,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     skip.style.cssText = 'position:absolute;bottom:12px;left:12px;z-index:60;padding:10px 16px;border:1px solid #ffffff66;border-radius:12px;background:#142133;color:white;cursor:pointer';
     container.appendChild(skip);
     const loading=document.createElement("div"); loading.style.cssText="position:absolute;inset:0;z-index:90;background:#101722;color:white;display:grid;place-items:center;font:700 20px sans-serif;pointer-events:auto"; container.appendChild(loading); let countdown=propsRef.current.skipEntry ? 3 : 0;
-    let catalogReady=false; let failedCars=0;
+    let catalogReady=false; let failedCars=0; let warmed=false;
     void (async()=>{for(const car of UPLOADED_CAR_CATALOG){if(!alive)return; if(!await prepareSuppliedCar(car.id))failedCars++;}catalogReady=true;})();
     loading.style.position='fixed'; loading.style.zIndex='1000'; loading.style.background='linear-gradient(180deg,#07101c55,#07101cee),url(/assets/aistudio/gt-race-supercar_c77dd79c.webp) center/cover no-repeat';
     loading.style.fontSize='clamp(28px,6vw,72px)'; loading.style.textShadow='0 3px 12px #000';
@@ -1141,8 +1163,10 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
 
       if (propsRef.current.departing && departureTime < 0) departureTime = 0;
       if (departureTime >= 0) departureTime += dt;
-      else if (carReady && catalogReady && pendingAssets===0 && countdown>=3) cinematicTime += dt;
-      const assetsReady=carReady && catalogReady && pendingAssets===0; if(countdown<2 || assetsReady) countdown+=dt;
+      else if (warmed && carReady && catalogReady && pendingAssets===0 && countdown>=3) cinematicTime += dt;
+      const loaded=carReady && catalogReady && pendingAssets===0;
+      if(loaded && !warmed){renderer.compile(scene,camera);renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);warmed=true;prevTime=performance.now();}
+      const assetsReady=loaded && warmed; if(countdown<2 || assetsReady) countdown+=dt;
       loading.style.display=(propsRef.current.skipEntry || (assetsReady && countdown>=3))?"none":"grid"; loading.textContent=String(Math.max(1,3-Math.floor(countdown))); if(assetsReady && countdown>=2){loading.style.background="transparent";loading.style.pointerEvents="none";}
       if (reducedMotion && countdown>=3) { cinematicTime = 13; if (departureTime >= 0) departureTime = 5; }
       const entering = departureTime < 0 && cinematicTime < 8.5;
