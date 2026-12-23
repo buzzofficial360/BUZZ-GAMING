@@ -721,19 +721,15 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       }
     }
     // Parking and landscaping, using existing lightweight game assets.
-    const pavingTex=new THREE.TextureLoader().load('/assets/aistudio/paving-buzz_224a6af2.jpg'); pavingTex.wrapS=pavingTex.wrapT=THREE.RepeatWrapping; pavingTex.repeat.set(5,45); pavingTex.colorSpace=THREE.SRGBColorSpace; const parkingMat=new THREE.MeshStandardMaterial({map:pavingTex,color:0x888888,roughness:1});
-    for(const side of [-1,1]) { const lot=new THREE.Mesh(new THREE.PlaneGeometry(10,30),parkingMat); lot.rotation.x=-Math.PI/2; lot.position.set(side*9,0.015,32); scene.add(lot); }
     const markingMat=new THREE.MeshStandardMaterial({color:0xb8bec3,roughness:0.9});
     const grassMat=new THREE.MeshStandardMaterial({color:0x263c28,roughness:1});
     const buildingMat=new THREE.MeshStandardMaterial({color:0x303b48,roughness:0.85});
     const windowMat=new THREE.MeshBasicMaterial({color:0x9a8059});
     const parkingSlots: {x:number;z:number;side:number}[]=[];
     for(const side of [-1,1]) {
-      const lot=new THREE.Mesh(new THREE.PlaneGeometry(10,100),parkingMat);
-      lot.rotation.x=-Math.PI/2;lot.position.set(side*11.7,0.015,-65);scene.add(lot);
       exteriorBox(3.2,0.14,100,side*18.5,0.07,-65,grassMat);
       for(let z=-20;z>=-110;z-=5.5) {
-        exteriorBox(6.6,0.018,0.075,side*11.4,0.035,z,markingMat);
+        exteriorBox(6.6,0.018,0.075,side*11.4,0.15,z,markingMat);
         if(Math.round((-z-20)/5.5)%3!==2) parkingSlots.push({x:side*11.5,z:z-2.75,side});
       }
       for(let z=-25;z>=-105;z-=20) {
@@ -741,6 +737,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
         for(let k=0;k<3;k++) exteriorBox(0.06,0.9,1.8,side*20.97,3.2,z-3+k*3,windowMat);
       }
     }
+    for(const side of [-1,1])for(const z of [25,40,55]){exteriorBox(8,5.5,10,side*20,2.75,z,buildingMat);for(let k=0;k<3;k++)exteriorBox(0.06,1,1.6,side*15.97,3,z-3+k*3,windowMat);}
     const parkingLoader=new GLTFLoader();
     const parkedAssets=new THREE.Group();scene.add(parkedAssets);
     let parkingAlive=true; let pendingAssets=0;
@@ -763,6 +760,25 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
         });
       },undefined,err=>{pendingAssets--;console.warn('BUZZ parking asset',url,err);});
     };
+    pendingAssets++;
+    parkingLoader.load('/assets/models/refresh/sidewalk-block.glb',gltf=>{
+      pendingAssets--; if(!parkingAlive){disposeObject3D(gltf.scene);return;}
+      const source=gltf.scene; const bounds=new THREE.Box3().setFromObject(source); const center=bounds.getCenter(new THREE.Vector3()); const size=bounds.getSize(new THREE.Vector3());
+      source.position.sub(new THREE.Vector3(center.x,bounds.min.y,center.z));
+      for(const side of [-1,1]) for(const [start,end] of [[-118,-10],[20,44]]) for(let z=start;z<end;z+=4){
+        const length=Math.min(4,end-z);const holder=new THREE.Group();holder.add(source.clone(true));holder.scale.set(2.4/size.x,0.18/size.y,length/size.z);holder.position.set(side*4.85,0,z+length/2);parkedAssets.add(holder);
+      }
+      // Reuse the original GLB paving mesh for both parking areas, without JPG planes.
+      for(const side of [-1,1]) for(const [start,end] of [[-115,-15],[19,49]]) {
+        for(let x=0;x<10;x+=4) for(let z=start;z<end;z+=4) {
+          const width=Math.min(4,10-x), length=Math.min(4,end-z);
+          const holder=new THREE.Group(); holder.add(source.clone(true));
+          holder.scale.set(width/size.x,0.135/size.y,length/size.z);
+          holder.position.set(side*11.7-5+x+width/2,0,z+length/2);
+          parkedAssets.add(holder);
+        }
+      }
+    },undefined,err=>{pendingAssets--;console.error('BUZZ sidewalk GLB',err);});
     const sports=['hypercar','wedge-supercar','gt-race-supercar','electric-hypercar','electric-super-gt','endurance-prototype','v12-grand-tourer','front-engine-track-supercar','american-v8-supercar','gt-race-car','black-sports-car','orange-sports-car','v12-grand-coupe','classic-v8-fastback','electric-sports-saloon','drag-coupe'];
     const slots=parkingSlots.sort((a,b)=>b.z-a.z);
     // Stagger loading to avoid a burst of simultaneous GLB decoding.
@@ -999,7 +1015,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       for(const z of [-2.15,2.15]) { const column=new THREE.Mesh(new THREE.BoxGeometry(0.23,2.65,0.26),steel);column.position.set(x*1.65,1.325,z);lift.add(column); const foot=new THREE.Mesh(new THREE.BoxGeometry(0.48,0.06,0.48),steel);foot.position.set(x*1.65,0.03,z);lift.add(foot); }
       for(let j=0;j<20;j++){const tread=new THREE.Mesh(new THREE.BoxGeometry(0.62,0.014,0.035),steel);tread.position.set(x,0.128,-2.2+j*0.23);liftDeck.add(tread);}
     }
-    lift.add(liftDeck); lift.position.set(0,0,13); scene.add(lift);
+    lift.add(liftDeck); lift.position.set(0,0,13); scene.add(lift); lift.visible=false;
     let realDeck: THREE.Object3D | undefined; let realDeckBase=0;
     const equipmentLoader=new GLTFLoader();
     const addEquipment=(name:string,x:number,z:number,w:number,h:number,d:number,ready?:(root:THREE.Object3D)=>void)=>{
@@ -1014,9 +1030,9 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       },undefined,err=>{pendingAssets--;console.warn('BUZZ equipment',name,err);});
     };
     addEquipment('buzz17-lift.glb',0,13,3.8,2.7,5.8,root=>{lift.visible=false;realDeck=root.getObjectByName('car-repair-garage-and-mot-workshop-four-post-vehicle-lift_0');if(realDeck)realDeckBase=realDeck.position.y;});
-    addEquipment('buzz17-diagnostic.glb',5.2,12,0.8,1.3,0.7);
+    addEquipment('buzz17-diagnostic.glb',4.2,11,0.9,1.5,0.8);
     addEquipment('buzz17-crane.glb',-5.3,13,1.4,2,1.8);
-    addEquipment('buzz17-jack.glb',4.9,9,0.45,0.35,1);
+    addEquipment('buzz17-jack.glb',3.5,7,0.8,0.55,1.5);
 
     let cinematicTime = propsRef.current.skipEntry ? 13 : 0;
     let entrySent = false;
@@ -1029,7 +1045,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     skip.textContent = 'Passer l’animation ›';
     skip.style.cssText = 'position:absolute;bottom:12px;left:12px;z-index:60;padding:10px 16px;border:1px solid #ffffff66;border-radius:12px;background:#142133;color:white;cursor:pointer';
     container.appendChild(skip);
-    const loading=document.createElement("div"); loading.style.cssText="position:absolute;inset:0;z-index:90;background:#101722;color:white;display:grid;place-items:center;font:700 20px sans-serif;pointer-events:auto"; container.appendChild(loading); let countdown=0;
+    const loading=document.createElement("div"); loading.style.cssText="position:absolute;inset:0;z-index:90;background:#101722;color:white;display:grid;place-items:center;font:700 20px sans-serif;pointer-events:auto"; container.appendChild(loading); let countdown=propsRef.current.skipEntry ? 3 : 0;
     let catalogReady=false; let failedCars=0;
     void (async()=>{for(const car of UPLOADED_CAR_CATALOG){if(!alive)return; if(!await prepareSuppliedCar(car.id))failedCars++;}catalogReady=true;})();
     loading.style.position='fixed'; loading.style.zIndex='1000'; loading.style.background='linear-gradient(180deg,#07101c55,#07101cee),url(/assets/aistudio/gt-race-supercar_c77dd79c.webp) center/cover no-repeat';
@@ -1041,7 +1057,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       if (!alive) return;
       rafId = requestAnimationFrame(animate);
       const now = performance.now();
-      const dt = Math.min(0.15, (now - prevTime) * 0.001);
+      const dt = Math.min(0.05, (now - prevTime) * 0.001);
       prevTime = now;
       const elapsed = now * 0.001;
 
@@ -1116,11 +1132,11 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       if (departureTime >= 0) departureTime += dt;
       else if (carReady && catalogReady && pendingAssets===0 && countdown>=3) cinematicTime += dt;
       if(carReady && catalogReady && pendingAssets===0) countdown+=dt;
-      loading.style.display=countdown>=3?"none":"grid"; loading.textContent=carReady && catalogReady && pendingAssets===0 ? (failedCars ? "Véhicules indisponibles : "+failedCars+" — "+String(Math.max(1,3-Math.floor(countdown))) : String(Math.max(1,3-Math.floor(countdown)))) : "BUZZ RACING · Chargement…";
+      loading.style.display=countdown>=3 && carReady && catalogReady && pendingAssets===0?"none":"grid"; loading.textContent=carReady && catalogReady && pendingAssets===0 ? (failedCars ? "Véhicules indisponibles : "+failedCars+" — "+String(Math.max(1,3-Math.floor(countdown))) : String(Math.max(1,3-Math.floor(countdown)))) : "BUZZ RACING · Chargement…";
       if (reducedMotion && countdown>=3) { cinematicTime = 13; if (departureTime >= 0) departureTime = 5; }
       const entering = departureTime < 0 && cinematicTime < 8.5;
       if (countdown>=3 && !entering && !entrySent) { entrySent = true; propsRef.current.onEntryComplete?.(); }
-      if (countdown>=3 && !entering && propsRef.current.workshop && departureTime < 0) workshopTime += dt;
+      if (carReady && catalogReady && pendingAssets===0 && countdown>=3 && !entering && propsRef.current.workshop && departureTime < 0) workshopTime += dt;
       if (countdown>=3 && reducedMotion && propsRef.current.workshop) workshopTime = 6;
       if (workshopTime >= 6 && !workshopSent) { workshopSent = true; propsRef.current.onWorkshopReady?.(); }
       const leaving = departureTime >= 0;
@@ -1201,7 +1217,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     rafId = requestAnimationFrame(animate);
 
     return () => {
-      alive = false; loading.remove(); skip.remove(); pavingTex.dispose();
+      alive = false; loading.remove(); skip.remove();
       parkingAlive = false; parkingTimers.forEach(window.clearTimeout);
       cancelAnimationFrame(rafId);
       ro.disconnect();
