@@ -16,10 +16,26 @@ const ROAD_WIDTH = 18; // Wide 2-way avenue with generous drift space
 const STREAM_RADIUS = 2; // 5x5 rolling chunks around the car (~480m × 480m active)
 
 export interface BuildingBox {
+  footprint?: number[][];
   minX: number;
   maxX: number;
   minZ: number;
   maxZ: number;
+}
+
+// Exact footprint contact for OSM buildings; legacy boxes retain their bounds.
+export function buildingContact(b: BuildingBox, x: number, z: number, radius: number): boolean {
+  if (x+radius<=b.minX || x-radius>=b.maxX || z+radius<=b.minZ || z-radius>=b.maxZ) return false;
+  const p=b.footprint; if (!p) return true;
+  let inside=false;
+  for(let i=0,j=p.length-1;i<p.length;j=i++) {
+    const [ax,az]=p[j], [bx,bz]=p[i];
+    if ((az>z)!==(bz>z) && x<(bx-ax)*(z-az)/(bz-az)+ax) inside=!inside;
+    const dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz;
+    const t=l?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l)):0;
+    if(Math.hypot(x-ax-t*dx,z-az-t*dz)<radius) return true;
+  }
+  return inside;
 }
 
 export interface OpenCityWorld {
@@ -1032,14 +1048,46 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean): OpenC
   const segments: Segment[] = [];
   const realBoxes: BuildingBox[] = [];
   const realObstacles: TrackObstacle[] = [];
-  const facade = new THREE.MeshStandardMaterial({color:0xb5aea0,roughness:.88});
+  // Shared city-specific facade atlas: four variations, no per-building draw calls.
+  const palettes: Record<string,string[]> = {paris:['#cbb99c','#ded0b5','#b6a48b','#d5c6ae'],bruxelles:['#a36b50','#c2ad92','#8f5140','#d3c4aa'],bruges:['#914b39','#b36c4c','#d4b69a','#a45a43'],berlin:['#b8a58d','#d4c6a9','#a59d90','#b88970'],new_york:['#8e6655','#b49c83','#8d9297','#c0b9ab'],tokyo:['#c6c6bf','#969da2','#b6a99b','#d6d3ca'],miami:['#e4d8c6','#b9d8d5','#e2bdb2','#d7d9c4'],dubrovnik:['#d4c4a4','#c9b797','#e0d1b4','#b9a98c'],barcelone:['#c7a687','#d8bc98','#b99578','#e1cbb0'],lisbonne:['#d8c8a9','#b6c8cb','#e2d2b4','#cba18e'],londres:['#98614b','#b88b71','#d0c3ad','#a57b65'],marseille:['#d2bba1','#e0c9a9','#bfa88f','#d8c5ac'],istanbul:['#c4a28a','#d2c4ae','#b98b78','#b8b2a1'],rotterdam:['#9e6450','#b3a79a','#939da3','#c3b8a9'],san_francisco:['#d5c9b5','#b9c9c4','#d6b7a4','#b6b9c8']};
+  const atlas=document.createElement('canvas');atlas.width=1024;atlas.height=256;
+  const ctx=atlas.getContext('2d')!;
+  const colors=palettes[city.id]||palettes.paris;
+  for(let k=0;k<4;k++){
+    const x=k*256;ctx.fillStyle=colors[k];ctx.fillRect(x,0,256,256);
+    for(let y=0;y<256;y+=16){ctx.fillStyle='rgba(40,30,20,.10)';ctx.fillRect(x,y,256,1);for(let j=0;j<256;j+=48)ctx.fillRect(x+j+(y%32?12:0),y,1,16);}
+    ctx.fillStyle='rgba(255,255,255,.25)';ctx.fillRect(x,0,256,9);ctx.fillRect(x,246,256,10);
+    for(let j=0;j<3;j++){const wx=x+19+j*80;ctx.fillStyle='#50483e';ctx.fillRect(wx,39,58,170);ctx.fillStyle='#d5c8b3';ctx.fillRect(wx+3,42,52,164);const grad=ctx.createLinearGradient(wx,45,wx+50,190);grad.addColorStop(0,isNight?'#b59a61':'#7795a4');grad.addColorStop(.55,'#354650');grad.addColorStop(1,'#202d36');ctx.fillStyle=grad;ctx.fillRect(wx+8,48,42,150);ctx.fillStyle='#c2b9a8';ctx.fillRect(wx+27,48,3,150);ctx.fillRect(wx+8,113,42,4);ctx.fillStyle='#817568';ctx.fillRect(wx-3,209,64,7);if(['paris','bruxelles','barcelone','lisbonne'].includes(city.id)){ctx.fillStyle='#35383b';ctx.fillRect(wx-5,222,68,4);for(let b=0;b<7;b++)ctx.fillRect(wx-3+b*10,188,2,36);}}
+  }
+  const facadeTex=new THREE.CanvasTexture(atlas);facadeTex.colorSpace=THREE.SRGBColorSpace;facadeTex.anisotropy=8;
+  const facade = new THREE.MeshStandardMaterial({map:facadeTex,roughness:.88});
   const roof = new THREE.MeshStandardMaterial({color:0x66615d,roughness:.95});
   const cells = new Map<string, Segment[]>();
   const mat = new THREE.MeshStandardMaterial({color:city.palette.road, roughness:0.92, side:THREE.DoubleSide});
+  // World-space UVs keep asphalt scale consistent across every OSM segment.
+  const asphaltCanvas=document.createElement('canvas'); asphaltCanvas.width=asphaltCanvas.height=256;
+  const ac=asphaltCanvas.getContext('2d')!;
+  const pixels=ac.createImageData(256,256); let seed=127;
+  for(let i=0;i<pixels.data.length;i+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const v=48+(seed>>>24)%39;pixels.data[i]=v;pixels.data[i+1]=v;pixels.data[i+2]=v+2;pixels.data[i+3]=255;}
+  ac.putImageData(pixels,0,0);
+  const asphalt=new THREE.CanvasTexture(asphaltCanvas);asphalt.wrapS=asphalt.wrapT=THREE.RepeatWrapping;asphalt.colorSpace=THREE.SRGBColorSpace;asphalt.anisotropy=8;
+  mat.map=asphalt;mat.color.set(0xffffff);mat.bumpMap=asphalt;mat.bumpScale=.035;
   const groundMat = new THREE.MeshStandardMaterial({color:0x77766b, roughness:1});
   const walkMat = new THREE.MeshStandardMaterial({color:0xaaa79e,roughness:.95,side:THREE.DoubleSide});
+  const pavingCanvas=document.createElement('canvas');pavingCanvas.width=pavingCanvas.height=256;
+  const pc=pavingCanvas.getContext('2d')!;
+  const historic=['bruges','dubrovnik','lisbonne','paris','bruxelles'].includes(city.id);
+  pc.fillStyle='#77736b';pc.fillRect(0,0,256,256);
+  for(let y=0;y<8;y++)for(let x=-1;x<8;x++){
+    const shade=135+Math.floor(25*(1+Math.sin(x*17+y*31))/2);
+    pc.fillStyle=`rgb(${shade},${shade-3},${shade-8})`;
+    pc.fillRect(x*32+(historic&&y%2?16:0)+1,y*32+1,30,30);
+  }
+  const paving=new THREE.CanvasTexture(pavingCanvas);paving.wrapS=paving.wrapT=THREE.RepeatWrapping;paving.colorSpace=THREE.SRGBColorSpace;paving.anisotropy=8;
+  walkMat.map=paving;walkMat.color.set(0xffffff);walkMat.bumpMap=paving;walkMat.bumpScale=.018;
   const lineMat = new THREE.MeshStandardMaterial({color:0xe8e5d7,roughness:.8,side:THREE.DoubleSide});
   const props=new THREE.Group();
+  const reliefDispose=(group:THREE.Group)=>group.traverse(o=>{if(o instanceof THREE.InstancedMesh && o.parent?.name==='osm-relief'){(o.material as THREE.Material).dispose();}});
   const controller = new AbortController();
   const key = city.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'_');
   const aliases: Record<string,string> = {barcelona:'barcelone',brussels:'bruxelles',brugge:'bruges',lisbon:'lisbonne',london:'londres'};
@@ -1055,6 +1103,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean): OpenC
     const vertices:number[]=[];
     const walks:number[]=[], markings:number[]=[];
     const streetSlots: {x:number;z:number;tree:boolean}[]=[];
+    const slotCells=new Set<string>();
     const strip=(out:number[],ax:number,az:number,bx:number,bz:number,lo:number,hi:number,y:number)=>{
       const l=Math.hypot(bx-ax,bz-az);if(l<.01)return;
       const nx=-(bz-az)/l,nz=(bx-ax)/l;
@@ -1066,22 +1115,35 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean): OpenC
       for(let i=1;i<points.length;i++) {
         const [ax,az]=points[i-1], [bx,bz]=points[i]; const dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz); if(len<0.01)continue;
         const nx=-dz/len*w/2,nz=dx/len*w/2;
+        // Round joins close visible gaps between adjacent road segments.
+        for(const [x,z] of [[ax,az],[bx,bz]]) for(let k=0;k<12;k++){
+          const a=k*Math.PI/6,b=(k+1)*Math.PI/6;
+          vertices.push(x,.035,z,x+Math.cos(a)*w/2,.035,z+Math.sin(a)*w/2,x+Math.cos(b)*w/2,.035,z+Math.sin(b)*w/2);
+        }
         vertices.push(ax+nx,.035,az+nz,ax-nx,.035,az-nz,bx+nx,.035,bz+nz,bx+nx,.035,bz+nz,ax-nx,.035,az-nz,bx-nx,.035,bz-nz);
         if(!['motorway','trunk','service'].includes(kind)){
           strip(walks,ax,az,bx,bz,w/2,w/2+1.6,.12);
           strip(walks,ax,az,bx,bz,-w/2-1.6,-w/2,.12);
           if(w>=6)for(let d=2;d+3<len;d+=9)strip(markings,ax+dx*d/len,az+dz*d/len,ax+dx*(d+3)/len,az+dz*(d+3)/len,-.065,.065,.05);
-          if(len>18 && streetSlots.length<180)streetSlots.push({x:(ax+bx)/2-dz/len*(w/2+1.15),z:(az+bz)/2+dx/len*(w/2+1.15),tree:streetSlots.length%3!==0});
+          if(len>12 && streetSlots.length<240)for(const side of [-1,1]){
+            const x=(ax+bx)/2-side*dz/len*(w/2+1.15),z=(az+bz)/2+side*dx/len*(w/2+1.15);
+            const k=`${Math.floor(x/18)},${Math.floor(z/18)}`;
+            if(!slotCells.has(k)){slotCells.add(k);streetSlots.push({x,z,tree:streetSlots.length%3!==0});}
+          }
         }
         const s={ax,az,bx,bz,w};segments.push(s);
         for(let x=Math.floor((Math.min(ax,bx)-w)/32);x<=Math.floor((Math.max(ax,bx)+w)/32);x++)for(let z=Math.floor((Math.min(az,bz)-w)/32);z<=Math.floor((Math.max(az,bz)+w)/32);z++){const k=`${x},${z}`;const a=cells.get(k)||[];a.push(s);cells.set(k,a);}
       }
     }
     if(!segments.length)throw Error('OSM empty');
-    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geo.computeVertexNormals();real.add(new THREE.Mesh(geo,mat));
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));const uv:number[]=[];for(let i=0;i<vertices.length;i+=3)uv.push(vertices[i]/4,vertices[i+2]/4);geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.computeVertexNormals();real.add(new THREE.Mesh(geo,mat));
     const ground=new THREE.Mesh(new THREE.PlaneGeometry(2000,2000),groundMat);ground.rotation.x=-Math.PI/2;real.add(ground);
     // Extrude actual OSM footprints. Heights are estimates, not OSM measurements.
-    const walls:number[] = [], roofs:number[] = [];
+    const walls:number[] = [], roofs:number[] = [], wallUV:number[]=[];
+    const relief = new THREE.Group(); relief.name="osm-relief"; real.add(relief);
+    const detailSlots: {x:number;z:number;y:number;angle:number;w:number;depth:number;height:number;type:number}[]=[];
+    const modelSlots: {x:number;z:number;w:number;d:number;h:number;fallback:THREE.Group}[]=[];
+    const inside=(x:number,z:number,pts:number[][])=>{let hit=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])hit=!hit;}return hit;};
     for (const raw of data.buildings as number[][][]) {
       const pts = raw.filter(p=>p.length>=2 && Number.isFinite(p[0]) && Number.isFinite(p[1]));
       if(pts.length>3 && pts[0][0]===pts[pts.length-1][0] && pts[0][1]===pts[pts.length-1][1])pts.pop();
@@ -1093,27 +1155,93 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean): OpenC
       const contour=pts.map(p=>new THREE.Vector2(p[0],p[1]));
       const triangles=THREE.ShapeUtils.triangulateShape(contour,[]);
       if(!triangles.length)continue;
+      const ws=walls.length,rs=roofs.length,us=wallUV.length; const detailStart=detailSlots.length;
       for(const tri of triangles)for(const i of tri){const p=pts[i];roofs.push(p[0],h,p[1]);}
       for(let i=0;i<pts.length;i++){
         const [a,b]=pts[i], [c,d]=pts[(i+1)%pts.length];
-        walls.push(a,0,b,c,0,d,a,h,b,a,h,b,c,0,d,c,h,d);
+        const n=Math.max(1,Math.round(Math.hypot(c-a,d-b)/7));const floors=Math.max(1,Math.round(h/3.2));
+        const variant=Math.abs(Math.floor(minX*13+minZ*17))%4;const u0=(variant*256+1)/1024,u1=(variant*256+255)/1024;
+        for(let j=0;j<n;j++)for(let f=0;f<floors;f++){
+          const x0=a+(c-a)*j/n,z0=b+(d-b)*j/n,x1=a+(c-a)*(j+1)/n,z1=b+(d-b)*(j+1)/n,y0=h*f/floors,y1=h*(f+1)/floors;
+          walls.push(x0,y0,z0,x1,y0,z1,x0,y1,z0,x0,y1,z0,x1,y0,z1,x1,y1,z1);wallUV.push(u0,0,u1,0,u0,1,u0,1,u1,0,u1,1);
+          const length=Math.hypot(x1-x0,z1-z0), mx=(x0+x1)/2,mz=(z0+z1)/2;
+          if(detailSlots.length<18000 && Math.hypot(mx,mz)<550 && length>2.5 && nearest(mx,mz)>0.8){
+            let nx=-(z1-z0)/length,nz=(x1-x0)/length;
+            if(inside(mx+nx*.15,mz+nz*.15,pts)){nx=-nx;nz=-nz;}
+            const angle=Math.atan2(-(z1-z0),x1-x0);
+            const add=(y:number,w:number,depth:number,height:number,type:number)=>detailSlots.push({x:mx+nx*depth*.35,z:mz+nz*depth*.35,y,angle,w,depth,height,type});
+            add(y1-.09,length,.18,.16,0);
+            for(let k=0;k<3;k++){
+              const t=(k+.5)/3, wx=x0+(x1-x0)*t,wz=z0+(z1-z0)*t;
+              detailSlots.push({x:wx+nx*.07,z:wz+nz*.07,y:y0+(y1-y0)*.82,angle,w:length*.23,depth:.19,height:.12,type:0});
+              if(f>0 && ['paris','bruxelles','barcelone','lisbonne'].includes(city.id) && nearest(wx,wz)>1.4){
+                detailSlots.push({x:wx+nx*.22,z:wz+nz*.22,y:y0+.42,angle,w:length*.26,depth:.48,height:.13,type:0});
+                detailSlots.push({x:wx+nx*.43,z:wz+nz*.43,y:y0+.88,angle,w:length*.26,depth:.045,height:.07,type:1});
+              }
+            }
+          }
+        }
+      }
+      // Only replace compact footprints where a rectangular model fits entirely inside.
+      const cx=(minX+maxX)/2,cz=(minZ+maxZ)/2,w=(maxX-minX)*.90,d=(maxZ-minZ)*.90;
+      if(modelSlots.length<40 && Math.hypot(cx,cz)<450 && w>=7 && d>=7 && w/d>.45 && w/d<2.2 &&
+        [-.5,-.25,0,.25,.5].every(a=>[-.5,-.25,0,.25,.5].every(b=>inside(cx+a*w,cz+b*d,pts)&&nearest(cx+a*w,cz+b*d)>1.5))){
+        detailSlots.splice(detailStart);
+        const fallback=new THREE.Group();
+        for(const [positions,material,uvs] of [[walls.splice(ws),facade,wallUV.splice(us)],[roofs.splice(rs),roof,[]]] as [number[],THREE.Material,number[]][]){
+          const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));if(uvs.length)g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.computeVertexNormals();fallback.add(new THREE.Mesh(g,material));
+        }
+        real.add(fallback);modelSlots.push({x:cx,z:cz,w,d,h,fallback});
       }
       // Conservative collision approximation, not exact polygon collision.
-      realBoxes.push({minX,maxX,minZ,maxZ});
+      realBoxes.push({minX,maxX,minZ,maxZ,footprint:pts});
     }
+    // Batched architectural relief: two draw calls, no individual mesh per window.
+    const detailGeo=new THREE.BoxGeometry(1,1,1);
+    const detailMaterials=[new THREE.MeshStandardMaterial({color:0xb5aa98,roughness:.88}),new THREE.MeshStandardMaterial({color:0x343b40,roughness:.6})];
+    const dummy=new THREE.Object3D();
+    detailMaterials.forEach((material,type)=>{
+      const items=detailSlots.filter(s=>s.type===type);if(!items.length){material.dispose();return;}
+      const mesh=new THREE.InstancedMesh(detailGeo,material,items.length);
+      items.forEach((s,i)=>{dummy.position.set(s.x,s.y,s.z);dummy.rotation.set(0,s.angle,0);dummy.scale.set(s.w,s.height,s.depth);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
+      mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();relief.add(mesh);
+    });
     facade.side=roof.side=THREE.DoubleSide;
     for(const [positions,material] of [[walls,facade],[roofs,roof]] as [number[],THREE.Material][]){
-      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.computeVertexNormals();real.add(new THREE.Mesh(g,material));
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));if(material===facade)g.setAttribute('uv',new THREE.Float32BufferAttribute(wallUV,2));g.computeVertexNormals();real.add(new THREE.Mesh(g,material));
     }
     for(const [positions,material] of [[walks,walkMat],[markings,lineMat]] as [number[],THREE.Material][]){
-      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.computeVertexNormals();real.add(new THREE.Mesh(g,material));
+      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));if(material===walkMat){const uv:number[]=[];for(let i=0;i<positions.length;i+=3)uv.push(positions[i]/2,positions[i+2]/2);g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));}g.computeVertexNormals();real.add(new THREE.Mesh(g,material));
     }
     real.add(props);
-    for(const [tree,key] of [[true,'birch_tree_1'],[false,'streetlight']] as [boolean,ModelKey][]){
+    // Receive shadows on roads and cast from architectural geometry.
+    const enableCityShadows = (object: THREE.Object3D, cast = true) => object.traverse(o => {
+      if (o instanceof THREE.Mesh) { o.receiveShadow = true; o.castShadow = cast && o.material !== mat && o.material !== walkMat && o.material !== groundMat && o.material !== lineMat; }
+    });
+    enableCityShadows(real);
+    // Stream existing detailed GLBs; keep the OSM facade if a model fails to load.
+    const localNames:Record<string,string[]>={paris:['paris-house-a','paris-house-b'],dubrovnik:['dubrovnik-house-a','dubrovnik-house-b']};
+    const names=localNames[city.id]||['apartment-block-01','apartment-block-02','corner-block'];
+    const loader=new GLTFLoader();
+    void Promise.allSettled(names.map(n=>loader.loadAsync(`/assets/models/refresh/${n}.glb`))).then(results=>{
+      if(disposed)return;
+      const models=results.flatMap(r=>r.status==='fulfilled'?[r.value.scene]:[]);
+      if(!models.length)return;
+      modelSlots.forEach((slot,i)=>{
+        const src=models[i%models.length];src.updateMatrixWorld(true);
+        const bounds=new THREE.Box3().setFromObject(src),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+        if(Math.min(size.x,size.y,size.z)<.001)return;
+        const scale=Math.min(slot.w/size.x,slot.d/size.z,slot.h/size.y);
+        // Avoid tiny models that would leave an invisible collision far from the facade.
+        if(size.x*scale<slot.w*.65||size.z*scale<slot.d*.65) return;
+        const obj=src.clone(true);obj.scale.multiplyScalar(scale);obj.position.set(slot.x-center.x*scale,-bounds.min.y*scale,slot.z-center.z*scale);enableCityShadows(obj);props.add(obj);slot.fallback.visible=false;
+      });
+    });
+    for(const [tree,key] of [[true,['miami','barcelone','lisbonne','marseille'].includes(city.id)?'palm_tree_1':'birch_tree_1'],[false,'streetlight']] as [boolean,ModelKey][]){
       void loadModelGltf(key).then(g=>{if(disposed)return;
         const bounds=new THREE.Box3().setFromObject(g.scene);const size=bounds.getSize(new THREE.Vector3());const scale=(tree?6:5)/Math.max(size.y,.01);
         for(const slot of streetSlots){if(slot.tree!==tree || nearest(slot.x,slot.z)<.65 || realBoxes.some(b=>slot.x>b.minX&&slot.x<b.maxX&&slot.z>b.minZ&&slot.z<b.maxZ))continue;
-          const obj=g.scene.clone(true);obj.scale.multiplyScalar(scale);obj.position.set(slot.x,.12-bounds.min.y*scale,slot.z);props.add(obj);
+          const obj=g.scene.clone(true);obj.scale.multiplyScalar(scale);obj.position.set(slot.x,.12-bounds.min.y*scale,slot.z);enableCityShadows(obj,tree);props.add(obj);
         }
       }).catch(e=>console.warn('OSM street asset',e));
     }
@@ -1132,7 +1260,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean): OpenC
   }).catch(e=>{if(!disposed)console.warn('OSM fallback',e);});
   return {group:root, get osmSpawn(){return ready?osmSpawn:undefined;}, get obstacles(){return ready?realObstacles:world.obstacles;},get buildingBoxes(){return ready?realBoxes:world.buildingBoxes;},landmarkPos:world.landmarkPos,
     heightAt:(x,z)=>ready?.04:world.heightAt(x,z),isOnRoad:(x,z)=>ready?nearest(x,z)<=.5:world.isOnRoad(x,z),
-    update(dt,t,p,s,h){if(!ready)world.update(dt,t,p,s,h);},dispose(){disposed=true;controller.abort();if(!ready)world.dispose();real.remove(props);props.clear();real.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});walkMat.dispose();lineMat.dispose();mat.dispose();groundMat.dispose();facade.dispose();roof.dispose();root.clear();}};
+    update(dt,t,p,s,h){if(!ready)world.update(dt,t,p,s,h);},dispose(){disposed=true;controller.abort();if(!ready)world.dispose();real.remove(props);props.clear();reliefDispose(real);real.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});asphalt.dispose();paving.dispose();walkMat.dispose();lineMat.dispose();mat.dispose();groundMat.dispose();facadeTex.dispose();facade.dispose();roof.dispose();root.clear();}};
 }
 export function buildOpenCityWorld(city: CityDefinition, isNight: boolean): OpenCityWorld {
   const supported = new Set(['barcelone','berlin','bruges','bruxelles','dubrovnik','istanbul','lisbonne','londres','marseille','miami','new_york','paris','rotterdam','san_francisco','tokyo']);
