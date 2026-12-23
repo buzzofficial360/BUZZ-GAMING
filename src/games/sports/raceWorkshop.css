@@ -1978,3 +1978,14 @@ body:has(.hub-shell) button[aria-label="Retour au catalogue"]{display:none!impor
 .buzz-top-workshop .buzz-parts-rail>button[aria-pressed=true],.buzz-top-workshop .buzz-parts-rail>button.active{border-color:#65caff;box-shadow:0 0 12px #38bdf866;}
 .buzz-top-workshop .buzz-parts-carousel>button,.buzz-top-workshop .buzz-preview-actions button,.buzz-car-arrow{border-radius:999px!important;}
 .buzz-top-workshop .buzz-mini-tabs button{border-radius:999px;}
+/* V39: floating arc navigation, visible independently of option scrolling. */
+.race-garage-shell.buzz-premium-garage > aside.race-garage-panel.buzz-top-workshop{width:min(920px,94%)!important;max-height:48vh!important;overflow:hidden!important;pointer-events:none;gap:2px!important;}
+.buzz-top-workshop button,.buzz-top-workshop .buzz-parts-rail,.buzz-top-workshop .ws-scroll{pointer-events:auto;}
+.buzz-top-workshop > .buzz-parts-carousel{flex-shrink:0;margin:0 36px!important;}
+.buzz-top-workshop .buzz-parts-rail{padding:5px 5px 28px!important;touch-action:none;}
+.buzz-top-workshop .buzz-parts-rail>button{flex-basis:100px!important;min-height:44px!important;border-radius:999px!important;background:linear-gradient(145deg,#172b3aee,#07131aee)!important;border:1px solid #64c9ff80;}
+.buzz-top-workshop .buzz-parts-rail>button[aria-pressed=true],.buzz-top-workshop .buzz-parts-rail>button.active{border-color:#39ffb0!important;box-shadow:0 0 12px #39ffb080;}
+.buzz-top-workshop .ws-panel-footer{background:transparent!important;border:0!important;padding:2px!important;flex-shrink:0;pointer-events:none;}
+.buzz-top-workshop .ws-scroll{max-height:30vh;overflow-y:auto!important;}
+.buzz-top-workshop .buzz-close-panel{z-index:3;}
+@media(max-height:500px){.buzz-top-workshop .buzz-parts-rail{padding-bottom:22px!important}.buzz-top-workshop .buzz-parts-rail>button{min-height:30px!important;flex-basis:86px!important;font-size:10px}.buzz-top-workshop .ws-scroll{max-height:24vh}}

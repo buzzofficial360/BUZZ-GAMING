@@ -673,13 +673,11 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     }
     const rallyArt=document.createElement('canvas'); rallyArt.width=1024; rallyArt.height=512;
     const art=rallyArt.getContext('2d')!;
-    art.clearRect(0,0,1024,512);
-    art.save(); art.translate(512,256); art.rotate(-0.10);
-    for(let i=0;i<9;i++){art.fillStyle=['#f97316','#06b6d4','#ec4899'][i%3];art.fillRect(-440+i*90,-135+(i%3)*24,65,260);}
-    art.font='italic 900 126px sans-serif';art.textAlign='center';art.lineJoin='round';art.strokeStyle='#101827';art.lineWidth=18;art.strokeText('RALLY',0,10);art.fillStyle='#fff4c4';art.fillText('RALLY',0,10);
-    art.font='italic 900 58px sans-serif';art.strokeText('WEST COAST',0,85);art.fillStyle='#67e8f9';art.fillText('WEST COAST',0,85);art.restore();
+    art.fillStyle='#10251e';art.fillRect(0,0,1024,512);
+    for(let i=0;i<36;i++){art.strokeStyle=['#00ff79','#126c42','#b8ff35'][i%3];art.lineWidth=12+i%5*7;art.beginPath();art.moveTo((i*137)%1024-100,512);art.lineTo((i*137)%1024+250,0);art.stroke();}
+    art.textAlign='center';art.lineJoin='round';art.font='italic 900 150px Impact, sans-serif';art.strokeStyle='#07130c';art.lineWidth=24;art.strokeText('GARAGE',512,210,960);art.fillStyle='#c7ff43';art.fillText('GARAGE',512,210,960);art.font='italic 900 170px Impact, sans-serif';art.strokeText('BUZZ 360',512,400,960);art.fillStyle='#00ff91';art.fillText('BUZZ 360',512,400,960);
     const rallyTex=trackTex(new THREE.CanvasTexture(rallyArt));rallyTex.colorSpace=THREE.SRGBColorSpace;
-    for(const side of [-1,1]){const tag=new THREE.Mesh(new THREE.PlaneGeometry(4.7,2.35),new THREE.MeshBasicMaterial({map:rallyTex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));tag.position.set(0,2.1,side*0.16);tag.rotation.y=side<0?Math.PI:0;shutterGroup.add(tag);}
+    for(const side of [-1,1]){const tag=new THREE.Mesh(new THREE.PlaneGeometry(5.33,4.29),new THREE.MeshBasicMaterial({map:rallyTex}));tag.position.set(0,2.16,side*0.095);tag.rotation.y=side<0?Math.PI:0;shutterGroup.add(tag);}
     scene.add(shutterGroup);
     const exitDoor=shutterGroup.clone(); exitDoor.position.z=19.35; scene.add(exitDoor);
     for(const x of [-7.05,7.05]) {
@@ -741,7 +739,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     const parkingSlots: {x:number;z:number;side:number}[]=[];
     for(const side of [-1,1]) {
       exteriorBox(8.2,0.22,116,side*21,0.24,-60,grassMat);
-      exteriorBox(12.0,0.24,13,side*10.0,0.42,-14.8,grassMat);
+      exteriorBox(9.5,0.06,12,side*11.7,0.03,-15.8,new THREE.MeshStandardMaterial({color:0x493d30,roughness:1}));
       exteriorBox(10.2,0.24,110,side*11.7,0.13,-63,vergeMat);
       exteriorBox(5.2,0.22,30,side*19.5,0.24,34,grassMat);
       exteriorBox(10.2,0.12,30,side*11.7,0.065,34,vergeMat);
@@ -807,6 +805,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     addParkingModels('/assets/models/refresh/acacia-tree.glb',treeSlots.filter((_,i)=>i%2===1),4.0,true);
     // Original grass GLB accents behind the paving, not on it.
     addParkingModels('/assets/models/refresh/grass-tuft.glb',treeSlots.map(slot=>({...slot,x:slot.side*18.1,z:slot.z+0.6})),0.48,true);
+    addParkingModels('/assets/models/refresh/grass-tuft.glb',[-1,1].flatMap(side=>Array.from({length:100},(_,i)=>({side,x:side*(7.1+(i%10)*0.95),z:-21.3+Math.floor(i/10)*1.12}))),0.28,true);
     const approachLights=[-1,1].map(side=>{const light=new THREE.PointLight(0xffefd9,35,18,2);light.position.set(side*3.75,5.3,-16);scene.add(light);return light;}); scene.add(exitRoad);
     for(const side of [-1,1]) for(let z=16;z<=32;z+=5) {
       exteriorBox(0.13,4.6,0.13,side*3.9,2.3,z,steelMat);
@@ -1027,8 +1026,8 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
 
     const lift = new THREE.Group();
     const liftDeck = new THREE.Group();
-    const steel = new THREE.MeshStandardMaterial({color:0x78838e,metalness:0.96,roughness:0.24});
-    const darkSteel = new THREE.MeshStandardMaterial({color:0x303943,metalness:0.65,roughness:0.5});
+    const steel = new THREE.MeshStandardMaterial({color:0xc2cbd4,metalness:1,roughness:0.19,envMapIntensity:1.8});
+    const darkSteel = new THREE.MeshStandardMaterial({color:0x68737e,metalness:0.95,roughness:0.32,envMapIntensity:1.5});
     const yellow = new THREE.MeshStandardMaterial({color:0xe6b52c,roughness:0.6});
     const part = (parent:THREE.Group,w:number,h:number,d:number,x:number,y:number,z:number,mat:THREE.Material) => {const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);parent.add(m);return m;};
     part(lift,3.35,0.04,6.1,0,0.02,0,darkSteel);
@@ -1094,18 +1093,29 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     },undefined,()=>{pendingAssets--;});
     for(const [side,image] of [[-1,'electric-super-gt_3f08989e.webp'],[1,'v12-grand-coupe_9794da4c.webp']] as const) {
       pendingAssets++; const tex=trackTex(new THREE.TextureLoader().load('/assets/aistudio/'+image,()=>{pendingAssets--;},undefined,()=>{pendingAssets--;})); tex.colorSpace=THREE.SRGBColorSpace;
-      const poster=new THREE.Mesh(new THREE.PlaneGeometry(3,1.5),new THREE.MeshBasicMaterial({map:tex}));
-      poster.position.set(side*7.59,3.8,-2);poster.rotation.y=-side*Math.PI/2;scene.add(poster);
+      const poster=new THREE.Mesh(new THREE.PlaneGeometry(4.5,2.55),new THREE.MeshBasicMaterial({map:tex}));
+      poster.position.set(side*7.60,3.8,-2.8);poster.rotation.y=-side*Math.PI/2;scene.add(poster);
     }
 
-    // Original wall art, generated locally without network requests.
-    for (const [side,z,words,accent] of [[-1,2,'STREET LEGENDS','#f97316'],[1,2,'FULL THROTTLE','#22d3ee'],[-1,12,'WEST COAST RALLY','#a3e635'],[1,12,'DIRT / SPEED','#f472b6']] as const) {
-      const art=document.createElement('canvas'); art.width=1024; art.height=512;
-      const g=art.getContext('2d')!;
-      for(let i=0;i<36;i++){g.fillStyle=i%2?accent:'#e2e8f0';g.globalAlpha=.16;g.beginPath();g.ellipse((i*137)%1024,(i*71)%512,25+i%7*9,8+i%5*7,-.3,0,Math.PI*2);g.fill();}
-      g.globalAlpha=1;g.save();g.translate(512,256);g.rotate(-.08);g.textAlign='center';g.textBaseline='middle';g.font='italic 900 91px Impact, sans-serif';g.lineJoin='round';g.strokeStyle='#10121b';g.lineWidth=19;g.strokeText(words,0,0,960);g.strokeStyle='#f8fafc';g.lineWidth=7;g.strokeText(words,0,0,960);g.fillStyle=accent;g.fillText(words,0,0,960);g.restore();
-      const tex=trackTex(new THREE.CanvasTexture(art));tex.colorSpace=THREE.SRGBColorSpace;
-      const mesh=new THREE.Mesh(new THREE.PlaneGeometry(4.5,2.25),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));mesh.position.set(side*7.60,4.6,z);mesh.rotation.y=-side*Math.PI/2;scene.add(mesh);
+    // Large original automotive street-art murals, facing the interior.
+    for(const [side,z,accent,secondary] of [[-1,2.8,'#00ff99','#8b5cf6'],[1,2.8,'#ff497d','#00d9ff'],[-1,12,'#ffb000','#ff316b'],[1,12,'#00cfff','#c8ff32']] as const){
+      const art=document.createElement('canvas');art.width=1536;art.height=768;const g=art.getContext('2d')!;
+      g.fillStyle='#11151c';g.fillRect(0,0,1536,768);
+      for(let i=0;i<90;i++){g.globalAlpha=.25+(i%4)*.12;g.strokeStyle=i%2?accent:secondary;g.lineWidth=5+i%9*4;g.beginPath();g.moveTo((i*193)%1536,(i*71)%768);g.lineTo((i*193)%1536+230,(i*71)%768-110);g.stroke();}g.globalAlpha=1;
+      g.save();g.translate(80,85);g.scale(1.34,1.34);
+      const shape=(pts:number[][],fill:string,stroke='#0a0c12',width=8)=>{g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=fill;g.fill();g.strokeStyle=stroke;g.lineWidth=width;g.lineJoin='round';g.stroke();};
+      g.shadowColor=accent;g.shadowBlur=28;g.fillStyle=accent;g.fillRect(160,375,720,14);g.shadowBlur=0;
+      shape([[65,320],[105,265],[270,225],[390,130],[650,115],[795,215],[925,245],[980,315],[960,365],[75,365]],accent);
+      shape([[315,225],[410,145],[635,135],[750,220]],'#162a40','#e6faff',5);
+      shape([[110,290],[285,255],[540,260],[800,230],[925,260],[760,310],[330,330]],secondary);
+      shape([[760,210],[785,160],[925,150],[935,168],[815,180],[805,220]],'#252735');
+      shape([[70,345],[290,350],[775,345],[970,330],[990,367],[80,383]],'#252735',accent,4);
+      for(const x of [255,790]){g.beginPath();g.arc(x,350,84,0,Math.PI*2);g.fillStyle='#0a0b10';g.fill();g.strokeStyle='#e7e9ef';g.lineWidth=8;g.stroke();g.beginPath();g.arc(x,350,58,0,Math.PI*2);g.fillStyle='#475569';g.fill();for(let i=0;i<10;i++){const a=i*Math.PI/5;g.strokeStyle='#dbeafe';g.lineWidth=9;g.beginPath();g.moveTo(x+Math.cos(a)*12,350+Math.sin(a)*12);g.lineTo(x+Math.cos(a)*52,350+Math.sin(a)*52);g.stroke();}g.beginPath();g.arc(x,350,15,0,Math.PI*2);g.fillStyle=secondary;g.fill();}
+      shape([[92,277],[178,257],[150,281],[90,293]],'#e7ffff',accent,3);shape([[890,252],[950,270],[955,286],[900,274]],'#ff244d',secondary,3);g.restore();
+      const tex=trackTex(new THREE.CanvasTexture(art));tex.colorSpace=THREE.SRGBColorSpace;const mesh=new THREE.Mesh(new THREE.PlaneGeometry(5.1,3.9),new THREE.MeshBasicMaterial({map:tex}));mesh.position.set(side*7.39,4.5,z);mesh.rotation.y=-side*Math.PI/2;scene.add(mesh);
+    }
+    for(const [i,name] of ['front-bumper(1).glb','front-bumper(1).glb','ultimate_car_spoiler_pack__game-ready.glb'].entries()){
+      addEquipment(name,i===1?5.8:-5.8,10.5+i*2.2,2.0,.48,.65,root=>{root.traverse(n=>{if(n instanceof THREE.Mesh){const tint=[0x00b8ff,0xff315f,0x9cff22][i];n.material=Array.isArray(n.material)?n.material.map(m=>{const c=m.clone();if(c instanceof THREE.MeshStandardMaterial)c.color.setHex(tint);return c;}):n.material.clone();if(n.material instanceof THREE.MeshStandardMaterial)n.material.color.setHex(tint);}});});
     }
     let cinematicTime = propsRef.current.skipEntry ? 13 : 0;
     let entrySent = false;

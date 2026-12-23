@@ -500,7 +500,7 @@ function WorkshopCarousel({children}: {children: React.ReactNode}) {
   const rail = useRef<HTMLDivElement>(null);
   const drag = useRef({x:0, start:0, time:0, velocity:0, active:false, moved:false});
   const animation = useRef(0);
-  const curve = () => {const el=rail.current;if(!el)return;const center=el.getBoundingClientRect().left+el.clientWidth/2;Array.from(el.children).forEach(child=>{const node=child as HTMLElement;const r=node.getBoundingClientRect();const d=Math.min(1,Math.abs(r.left+r.width/2-center)/Math.max(1,el.clientWidth/2));node.style.setProperty('--arc-y',`${-10*d*d}px`);node.style.setProperty('--arc-scale',`${1-.13*d}`);});};
+  const curve = () => {const el=rail.current;if(!el)return;const center=el.getBoundingClientRect().left+el.clientWidth/2;Array.from(el.children).forEach(child=>{const node=child as HTMLElement;const r=node.getBoundingClientRect();const d=Math.min(1,Math.abs(r.left+r.width/2-center)/Math.max(1,el.clientWidth/2));node.style.setProperty('--arc-y',`${22*d*d}px`);node.style.setProperty('--arc-scale',`${1-.20*d}`);});};
   useEffect(()=>{curve();const el=rail.current;if(!el)return;const ro=new ResizeObserver(curve);ro.observe(el);return()=>{ro.disconnect();cancelAnimationFrame(animation.current);};},[children]);
   return <div className="buzz-parts-carousel"><button type="button" aria-label="Précédent" onClick={()=>rail.current?.scrollBy({left:-260,behavior:'smooth'})}>‹</button><div className="buzz-parts-rail" ref={rail} onScroll={curve} onPointerDown={e=>{if(e.button!==0)return;cancelAnimationFrame(animation.current);drag.current={x:e.clientX,start:e.clientX,time:performance.now(),velocity:0,active:true,moved:false};}} onPointerMove={e=>{const d=drag.current;if(!d.active||!rail.current)return;if(!d.moved&&Math.abs(e.clientX-d.start)<5)return;if(!d.moved){d.moved=true;e.currentTarget.setPointerCapture(e.pointerId);}const now=performance.now(),dx=d.x-e.clientX;rail.current.scrollLeft+=dx;d.velocity=dx/Math.max(8,now-d.time)*16;d.x=e.clientX;d.time=now;}} onPointerUp={e=>{const d=drag.current;d.active=false;if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);let v=performance.now()-d.time<100?Math.max(-55,Math.min(55,d.velocity)):0;const coast=()=>{if(!rail.current||Math.abs(v)<.5)return;rail.current.scrollLeft+=v;v*=.91;animation.current=requestAnimationFrame(coast);};if(d.moved)animation.current=requestAnimationFrame(coast);}} onPointerCancel={()=>{drag.current.active=false;}} onPointerLeave={()=>{if(!drag.current.moved)drag.current.active=false;}} onClickCapture={e=>{if(drag.current.moved){e.preventDefault();e.stopPropagation();drag.current.moved=false;}}} onWheel={e=>{if(rail.current)rail.current.scrollLeft+=(e.deltaX||e.deltaY);}}>{children}</div><button type="button" aria-label="Suivant" onClick={()=>rail.current?.scrollBy({left:260,behavior:'smooth'})}>›</button></div>;
 }
@@ -533,7 +533,7 @@ export function RacingGame({
   useEffect(() => { if (phase !== "garage") setGarageDeparting(false); }, [phase]);
   const [hubStep, setHubStep] = useState<'mode' | 'city' | 'track' | 'setup'>('mode');
   const [freeChoice, setFreeChoice] = useState(false);
-  const [styleCategory, setStyleCategory] = useState('');
+  const [styleCategory, setStyleCategory] = useState('Carrosserie:spoiler');
   const [tab, setTab] = useState<'cars' | 'style' | 'workshop' | 'race' | 'multi'>('cars');
   const [selectedLevel, setSelectedLevel] = useState<number>(() => {
     if (typeof window !== 'undefined') {
@@ -951,7 +951,7 @@ export function RacingGame({
   };
   const openStyle = () => {
     if (!styleBaseline.current) styleBaseline.current = {...garage};
-    setTab('style'); setPanelOpen(true);
+    setTab('style'); setPanelOpen(true); setStyleCategory(prev => prev || 'Carrosserie:spoiler');
   };
 
   const updateMeta = useCallback((patch: Partial<RacingMetaSettings>) => {
@@ -2658,10 +2658,9 @@ export function RacingGame({
         {panelOpen && liftReady && !garageDeparting && (
         <aside className="race-garage-panel buzz-top-workshop">
           <button type="button" className="buzz-close-panel" onClick={() => finishStyle(false)}>✕ Fermer</button>
-          <nav className="buzz-mini-tabs" aria-label="Personnalisation">
-            <button type="button" title="Carrosserie" aria-label="Carrosserie" aria-pressed={tab==='style'} onClick={openStyle}>Personnalisation</button>
-            <button type="button" title="Mécanique" aria-label="Mécanique" aria-pressed={tab==='workshop'} onClick={()=>{if(styleBaseline.current){saveGarageConfig(garage);styleBaseline.current=null;}setTab('workshop');}}>Mécanique</button>
-          </nav>
+          <WorkshopCarousel>{[
+            ['Carrosserie:spoiler','🚘','Carrosserie'],['Jantes et pneus:9','🛞','Jantes & pneus'],['Peinture:8','🎨','Peinture'],['Décorations:5','✨','Vinyles'],['Carrosserie:lights','💡','Éclairage'],['Néons:','🌈','Néons'],['mechanical','⚙','Mécanique']
+          ].map(([id,icon,label])=><button key={id} type="button" className="buzz-category-card" aria-pressed={id==='mechanical'?tab==='workshop':tab==='style'&&styleCategory.split(':')[0]===id.split(':')[0]} onClick={()=>{if(!styleBaseline.current)styleBaseline.current={...garage};if(id==='mechanical'){setTab('workshop');}else{setTab('style');setStyleCategory(id);}}}><span>{icon}</span>{label}</button>)}</WorkshopCarousel>
           <div className="ws-scroll">
             {tab === 'cars' && (
               <>
@@ -2739,7 +2738,7 @@ export function RacingGame({
             )}
 
             {tab === 'style' && (<>
-<WorkshopCarousel><button type="button" className="buzz-category-card" aria-pressed={styleCategory.startsWith("Carrosserie:")} onClick={()=>setStyleCategory("Carrosserie:")}><span>🚘</span>Carrosserie</button><button type="button" className="buzz-category-card" aria-pressed={styleCategory.startsWith("Décorations:")} onClick={()=>setStyleCategory("Décorations:")}><span>✨</span>Décorations</button><button type="button" className="buzz-category-card" aria-pressed={styleCategory.startsWith("Jantes et pneus:")} onClick={()=>setStyleCategory("Jantes et pneus:")}><span>🛞</span>Jantes et pneus</button><button type="button" className="buzz-category-card" aria-pressed={styleCategory.startsWith("Peinture:")} onClick={()=>setStyleCategory("Peinture:")}><span>🎨</span>Peinture</button><button type="button" className="buzz-category-card" onClick={()=>setStyleCategory("Néons:")}><span>💡</span>Néons</button></WorkshopCarousel>
+
 {styleCategory==="Néons:" && <WorkshopCarousel>{[0,0x00aaff,0xff0044,0x00ff88,0x9933ff,0xffffff].map(hex=><button key={hex} type="button" className={`ws-choice${garage.neonHex===hex?" active":""}`} onClick={()=>updateGarage({neonHex:hex})}><span style={{display:"block",height:20,background:hex?`#${hex.toString(16).padStart(6,"0")}`:"#222"}}/>{hex?"Néon":"Éteint"}</button>)}</WorkshopCarousel>}
 {styleCategory.startsWith("Carrosserie:") && <div className="buzz-part-options"><WorkshopCarousel>{Object.keys(PARTS).map(kind=><button type="button" key={kind} className="buzz-category-card" aria-pressed={styleCategory===`Carrosserie:${kind}`} onClick={()=>setStyleCategory(`Carrosserie:${kind}`)}>{({spoiler:'Ailerons',front:'Pare-chocs avant',rear:'Pare-chocs arrière',hood:'Capots',skirt:'Bas de caisse',lights:'Phares',fenders:'Ailes',mirrors:'Rétroviseurs',taillights:'Feux arrière'} as Record<string,string>)[kind]}</button>)}</WorkshopCarousel>{PARTS[styleCategory.split(':')[1]] && <WorkshopCarousel><button type="button" className="ws-choice" onClick={()=>updateGarage({customParts:{...garage.customParts,[styleCategory.split(':')[1]]:''}})}>Origine</button>{PARTS[styleCategory.split(':')[1]].map((part,i)=><button type="button" key={i} className={`ws-choice${garage.customParts?.[styleCategory.split(':')[1]]===String(i)?' active':''}`} onClick={()=>updateGarage({customParts:{...garage.customParts,[styleCategory.split(':')[1]]:String(i)},...(styleCategory==='Carrosserie:spoiler'?{spoiler:'none' as const}:{})})}><PartThumb part={part}/>{part.label}</button>)}</WorkshopCarousel>}</div>}
 {styleCategory.startsWith("Décorations:") && (<> <WorkshopCarousel><button type="button" className="buzz-category-card" aria-pressed={styleCategory==="Décorations:5"} onClick={()=>setStyleCategory("Décorations:5")}><span>✨</span>Autocollants & Déco</button></WorkshopCarousel>{styleCategory==="Décorations:5" && (<div className="buzz-part-options"><strong>Autocollants & Déco</strong>
@@ -2878,7 +2877,7 @@ export function RacingGame({
                   </button>
                 </div>
 
-                <details className="ws-field buzz-part"><summary><span>⚙️</span> Bloc moteur (coffre arrière ouvert)</summary>
+                <details className="ws-field buzz-part" open><summary><span>⚙️</span> Bloc moteur (coffre arrière ouvert)</summary>
                   <div className="ws-grid-2">
                     {ENGINE_BLOCKS.map((eb) => (
                       <button
@@ -2935,6 +2934,7 @@ export function RacingGame({
                   </div>
                 </details>
 
+                <WorkshopCarousel>{(['auto','manual'] as const).map(mode=><button key={mode} type="button" className={`ws-choice${controlsCfg.transmission===mode?' active':''}`} onClick={()=>updateControls({transmission:mode})}>{mode==='auto'?'Boîte auto':'Boîte manuelle'}</button>)}</WorkshopCarousel>
                 {upgradeItems.map((u) => {
                   const tier = garage[u.key];
                   const cost = upgradeCost(tier);
@@ -3406,7 +3406,7 @@ export function RacingGame({
           </div>
 
           <div className="ws-panel-footer">
-            {tab === "style" ? <div className="buzz-preview-actions"><button type="button" onClick={()=>finishStyle(false)}>Annuler</button><button type="button" onClick={()=>finishStyle(true)}>Valider</button></div> : <button
+            {(tab === "style" || tab === "workshop") ? <div className="buzz-preview-actions"><button type="button" onClick={()=>finishStyle(false)}>Annuler</button><button type="button" onClick={()=>finishStyle(true)}>Valider</button></div> : <button
               type="button"
               className="ws-launch-btn"
               onClick={() => {
@@ -3452,7 +3452,7 @@ export function RacingGame({
             skipEntry={garageVisited}
             onEntryComplete={() => setGarageVisited(true)}
             workshop={routeReady}
-            onWorkshopReady={() => setLiftReady(true)}
+            onWorkshopReady={() => {setLiftReady(true);openStyle();}}
             onDepartureComplete={() => setPhase("race")}
           />
 
