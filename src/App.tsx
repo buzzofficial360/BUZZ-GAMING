@@ -46,6 +46,7 @@ export default function App() {
 
   // Progressively bake all 30 transparent PBR 3D catalog sculptures on ONE shared offscreen WebGL context
   useEffect(() => {
+    if(activeGame) return;
     let cancelled = false;
     let idx = 0;
     let timer = 0;
@@ -70,7 +71,7 @@ export default function App() {
       window.clearTimeout(timer);
       disposeCatalogBaker();
     };
-  }, []);
+  }, [activeGame]);
 
   const filteredGames = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -166,7 +167,8 @@ export default function App() {
   const ActiveGameComponent = activeGame ? GAME_COMPONENTS[activeGame.game.id] : null;
 
   return (
-    <div className="min-h-screen bg-[#e5f3df] text-[#102116] flex flex-col">
+    <div className="buzz-electric-home min-h-screen flex flex-col">
+      <style>{` .buzz-electric-home{color:#d8ffe9;background:radial-gradient(ellipse at 50% 15%,#124c38 0%,#071b17 45%,#030908 90%);isolation:isolate;position:relative}.buzz-electric-home:before{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;background-image:linear-gradient(30deg,#24ffab14 1px,transparent 1px),linear-gradient(150deg,#24ffab14 1px,transparent 1px),radial-gradient(circle,#63ffc655 1px,transparent 2px);background-size:80px 46px,80px 46px,113px 97px;mask-image:linear-gradient(#000,transparent 95%)}.buzz-electric-home>header,.buzz-electric-home>main,.buzz-electric-home>footer{position:relative}.buzz-electric-home>header [class*="text-[#"],.buzz-electric-home>main [class*="text-[#"],.buzz-electric-home>footer [class*="text-[#"]{color:#b6e8d0}.buzz-electric-home h1,.buzz-electric-home header .font-display{color:#72ffb5!important;text-shadow:0 0 22px #00ff88aa}.buzz-electric-home .game-item-stage{background:transparent;border:0}.buzz-electric-home .game-item-stage:hover .game-item-model{filter:drop-shadow(0 0 18px #00ff9a88)}.buzz-electric-home .game-item-name{color:#e1fff0!important}.buzz-electric-home .game-item-halo{background:radial-gradient(ellipse,#00ff9a55,transparent 70%)}.buzz-electric-home input{color:#e1fff0!important;border-color:#4acb90!important}.buzz-electric-home input::placeholder{color:#91b9a5}.buzz-electric-home>header:after{content:"";position:absolute;bottom:0;left:5%;right:5%;height:1px;background:linear-gradient(90deg,transparent,#42ffac,transparent)} `}</style>
       {/* Clean 3-Zone Top Bar */}
       <header className="w-full max-w-[1380px] mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-6">
         <button
