@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import type { CityDefinition, LandmarkStyle } from './raceCities';
 import type { TrackObstacle } from './trackBuilder';
@@ -86,7 +87,10 @@ interface BuildingGlbSlot {
   z: number;
   targetHeight: number;
   rotY: number;
-  variant: 0 | 1 | 2;
+  variant: number;
+  width: number;
+  depth: number;
+  fallback: THREE.Object3D[];
 }
 
 interface ChunkEntry {
@@ -391,9 +395,14 @@ export function buildOpenCityWorld(city: CityDefinition, isNight: boolean): Open
       const src = glbCache.buildings[slot.variant % glbCache.buildings.length];
       if (!src) continue;
       const bld = cloneNormalized(src, slot.targetHeight, 0.0, false);
+      bld.updateMatrixWorld(true);
+      const size = new THREE.Box3().setFromObject(bld).getSize(new THREE.Vector3());
+      const limit = Math.min(1, slot.width / Math.max(size.x, size.z, 0.01), slot.depth / Math.max(size.x, size.z, 0.01));
+      bld.scale.setScalar(limit);
       bld.position.set(slot.x, 0, slot.z);
       bld.rotation.y = slot.rotY;
       entry.propGroup.add(bld);
+      slot.fallback.forEach(mesh => { mesh.visible = false; });
     }
   }
 
@@ -560,6 +569,7 @@ export function buildOpenCityWorld(city: CityDefinition, isNight: boolean): Open
         const hvac = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.2, 1.8), hvacMat);
         hvac.position.set(bx + dx + (idx % 2 === 0 ? 3.2 : -3.2), bh + 1.55, bz + dz + 2.2);
         cGrp.add(skirt, body, midCornice, roof, parapet, pent, hvac);
+        buildingSlots.push({ x: bx + dx, z: bz + dz, targetHeight: bh, rotY: idx * Math.PI / 2, variant: Math.floor(hSeed * 997), width: bw * 0.96, depth: bd * 0.96, fallback: [skirt, body, midCornice, roof, parapet, pent, hvac] });
 
         // Exact solid AABB collision box (NEVER drive through buildings!)
         cBoxes.push({
@@ -816,6 +826,15 @@ export function buildOpenCityWorld(city: CityDefinition, isNight: boolean): Open
   }
 
   // Stream ALL real GLB assets asynchronously (buildings, trees, bush, lamp, cone, athlete, traffic cars)
+  const urbanLoader = new GLTFLoader();
+  const commonBuildings = ['apartment-block-01', 'apartment-block-02', 'corner-block', 'tower-block'];
+  const localBuildings = city.id === 'paris' ? ['paris-house-a', 'paris-house-b'] : city.id === 'dubrovnik' ? ['dubrovnik-house-a', 'dubrovnik-house-b'] : [];
+  const urbanNames = [...localBuildings, ...commonBuildings];
+  void Promise.allSettled(urbanNames.map(name => urbanLoader.loadAsync(`/assets/models/refresh/${name}.glb`))).then(results => {
+    if (disposed) return;
+    glbCache.buildings = results.flatMap(result => result.status === 'fulfilled' ? [result.value.scene] : []);
+    for (const chunk of chunks.values()) populateChunkBuildings(chunk);
+  });
   void Promise.allSettled([
     ...treeKeys.map((k) =>
       loadModelGltf(k).then((g) => {
