@@ -39,6 +39,7 @@ export interface RaceGaragePreviewProps {
   kit: BodyKit;
   spoiler: 'none' | 'sport' | 'gt';
   doorOpen: boolean;
+  rideHeight?: number;
   hoodOpen: boolean;
   trunkOpen: boolean;
   engineBlock: EngineBlockId;
@@ -1297,6 +1298,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
         if(u>0 && u<1) for(const wheel of st.carObj?.wheels ?? []) wheel.pivot.rotation.x+=dt*12;
         if(workshopTime>=2.8){camera.position.set(Math.sin(carYaw)*Math.min(distance,4.7),1.6+Math.sin(pitch)*Math.min(distance,4.7),13-Math.cos(carYaw)*Math.min(distance,4.7));}else{camera.position.set(3.2*u,2.5,13*u+6*(1-u)-5*u);}camera.lookAt(0,1.1,13*u);
       } else if(st.carAnchor) {st.carAnchor.position.set(0,0.045,0);}
+      if (st.carObj) st.carObj.bodyGroup.position.y = propsRef.current.rideHeight ?? 0;
       renderer.render(scene, camera);
       if (leaving && departureTime >= 3 && !departureSent) {
         departureSent = true; propsRef.current.onDepartureComplete?.();

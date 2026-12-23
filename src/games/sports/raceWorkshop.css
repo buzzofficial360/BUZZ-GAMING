@@ -2004,3 +2004,4 @@ body:has(.hub-shell) button[aria-label="Retour au catalogue"]{display:none!impor
 .buzz-top-workshop .ws-choice.active,.buzz-top-workshop button[aria-pressed=true]{border-color:#39ffb0!important;background:#16443d!important;}
 .buzz-top-workshop .ws-field,.buzz-top-workshop .buzz-part-options{background:transparent!important;color:#eafaff!important;}
 .buzz-top-workshop .buzz-round-categories button{flex:0 0 28px!important;width:28px!important;height:28px!important;min-height:28px!important;}
+.buzz-mechanical-controls{display:grid;gap:5px;font-size:11px}.buzz-mechanical-controls details{background:#101b25;border:1px solid #344655;border-radius:10px;padding:7px}.buzz-mechanical-controls summary{cursor:pointer;color:#dcebf5}.buzz-mechanical-controls label{display:block;margin:6px 0}.buzz-mechanical-controls input[type=range]{width:100%;accent-color:#36d4df}.buzz-mechanical-controls .ws-choice{font-size:10px;padding:5px;min-height:26px}

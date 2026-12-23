@@ -193,6 +193,9 @@ interface GarageConfig {
   tireTier: number;
   brakeTier: number;
   suspensionTier: number;
+  rideHeight: number;
+  brakeBias: number;
+  absEnabled: boolean;
   nitroTier: number;
   credits: number;
   carDamage: Record<string, number>;
@@ -235,6 +238,9 @@ const DEFAULT_GARAGE: GarageConfig = {
   tireTier: 0,
   brakeTier: 0,
   suspensionTier: 0,
+  rideHeight: 0,
+  brakeBias: 60,
+  absEnabled: true,
   nitroTier: 0,
   credits: 1200,
   carDamage: {},
@@ -277,6 +283,9 @@ function loadGarageConfig(): GarageConfig {
       engineTier: Math.max(0, Math.min(3, Number(p.engineTier ?? 0))),
       tireTier: Math.max(0, Math.min(3, Number(p.tireTier ?? 0))),
       brakeTier: Math.max(0, Math.min(3, Number(p.brakeTier ?? 0))),
+      rideHeight: Math.max(-0.08, Math.min(0.12, Number(p.rideHeight) || 0)),
+      brakeBias: Math.max(45, Math.min(75, Number(p.brakeBias) || 60)),
+      absEnabled: p.absEnabled !== false,
       suspensionTier: Math.max(0, Math.min(3, Number(p.suspensionTier ?? 0))),
       nitroTier: Math.max(0, Math.min(3, Number(p.nitroTier ?? 0))),
       credits: Number.isFinite(p.credits) ? Math.max(0, Number(p.credits)) : DEFAULT_GARAGE.credits,
@@ -1262,7 +1271,7 @@ export function RacingGame({
     const engineBoost = 1 + cfg.engineTier * 0.055 + ebSpec.speedBonus + afSpec.respBonus * 0.5;
     const accelBoost = engineBoost + tbSpec.accelBonus + afSpec.respBonus * 0.6;
     const tireBoost = 1 + cfg.tireTier * 0.095;
-    const brakeBoost = 1 + cfg.brakeTier * 0.09;
+    const brakeBoost = (1 + cfg.brakeTier * 0.09) * (1 - Math.abs(cfg.brakeBias - 60) * 0.004) * (cfg.absEnabled ? 1 : 0.94);
     const suspBoost = 1 + cfg.suspensionTier * 0.075;
     const nitroBoost = 1 + cfg.nitroTier * 0.10;
     const rainGrip = isRain ? 0.84 : 1.0;
@@ -1770,7 +1779,7 @@ export function RacingGame({
       } else {
         brakeHoldSec = 0;
       }
-      const handbrake = canDrive && (inp.drift || gpDrift || brakeHoldSec >= 0.42);
+      const handbrake = canDrive && (inp.drift || gpDrift || (!cfg.absEnabled && brakeHoldSec >= 0.42));
       const nosRes = canDrive ? consumeNos(nos, (inp.nos || gpNos) && throttle > 0, dt) : { active: false, amount: nos };
       nos = nosRes.amount;
       const nosActive = nosRes.active;
@@ -2006,7 +2015,7 @@ export function RacingGame({
       playerCar.root.position.copy(playerPos);
       playerCar.root.rotation.order = 'YXZ';
       playerCar.root.rotation.set(roadPitch, heading, roadRoll);
-      playerCar.bodyGroup.position.set(playerBasePos.x, playerBasePos.y - damage * 0.035, playerBasePos.z);
+      playerCar.bodyGroup.position.set(playerBasePos.x, playerBasePos.y + cfg.rideHeight - damage * 0.035, playerBasePos.z);
       playerCar.bodyGroup.rotation.set(
         playerBaseRot.x + bodyPitch + (damage > 0.25 ? Math.sin(elapsed * 22) * damage * 0.006 : 0),
         playerBaseRot.y,
@@ -2669,7 +2678,7 @@ export function RacingGame({
         {panelOpen && liftReady && !garageDeparting && (
         <aside className="race-garage-panel buzz-top-workshop">
           <button type="button" className="buzz-close-panel" onClick={() => finishStyle(false)}>✕ Fermer</button>
-          <div className="buzz-compact-selects"><div className="buzz-round-categories">{[['Carrosserie','🚘'],['Jantes et pneus','🛞'],['Peinture','🎨'],['mechanical','🔧'],['Décorations','✨'],['Néons','💡']].map(([v,icon])=><button type="button" key={v} title={v==='mechanical'?'Mécanique':v} aria-label={v==='mechanical'?'Mécanique':v} aria-pressed={v==='mechanical'?tab==='workshop':tab==='style'&&styleCategory.startsWith(v+':')} onClick={()=>{if(v==='mechanical'){setTab('workshop');setStyleCategory('');}else{setTab('style');setStyleCategory(v+':'+(v==='Carrosserie'?'front':v==='Jantes et pneus'?'9':v==='Peinture'?'8':v==='Décorations'?'5':''));}}}>{icon}</button>)}</div>
+          <div className="buzz-compact-selects"><div className="buzz-round-categories">{[['Carrosserie','🚘'],['Jantes et pneus','🛞'],['Peinture','🎨'],['mechanical','🔧'],['Décorations','✨'],['Néons','💡']].map(([v,icon])=><button type="button" key={v} title={v==='mechanical'?'Mécanique':v} aria-label={v==='mechanical'?'Mécanique':v} aria-pressed={v==='mechanical'?tab==='workshop':tab==='style'&&styleCategory.startsWith(v+':')} onClick={()=>{if(v==='mechanical'){setTab('workshop');setStyleCategory('');setTrunkOpen(true);setPartFocus(f=>({angle:0.45,seq:f.seq+1}));}else{setTab('style');setStyleCategory(v+':'+(v==='Carrosserie'?'front':v==='Jantes et pneus'?'9':v==='Peinture'?'8':v==='Décorations'?'5':''));}}}>{icon}</button>)}</div>
           {tab==='style' && styleCategory.startsWith('Carrosserie:') && <select aria-label="Pièce" value={styleCategory.split(':')[1]} onChange={e=>{const k=e.target.value;setStyleCategory('Carrosserie:'+k);setPartFocus(f=>({angle:k==='front'||k==='hood'||k==='lights'?2.65:k==='rear'||k==='spoiler'?0.45:1.48,seq:f.seq+1}));}}><option value="">Choisir une pièce</option>{Object.keys(PARTS).map(k=><option key={k} value={k}>{({spoiler:'Ailerons',front:'Pare-chocs avant',rear:'Pare-chocs arrière',hood:'Capots',skirt:'Bas de caisse',lights:'Phares',fenders:'Kit large / ailes',mirrors:'Rétroviseurs',taillights:'Feux arrière'} as Record<string,string>)[k]}</option>)}</select>}
           {tab==='style' && ['Jantes et pneus','Peinture','Décorations'].includes(styleCategory.split(':')[0]) && <select aria-label="Sous-catégorie" value={styleCategory.split(':')[1]} onChange={e=>setStyleCategory(styleCategory.split(':')[0]+':'+e.target.value)}><option value="">Choisir</option>{(styleCategory.startsWith('Jantes')?[['9','Jantes'],['6','Diamètre'],['7','Largeur']]:styleCategory.startsWith('Peinture')?[['8','Carrosserie'],['10','Jantes et vitres']]:[['5','Vinyles']]).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>}</div>
           <div className="ws-scroll">
@@ -2830,6 +2839,11 @@ export function RacingGame({
 
             {tab === 'workshop' && (
               <>
+                <div className="buzz-mechanical-controls">
+                  <details open><summary>Suspension • hauteur de caisse</summary><label>Hauteur : {Math.round(garage.rideHeight*1000)} mm<input type="range" min={-0.08} max={0.12} step={0.005} value={garage.rideHeight} onChange={e=>updateGarage({rideHeight:Number(e.target.value)})}/></label><button className="ws-choice" onClick={()=>updateGarage({rideHeight:0})}>Origine</button></details>
+                  <details><summary>Freins</summary><div className="ws-grid-2">{['Origine','Sport','Compétition','Carbone'].map((name,i)=><button key={name} className={`ws-choice${garage.brakeTier===i?' active':''}`} onClick={()=>{updateGarage({brakeTier:i});setPartFocus(f=>({angle:1.48,seq:f.seq+1}));}}>{name}</button>)}</div><label>Répartition avant : {garage.brakeBias}%<input type="range" min={45} max={75} value={garage.brakeBias} onChange={e=>updateGarage({brakeBias:Number(e.target.value)})}/></label><label><input type="checkbox" checked={garage.absEnabled} onChange={e=>updateGarage({absEnabled:e.target.checked})}/> ABS</label></details>
+                  <details><summary>Compartiments mécaniques</summary><button className="ws-choice" onClick={()=>{setHoodOpen(v=>!v);setTrunkOpen(false);setPartFocus(f=>({angle:2.65,seq:f.seq+1}));}}>{hoodOpen?'Fermer':'Ouvrir'} le capot</button><button className="ws-choice" onClick={()=>{setTrunkOpen(v=>!v);setHoodOpen(false);setPartFocus(f=>({angle:0.45,seq:f.seq+1}));}}>{trunkOpen?'Fermer':'Ouvrir'} le compartiment arrière</button></details>
+                </div>
                 <div className="ws-stats-box">
                   <div className="ws-stat-row">
                     <span>Puissance</span>
@@ -3439,6 +3453,7 @@ export function RacingGame({
             kit={garage.kit}
             spoiler={garage.spoiler}
             doorOpen={doorOpen}
+            rideHeight={garage.rideHeight}
             hoodOpen={hoodOpen}
             trunkOpen={trunkOpen}
             engineBlock={garage.engineBlock}
