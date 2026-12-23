@@ -969,7 +969,7 @@ export function RacingGame({
   };
   const openStyle = () => {
     if (!styleBaseline.current) styleBaseline.current = {...garage};
-    setTab('style'); setPanelOpen(true); setStyleCategory('');
+    setTab('style'); setPanelOpen(true); setStyleCategory('Peinture:8');
   };
 
   const updateMeta = useCallback((patch: Partial<RacingMetaSettings>) => {
@@ -1076,7 +1076,7 @@ export function RacingGame({
           : 'day';
     const isAurora = currentMeta.weather === 'aurora';
     const mood: 'sunrise' | 'day' | 'sunset' | 'night' =
-      currentMeta.timeOfDay === 'auto' ? defaultMood : currentMeta.timeOfDay;
+      currentMeta.timeOfDay === 'auto' ? (isOpenCity?'day':defaultMood) : currentMeta.timeOfDay;
     const isRain = currentMeta.weather === 'rain';
     const isFog = currentMeta.weather === 'fog';
     const useCityTint = isOpenCity || hubCategory === 'cities';
@@ -2262,7 +2262,7 @@ export function RacingGame({
 
       ctx.camera.fov = THREE.MathUtils.lerp(ctx.camera.fov, nosActive ? 88 : 66 + Math.min(16, speedKmh * 0.065), Math.min(1, dt * 6));
       ctx.camera.updateProjectionMatrix();
-      ctx.camera.position.copy(camPos);
+      ctx.camera.position.lerp(camPos,1-Math.exp(-dt*12));
       ctx.camera.lookAt(camTarget);
 
       // Update key light shadow target around player car
@@ -2680,7 +2680,7 @@ export function RacingGame({
         {panelOpen && liftReady && !garageDeparting && (
         <aside className="race-garage-panel buzz-top-workshop">
           <button type="button" className="buzz-close-panel" onClick={() => finishStyle(false)}>✕ Fermer</button>
-          <div className="buzz-compact-selects"><div className="buzz-round-categories">{[['Carrosserie','🚘'],['Jantes et pneus','🛞'],['Peinture','🎨'],['mechanical','🔧'],['Décorations','✨'],['Néons','💡']].map(([v,icon])=><button type="button" key={v} title={v==='mechanical'?'Mécanique':v} aria-label={v==='mechanical'?'Mécanique':v} aria-pressed={v==='mechanical'?tab==='workshop':tab==='style'&&styleCategory.startsWith(v+':')} onClick={()=>{if(v==='mechanical'){setTab('workshop');setStyleCategory('');setTrunkOpen(true);setPartFocus(f=>({angle:0.45,seq:f.seq+1}));}else{setTab('style');setStyleCategory(v+':'+(v==='Carrosserie'?'front':v==='Jantes et pneus'?'9':v==='Peinture'?'8':v==='Décorations'?'5':''));}}}>{icon}</button>)}</div>
+          <div className="buzz-compact-selects"><div className="buzz-round-categories">{[['Carrosserie','🚘'],['Jantes et pneus','🛞'],['Peinture','🎨'],['mechanical','⚙️'],['Décorations','✨'],['Néons','💡']].map(([v,icon])=><button type="button" key={v} title={v==='mechanical'?'Moteur et mécanique':v} aria-label={v==='mechanical'?'Moteur et mécanique':v} aria-pressed={v==='mechanical'?tab==='workshop':tab==='style'&&styleCategory.startsWith(v+':')} onClick={()=>{if(v==='mechanical'){setTab('workshop');setStyleCategory('');setTrunkOpen(true);setPartFocus(f=>({angle:0.45,seq:f.seq+1}));}else{setTab('style');if(v==='Jantes et pneus')setPartFocus(f=>({angle:1.48,seq:f.seq+1}));setStyleCategory(v+':'+(v==='Carrosserie'?'front':v==='Jantes et pneus'?'9':v==='Peinture'?'8':v==='Décorations'?'5':''));}}}>{icon}</button>)}</div>
           {tab==='style' && styleCategory.startsWith('Carrosserie:') && <select aria-label="Pièce" value={styleCategory.split(':')[1]} onChange={e=>{const k=e.target.value;setStyleCategory('Carrosserie:'+k);setPartFocus(f=>({angle:k==='front'||k==='hood'||k==='lights'?2.65:k==='rear'||k==='spoiler'?0.45:1.48,seq:f.seq+1}));}}><option value="">Choisir une pièce</option>{Object.keys(PARTS).map(k=><option key={k} value={k}>{({spoiler:'Ailerons',front:'Pare-chocs avant',rear:'Pare-chocs arrière',hood:'Capots',skirt:'Bas de caisse',lights:'Phares',fenders:'Kit large / ailes',mirrors:'Rétroviseurs',taillights:'Feux arrière'} as Record<string,string>)[k]}</option>)}</select>}
           {tab==='style' && ['Jantes et pneus','Peinture','Décorations'].includes(styleCategory.split(':')[0]) && <select aria-label="Sous-catégorie" value={styleCategory.split(':')[1]} onChange={e=>setStyleCategory(styleCategory.split(':')[0]+':'+e.target.value)}><option value="">Choisir</option>{(styleCategory.startsWith('Jantes')?[['9','Jantes'],['6','Diamètre'],['7','Largeur']]:styleCategory.startsWith('Peinture')?[['8','Carrosserie'],['10','Jantes et vitres']]:[['5','Vinyles']]).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>}</div>
           <div className="ws-scroll">

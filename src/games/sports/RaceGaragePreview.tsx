@@ -972,7 +972,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     let deckYaw=0; let focusUntil=0;
     let lastShadowYaw = carYaw;
     let pitch = 0.16;
-    let distance = 7.0;
+    let distance = 7.0; let focusDistance=5.5; const orbitTarget=new THREE.Vector3(); const lookTarget=new THREE.Vector3();
     let dragging = false;
     let lastX = 0;
     let lastY = 0;
@@ -1084,9 +1084,9 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       }
     },undefined,()=>{pendingAssets--;});
     for(const side of [-1,1]){
-      addEquipment('fern.glb',side*6.2,5.5,0.9,1.05,0.9);
-      buildWallCabinet(scene,side*6.1,9.3);
-      addEquipment('fern.glb',side*6.1,-4.0,0.8,0.95,0.8);
+
+      buildToolCabinet(scene,side*2.6,8.5,Math.PI);
+
       const name=side<0?'cars/front-engine-track-supercar.glb':'cars/wedge-supercar.glb';
       addEquipment(name,side*5.0,side<0?-1.5:1.5,2.0,1.15,4.4,root=>{if(root.parent)root.parent.rotation.y=side<0?0:Math.PI;});
     }
@@ -1164,7 +1164,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
 
       const st = sceneStateRef.current;
 
-      if(propsRef.current.workshop && propsRef.current.partFocus && propsRef.current.partFocus.seq!==lastPartFocus){lastPartFocus=propsRef.current.partFocus.seq;st.targetYaw=propsRef.current.partFocus.angle+deckYaw;focusUntil=elapsed+12;}
+      if(propsRef.current.workshop && propsRef.current.partFocus && propsRef.current.partFocus.seq!==lastPartFocus){lastPartFocus=propsRef.current.partFocus.seq;st.targetYaw=propsRef.current.partFocus.angle+deckYaw;focusUntil=elapsed+12;focusDistance= Math.abs(propsRef.current.partFocus.angle-1.48)<0.3?3.5:4.5;}
       if (st.targetYaw !== null && !dragging) {
         let diff = st.targetYaw - carYaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
@@ -1176,7 +1176,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       }
 
       if (st.carAnchor) {
-        st.carAnchor.rotation.y = carYaw;
+        st.carAnchor.rotation.y = propsRef.current.workshop?0:carYaw;
         if (!isSoftwareGl && Math.abs(carYaw - lastShadowYaw) > 0.08) {
           lastShadowYaw = carYaw;
           renderer.shadowMap.needsUpdate = true;
@@ -1233,10 +1233,10 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       if (propsRef.current.departing && departureTime < 0) departureTime = 0;
       if (departureTime >= 0) departureTime += dt;
       else if (warmed && carReady && catalogReady && pendingAssets===0 && countdown>=3) cinematicTime += dt;
-      const loaded=carReady && catalogReady;
+      const loaded=carReady && catalogReady && pendingAssets===0;
       if(loaded && !warmed){renderer.compile(scene,camera);renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);warmed=true;prevTime=performance.now();}
-      const assetsReady=loaded && warmed; if(assetsReady) countdown+=dt;
-      loading.style.display=(assetsReady && countdown>=3)?"none":"grid"; counter.textContent=assetsReady?String(Math.max(1,3-Math.floor(countdown))):"Préparation…"; if(assetsReady && countdown>=2){loading.style.background="transparent";loading.style.pointerEvents="none";}
+      const assetsReady=loaded && warmed; if(assetsReady) countdown=3;
+      loading.style.display=assetsReady?"none":"grid"; counter.textContent="Chargement…";
       if (reducedMotion && countdown>=3) { cinematicTime = 13; if (departureTime >= 0) departureTime = 5; }
       const entering = false;
       if (countdown>=3 && !entering && !entrySent) { entrySent = true; propsRef.current.onEntryComplete?.(); }
@@ -1307,7 +1307,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
         st.carAnchor.position.set(0,0.045,0);
         st.carAnchor.rotation.y=0;
         if(elapsed>focusUntil && !dragging && st.targetYaw===null) carYaw+=dt*.15;
-        camera.position.set(Math.sin(carYaw)*Math.min(distance,5.5),1.6+Math.sin(pitch)*Math.min(distance,5.5),Math.cos(carYaw)*Math.min(distance,5.5));camera.lookAt(0,1.05,0);
+        const radius=Math.min(distance,elapsed<focusUntil&&!dragging?focusDistance:5.5); orbitTarget.set(Math.sin(carYaw)*radius,1.6+Math.sin(pitch)*radius,Math.cos(carYaw)*radius); camera.position.copy(orbitTarget); lookTarget.set(0,elapsed<focusUntil?0.65:1.05,0); camera.lookAt(lookTarget);
       } else if(st.carAnchor) {st.carAnchor.position.set(0,0.045,0);}
       if (st.carObj) st.carObj.bodyGroup.position.y = propsRef.current.rideHeight ?? 0;
       renderer.render(scene, camera);
