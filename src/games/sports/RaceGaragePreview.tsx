@@ -969,7 +969,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     propsRef.current.onReady?.();
     let carYaw = -0.62;
     let lastPartFocus=0;
-    let deckYaw=0; let focusUntil=0;
+    let deckYaw=0; let focusUntil=0; let focusActive=false; let smoothRadius=5.5; let smoothLook=1.05; let smoothHeight=1.6;
     let lastShadowYaw = carYaw;
     let pitch = 0.16;
     let distance = 7.0; let focusDistance=5.5; const orbitTarget=new THREE.Vector3(); const lookTarget=new THREE.Vector3();
@@ -1165,7 +1165,8 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
 
       const st = sceneStateRef.current;
 
-      if(propsRef.current.workshop && propsRef.current.partFocus && propsRef.current.partFocus.seq!==lastPartFocus){lastPartFocus=propsRef.current.partFocus.seq;st.targetYaw=propsRef.current.partFocus.angle+deckYaw;focusUntil=elapsed+12;focusDistance= Math.abs(propsRef.current.partFocus.angle-1.48)<0.3?3.5:4.5;}
+      if(propsRef.current.workshop && propsRef.current.partFocus && propsRef.current.partFocus.seq!==lastPartFocus){lastPartFocus=propsRef.current.partFocus.seq;st.targetYaw=propsRef.current.partFocus.angle+deckYaw;focusActive=true;focusUntil=Infinity;focusDistance= Math.abs(propsRef.current.partFocus.angle-1.48)<0.3?3.5:4.5;}
+      if(focusActive && !propsRef.current.partFocus){focusActive=false;focusUntil=0;st.targetYaw=-0.62;lastPartFocus=-1;}
       if (st.targetYaw !== null && !dragging) {
         let diff = st.targetYaw - carYaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
@@ -1309,7 +1310,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
         if(elapsed>focusUntil && !dragging && st.targetYaw===null) deckYaw+=dt*.15;
         st.carAnchor.rotation.y=deckYaw;
         plinth.rotation.y=deckYaw;plinthRing.rotation.y=deckYaw;ledRing.rotation.z=deckYaw;
-        const radius=Math.min(distance,elapsed<focusUntil&&!dragging?focusDistance:5.5); orbitTarget.set(Math.sin(carYaw)*radius,1.6+Math.sin(pitch)*radius,Math.cos(carYaw)*radius); camera.position.copy(orbitTarget); lookTarget.set(0,elapsed<focusUntil?0.65:1.05,0); camera.lookAt(lookTarget);
+        const close=focusActive && !dragging; const wheelClose=close && focusDistance===3.5; const blend=1-Math.exp(-dt*3.5); smoothRadius=THREE.MathUtils.lerp(smoothRadius,Math.min(distance,close?focusDistance:5.5),blend); smoothLook=THREE.MathUtils.lerp(smoothLook,wheelClose?0.48:close?0.75:1.05,blend); smoothHeight=THREE.MathUtils.lerp(smoothHeight,wheelClose?0.95:1.6,blend); orbitTarget.set(Math.sin(carYaw)*smoothRadius,smoothHeight+Math.sin(pitch)*smoothRadius,Math.cos(carYaw)*smoothRadius); camera.position.copy(orbitTarget); lookTarget.set(0,smoothLook,0); camera.lookAt(lookTarget);
       } else if(st.carAnchor) {st.carAnchor.position.set(0,0.045,0);}
       if (st.carObj) st.carObj.bodyGroup.position.y = propsRef.current.rideHeight ?? 0;
       renderer.render(scene, camera);
@@ -1367,8 +1368,9 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     props.mirrorStyle,
   ]);
 
-  useEffect(() => { const car=sceneStateRef.current.carObj; if(car){applyCustomParts(car.bodyGroup,props.customParts,props.paintHex);applyCustomWheels(car.wheels,props.customParts?.rim);} }, [props.customParts]);
+  useEffect(() => { const car=sceneStateRef.current.carObj; if(car){applyCustomParts(car.bodyGroup,props.customParts,props.paintHex);} }, [props.customParts]);
 
+  useEffect(() => { const car=sceneStateRef.current.carObj; if(car) applyCustomWheels(car.wheels,props.customParts?.rim); }, [props.customParts?.rim]);
   useEffect(() => { const car=sceneStateRef.current.carObj; if(car) applyVinyl(car.bodyGroup,props.vinylId); }, [props.vinylId]);
 
   // Ultra-fast <1ms in-place material mutation (ZERO geometry rebuild lag!) + subtle bounce feedback
