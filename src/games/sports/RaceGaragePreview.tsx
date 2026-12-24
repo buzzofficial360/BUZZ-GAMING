@@ -1306,8 +1306,9 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
         camera.position.set(3.6,2.5,z-5);camera.lookAt(0,1,z);
       } else if(st.carAnchor && propsRef.current.workshop) {
         st.carAnchor.position.set(0,0.045,0);
-        st.carAnchor.rotation.y=0;
-        if(elapsed>focusUntil && !dragging && st.targetYaw===null) carYaw+=dt*.15;
+        if(elapsed>focusUntil && !dragging && st.targetYaw===null) deckYaw+=dt*.15;
+        st.carAnchor.rotation.y=deckYaw;
+        plinth.rotation.y=deckYaw;plinthRing.rotation.y=deckYaw;ledRing.rotation.z=deckYaw;
         const radius=Math.min(distance,elapsed<focusUntil&&!dragging?focusDistance:5.5); orbitTarget.set(Math.sin(carYaw)*radius,1.6+Math.sin(pitch)*radius,Math.cos(carYaw)*radius); camera.position.copy(orbitTarget); lookTarget.set(0,elapsed<focusUntil?0.65:1.05,0); camera.lookAt(lookTarget);
       } else if(st.carAnchor) {st.carAnchor.position.set(0,0.045,0);}
       if (st.carObj) st.carObj.bodyGroup.position.y = propsRef.current.rideHeight ?? 0;
@@ -1352,7 +1353,6 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     let cancelled=false; void prepareSuppliedCar(props.modelKey).then(ok=>{if(!cancelled && ok) st.rebuildCar('none');}); return ()=>{cancelled=true;};
   }, [
     props.modelKey,
-    props.customParts,
     props.rimStyle,
     props.kit,
     props.spoiler,
@@ -1366,6 +1366,8 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     props.rearBumper,
     props.mirrorStyle,
   ]);
+
+  useEffect(() => { const car=sceneStateRef.current.carObj; if(car){applyCustomParts(car.bodyGroup,props.customParts,props.paintHex);applyCustomWheels(car.wheels,props.customParts?.rim);} }, [props.customParts]);
 
   useEffect(() => { const car=sceneStateRef.current.carObj; if(car) applyVinyl(car.bodyGroup,props.vinylId); }, [props.vinylId]);
 
