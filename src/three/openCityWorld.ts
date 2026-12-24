@@ -40,6 +40,7 @@ export function buildingContact(b: BuildingBox, x: number, z: number, radius: nu
 
 export interface OpenCityWorld {
   group: THREE.Group;
+  ready?: boolean;
   osmSpawn?: {x:number;z:number;heading:number};
   obstacles: TrackObstacle[];
   buildingBoxes: BuildingBox[];
@@ -1040,6 +1041,8 @@ function buildProceduralCityWorld(city: CityDefinition, isNight: boolean): OpenC
 // OSM stage 1: real road network, with procedural fallback on download failure.
 export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapError?: () => void): OpenCityWorld {
   const world = buildProceduralCityWorld(city, isNight);
+  const detailed: {slot: {x:number;z:number;fallback:THREE.Group}; obj?:THREE.Object3D; create:()=>THREE.Object3D; active:boolean; shadow?:boolean}[]=[];
+  let lodTick=0; const lastPos=new THREE.Vector3(); let hasLast=false;
   const root = new THREE.Group(); if(!onMapError) root.add(world.group);
   const real = new THREE.Group();
   let ready = false, disposed = false;
@@ -1237,7 +1240,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
       }
       // Only replace compact footprints where a rectangular model fits entirely inside.
       const cx=(minX+maxX)/2,cz=(minZ+maxZ)/2,w=(maxX-minX)*.90,d=(maxZ-minZ)*.90;
-      if(modelSlots.length<220 && w>=4 && d>=4 && w/d>.25 && w/d<4 &&
+      if(w>=4 && d>=4 && w/d>.25 && w/d<4 &&
         [-.5,-.25,0,.25,.5].every(a=>[-.5,-.25,0,.25,.5].every(b=>inside(cx+a*w,cz+b*d,pts)&&nearest(cx+a*w,cz+b*d)>.35))){
         detailSlots.splice(detailStart);
         const fallback=new THREE.Group();
@@ -1285,16 +1288,17 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
     const hash=(x:number,z:number)=>{const v=Math.sin(x*12.9898+z*78.233)*43758.5453;return v-Math.floor(v);};
     void Promise.allSettled(names.map(n=>loader.loadAsync(`/assets/models/refresh/${n}.glb`))).then(results=>{
       if(disposed)return;
-      const models=results.flatMap(r=>{if(r.status!=='fulfilled')return [];const src=r.value.scene;src.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(src);const size=bounds.getSize(new THREE.Vector3());return Math.min(size.x,size.y,size.z)>.001?[{src,bounds,size}]:[];});
+      const models=results.flatMap(r=>{if(r.status!=='fulfilled')return [];const src=r.value.scene;src.traverse(n=>{if(n instanceof THREE.Mesh)for(const m of Array.isArray(n.material)?n.material:[n.material]){if(m instanceof THREE.MeshStandardMaterial)for(const tex of [m.map,m.normalMap,m.roughnessMap,m.metalnessMap])if(tex&&!(tex instanceof THREE.CompressedTexture)){tex.generateMipmaps=true;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.anisotropy=4;tex.needsUpdate=true;}}});src.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(src);const size=bounds.getSize(new THREE.Vector3());return Math.min(size.x,size.y,size.z)>.001?[{src,bounds,size}]:[];});
       if(!models.length)return;
-      modelSlots.sort((a,b)=>Math.hypot(a.x,a.z)-Math.hypot(b.x,b.z)).slice(0,180).forEach(slot=>{
+      modelSlots.forEach(slot=>{
         const candidates=models.flatMap(m=>[0,Math.PI/2].map(angle=>{const swap=angle!==0;const sx=slot.w/(swap?m.size.z:m.size.x),sz=slot.d/(swap?m.size.x:m.size.z),sy=slot.h/m.size.y;return {m,angle,sx,sy,sz,score:Math.max(sx,sy,sz)/Math.min(sx,sy,sz)};})).filter(c=>c.score<2.1).sort((a,b)=>a.score-b.score);
         if(!candidates.length)return;
         const c=candidates[Math.floor(hash(slot.x,slot.z)*Math.min(4,candidates.length))];
-        const obj=cloneNormalized(c.m.src,slot.h,0,true);obj.rotation.y=c.angle;
-        const box=new THREE.Box3().setFromObject(obj),size=box.getSize(new THREE.Vector3());
-        const fit=Math.min(slot.w/size.x,slot.d/size.z,1);if(fit<.65)return;
-        obj.scale.multiplyScalar(fit);obj.position.set(slot.x,0,slot.z);enableCityShadows(obj);props.add(obj);slot.fallback.visible=false;
+        const create=()=>{const obj=cloneNormalized(c.m.src,slot.h,0,true);obj.rotation.y=c.angle;
+          const box=new THREE.Box3().setFromObject(obj),size=box.getSize(new THREE.Vector3());
+          const fit=Math.min(slot.w/Math.max(.001,size.x),slot.d/Math.max(.001,size.z),1);
+          obj.scale.multiplyScalar(fit);obj.position.set(slot.x,0,slot.z);enableCityShadows(obj);return obj;};
+        detailed.push({slot,create,active:false});
       });
     });
     const treeKeys:ModelKey[]=city.id==='barcelone'?['palm_tree_1','birch_tree_1','pine_tree_1']:['birch_tree_1','pine_tree_1','pine_tree_3'];
@@ -1359,9 +1363,9 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
     }
     streetHud.textContent=best<18?name:'';streetHud.style.opacity=streetHud.textContent?'1':'0';
   };
-  return {group:root, get osmSpawn(){return ready?osmSpawn:undefined;}, get obstacles(){return ready?realObstacles:world.obstacles;},get buildingBoxes(){return ready?realBoxes:world.buildingBoxes;},landmarkPos:world.landmarkPos,
+  return {group:root, get ready(){return ready;}, get osmSpawn(){return ready?osmSpawn:undefined;}, get obstacles(){return ready?realObstacles:world.obstacles;},get buildingBoxes(){return ready?realBoxes:world.buildingBoxes;},landmarkPos:world.landmarkPos,
     heightAt:(x,z)=>ready?.04:world.heightAt(x,z),isOnRoad:(x,z)=>ready?nearest(x,z)<=.5:world.isOnRoad(x,z),
-    update(dt,t,p,s,h){if(!ready)world.update(dt,t,p,s,h);else {updateStreet(dt,p.x,p.z);}},dispose(){streetHud.remove();disposed=true;controller.abort();if(!ready)world.dispose();real.remove(props);props.clear();reliefDispose(real);real.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});asphalt.dispose();paving.dispose();walkMat.dispose();lineMat.dispose();mat.dispose();groundMat.dispose();shopTex.dispose();shopMat.dispose();facadeTex.dispose();facade.dispose();roof.dispose();root.clear();}};
+    update(dt,t,p,s,h){if(!ready)world.update(dt,t,p,s,h);else {updateStreet(dt,p.x,p.z);lodTick+=dt;if(lodTick>.18){lodTick=0;const delta=hasLast?p.clone().sub(lastPos):new THREE.Vector3();if(delta.lengthSq()>0.01)delta.normalize().multiplyScalar(Math.min(100,Math.abs(s)*2));lastPos.copy(p);hasLast=true;let changes=0;for(const entry of detailed){const {slot}=entry;const d=Math.min(Math.hypot(slot.x-p.x,slot.z-p.z),Math.hypot(slot.x-p.x-delta.x,slot.z-p.z-delta.z));const want=d<(entry.active?230:180);if(want!==entry.active&&changes<4){changes++;entry.active=want;if(want){entry.obj=entry.create();props.add(entry.obj);}else if(entry.obj){props.remove(entry.obj);entry.obj=undefined;}slot.fallback.visible=!want;}const shadow=d<75;if(entry.active&&entry.shadow!==shadow){entry.shadow=shadow;entry.obj?.traverse(n=>{if(n instanceof THREE.Mesh)n.castShadow=shadow;});}}}}},dispose(){streetHud.remove();disposed=true;controller.abort();if(!ready)world.dispose();real.remove(props);props.clear();reliefDispose(real);real.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});asphalt.dispose();paving.dispose();walkMat.dispose();lineMat.dispose();mat.dispose();groundMat.dispose();shopTex.dispose();shopMat.dispose();facadeTex.dispose();facade.dispose();roof.dispose();root.clear();}};
 }
 export function buildOpenCityWorld(city: CityDefinition, isNight: boolean, onMapError?: () => void): OpenCityWorld {
   const supported = new Set(['barcelone','berlin','bruges','bruxelles','dubrovnik','istanbul','lisbonne','londres','marseille','miami','new_york','paris','rotterdam','san_francisco','tokyo']);
