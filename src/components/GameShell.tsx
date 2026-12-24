@@ -181,8 +181,8 @@ export function GameShell({
         </button>
       </div>
 
-      {/* Bottom-left small Return button (user requirement) */}
-      <button
+      {/* Racing has its own back control */}
+      {!isRacing && <button
         type="button"
         onClick={() => {
           buzzAudio.click();
@@ -193,7 +193,7 @@ export function GameShell({
       >
         <ArrowLeft className="w-3 h-3 text-sky-300" />
         <span>Retour</span>
-      </button>
+      </button>}
 
       {/* Top-center minimal transient status hint */}
       {!isRacing && hud.statusText && (
