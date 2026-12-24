@@ -37,4 +37,5 @@ export const GAME_COMPONENTS: Record<GameId, React.LazyExoticComponent<Component
   quiz: lazy(() => import('./arcade/QuizGame')),
   chifoumi: lazy(() => import('./arcade/ChifoumiGame')),
   kart: lazy(() => import('./arcade/KartGame')),
+  galaxy_crush: lazy(() => import('./galaxy/BuzzGalaxyCrushWrapper')),
 };

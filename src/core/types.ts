@@ -33,7 +33,8 @@ export type GameId =
   | 'reflexes'
   | 'quiz'
   | 'chifoumi'
-  | 'kart';
+  | 'kart'
+  | 'galaxy_crush';
 
 export interface GameReward {
   id: string;

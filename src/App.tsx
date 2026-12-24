@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Search, Volume2, VolumeX } from 'lucide-react';
 import { BuzzBoltIcon } from './components/BuzzBoltIcon';
 import { CatalogItem } from './components/CatalogItem';
@@ -17,6 +17,8 @@ import {
 import { BuzzSaveState, GameCategory, GameDefinition, GameId, GameResult, HudState } from './core/types';
 import { GAME_COMPONENTS } from './games/registry';
 import { bakeCatalogSnapshot, disposeCatalogBaker } from './three/catalogBaker';
+
+const BuzzGalaxyCrush = lazy(() => import('./games/galaxy/BuzzGalaxyCrush'));
 
 export default function App() {
   const [save, setSave] = useState<BuzzSaveState>(() => {
@@ -248,7 +250,7 @@ export default function App() {
         <section className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-[#102116]/10">
           <div>
             <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-[#102116]">
-              Catalogue des 16 jeux 3D
+              Catalogue des {ACTIVE_GAMES_CATALOG.length} jeux 3D
             </h1>
             <p className="mt-1.5 text-sm text-[#35523e] tabular-nums">
               <span>{totalCompleted.toLocaleString('fr-FR')} / {TOTAL_PLATFORM_LEVELS.toLocaleString('fr-FR')} niveaux</span>
@@ -312,7 +314,7 @@ export default function App() {
 
       {/* Quiet minimal footer */}
       <footer className="w-full max-w-[1380px] mx-auto px-5 sm:px-8 py-6 border-t border-[#102116]/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#3f5d47]">
-        <span>BUZZ Gaming — 16 jeux phares · {TOTAL_PLATFORM_LEVELS.toLocaleString('fr-FR')} niveaux progressifs</span>
+        <span>BUZZ Gaming — {ACTIVE_GAMES_CATALOG.length} jeux phares · {TOTAL_PLATFORM_LEVELS.toLocaleString('fr-FR')} niveaux progressifs</span>
         <button
           type="button"
           onClick={() => setModalTab('progress')}
@@ -341,8 +343,27 @@ export default function App() {
         />
       )}
 
-      {/* Full-Screen Active Game Shell */}
-      {activeGame && ActiveGameComponent && (
+      {/* Full-Screen Standalone Flagship: BUZZ GALAXY CRUSH */}
+      {activeGame && activeGame.game.id === 'galaxy_crush' && (
+        <Suspense
+          fallback={
+            <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#040917] text-sky-200 text-sm">
+              Chargement de BUZZ GALAXY CRUSH…
+            </div>
+          }
+        >
+          <BuzzGalaxyCrush
+            onExit={handleExitGame}
+            onSyncScore={(sc, won, lvl) => {
+              const update = recordGameOutcome(save, 'galaxy_crush', Math.min(100, lvl), sc, won);
+              setSave(update.nextState);
+            }}
+          />
+        </Suspense>
+      )}
+
+      {/* Full-Screen Active Game Shell (Standard BUZZ Games) */}
+      {activeGame && activeGame.game.id !== 'galaxy_crush' && ActiveGameComponent && (
         <GameShell
           game={activeGame.game}
           progress={save.games[activeGame.game.id]}

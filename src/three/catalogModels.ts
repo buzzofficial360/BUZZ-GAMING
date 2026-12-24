@@ -683,6 +683,42 @@ export function buildCatalogSculpture(gameId: GameId): THREE.Group {
       g.add(kart);
       break;
     }
+
+    case 'galaxy_crush': {
+      const planet = new THREE.Mesh(
+        new THREE.SphereGeometry(0.66, 28, 22),
+        new THREE.MeshPhysicalMaterial({
+          color: 0x0284c7,
+          emissive: 0x0c4a6e,
+          emissiveIntensity: 0.45,
+          roughness: 0.22,
+          metalness: 0.18,
+          clearcoat: 0.85,
+        }),
+      );
+      const ringA = new THREE.Mesh(
+        new THREE.TorusGeometry(1.06, 0.06, 12, 42),
+        new THREE.MeshStandardMaterial({ color: 0x00d9ff, emissive: 0x0099ff, emissiveIntensity: 0.8, metalness: 0.6, roughness: 0.2 }),
+      );
+      ringA.rotation.set(Math.PI * 0.42, 0.35, 0.12);
+      const ringB = new THREE.Mesh(
+        new THREE.TorusGeometry(1.24, 0.032, 10, 42),
+        new THREE.MeshStandardMaterial({ color: 0xa855f7, emissive: 0x9333ea, emissiveIntensity: 0.75, metalness: 0.5, roughness: 0.2 }),
+      );
+      ringB.rotation.set(Math.PI * 0.55, -0.45, -0.2);
+      const starOrb = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.24, 0),
+        new THREE.MeshPhysicalMaterial({ color: 0xfde047, emissive: 0xf59e0b, emissiveIntensity: 0.9, metalness: 0.8, roughness: 0.15 }),
+      );
+      starOrb.position.set(0.86, 0.66, 0.25);
+      const gem = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.18, 0),
+        new THREE.MeshPhysicalMaterial({ color: 0xf472b6, emissive: 0xdb2777, emissiveIntensity: 0.7, clearcoat: 1 }),
+      );
+      gem.position.set(-0.9, -0.5, 0.32);
+      g.add(planet, ringA, ringB, starOrb, gem);
+      break;
+    }
   }
 
   return g;

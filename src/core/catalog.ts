@@ -14,6 +14,8 @@ export const CATEGORY_LABELS: Record<'all' | GameCategory, string> = {
  * BUZZ Pêche removed; other legacy games temporarily deactivated without deleting their code.
  */
 export const ACTIVE_GAME_IDS: GameId[] = [
+  // Jeu phare intergalactique — 50 galaxies × 2 000 niveaux (100 000 niveaux)
+  'galaxy_crush',
   // Très haute priorité — Les 10 jeux phares
   'racing',
   'moto',
@@ -729,6 +731,30 @@ export const GAMES_CATALOG: GameDefinition[] = [
     rewards: [
       { id: 'kart_turbo', title: 'Kart Turbo Azur', unlockLevel: 10, kind: 'vehicle', description: 'Double échappement chromé.' },
       { id: 'kart_king', title: 'Trophée Roi du Circuit', unlockLevel: 50, kind: 'trophy', description: 'Champion incontesté.' },
+    ],
+  },
+  {
+    id: 'galaxy_crush',
+    index: 31,
+    name: 'BUZZ GALAXY CRUSH',
+    category: 'arcade',
+    categoryLabel: 'Match-3 Intergalactique',
+    shortDescription: 'Fusionne les étoiles. Déchaîne les galaxies. Conquiers l’infini — 50 galaxies et 100 000 niveaux en 3D.',
+    tutorialSteps: [
+      'Cliquez ou glissez deux objets spatiaux adjacents pour les fusionner.',
+      'Alignez 4 objets pour créer un rayon électrique, 5 pour une supernova, 6 pour un trou noir.',
+      'Brisez les blocages multicouches (1 à 4 coups) en faisant des alignements juste à côté.',
+      'Voyagez à travers 50 galaxies et 100 000 niveaux progressifs avec boss et coffres cosmiques.',
+    ],
+    controlsSummary: 'Clic / Tactile : échanger · Pouvoirs & Carte 50 galaxies intégrés',
+    accentHex: '#00c2ff',
+    secondaryHex: '#a855f7',
+    hasAI: false,
+    totalLevels: 100000,
+    rewards: [
+      { id: 'gc_spark', title: 'Première Étincelle', unlockLevel: 1, kind: 'trophy', description: 'Conquérir votre premier niveau galactique.' },
+      { id: 'gc_titan', title: 'Chasseur de Titans', unlockLevel: 25, kind: 'trophy', description: 'Vaincre un boss intergalactique.' },
+      { id: 'gc_inf', title: 'Empereur de l’Infini', unlockLevel: 100, kind: 'theme', description: 'Maîtrise de la constellation.' },
     ],
   },
 ];
