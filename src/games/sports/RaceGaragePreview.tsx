@@ -528,7 +528,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     );
     plinthRing.rotation.x = Math.PI / 2;
     plinthRing.position.y = 0.038;
-    scene.add(plinthRing);
+    plinthRing.visible = false;
 
     // Recessed LED source with a soft, texture-based light spill on the floor.
     const glowCanvas = document.createElement('canvas');
@@ -1050,7 +1050,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
 
     const lift = new THREE.Group();
     const liftDeck = new THREE.Group();
-    for(const source of [plinth,plinthRing,ledRing]) liftDeck.add(source.clone());
+    for(const source of [plinth,ledRing]) liftDeck.add(source.clone());
     lift.add(liftDeck); lift.add(spill.clone()); lift.position.set(0,0,13);/* second plateau removed */
     for(let i=0;i<4;i++){const a=i*Math.PI/2;const light=new THREE.PointLight(0x009dff,2.4,2.4,2);light.position.set(Math.cos(a)*3.6,.16,13+Math.sin(a)*3.6);scene.add(light);}
     const equipmentLoader=new GLTFLoader();
@@ -1309,7 +1309,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
         st.carAnchor.position.set(0,0.045,0);
         if(elapsed>focusUntil && !dragging && st.targetYaw===null) deckYaw+=dt*.15;
         st.carAnchor.rotation.y=deckYaw;
-        plinth.rotation.y=deckYaw;plinthRing.rotation.y=deckYaw;ledRing.rotation.z=deckYaw;
+        plinth.rotation.y=deckYaw;ledRing.rotation.set(Math.PI/2,0,0);
         const close=focusActive && !dragging; const wheelClose=close && focusDistance===3.5; const blend=1-Math.exp(-dt*3.5); smoothRadius=THREE.MathUtils.lerp(smoothRadius,Math.min(distance,close?focusDistance:5.5),blend); smoothLook=THREE.MathUtils.lerp(smoothLook,wheelClose?0.48:close?0.75:1.05,blend); smoothHeight=THREE.MathUtils.lerp(smoothHeight,wheelClose?0.95:1.6,blend); orbitTarget.set(Math.sin(carYaw)*smoothRadius,smoothHeight+Math.sin(pitch)*smoothRadius,Math.cos(carYaw)*smoothRadius); camera.position.copy(orbitTarget); lookTarget.set(0,smoothLook,0); camera.lookAt(lookTarget);
       } else if(st.carAnchor) {st.carAnchor.position.set(0,0.045,0);}
       if (st.carObj) st.carObj.bodyGroup.position.y = propsRef.current.rideHeight ?? 0;
