@@ -430,8 +430,39 @@ function seededRng(seedInit: number) {
   };
 }
 
+const FAMOUS_CIRCUITS: Array<{
+  name: string;
+  country: string;
+  theme: TrackThemeId;
+  style: CircuitStyle;
+  approxLengthM: number;
+  laps: number;
+}> = [
+  { name: 'Circuit de Spa-Francorchamps', country: 'Belgique', theme: 'forest', style: 'circuit', approxLengthM: 2800, laps: 2 },
+  { name: 'Autodromo Nazionale Monza', country: 'Italie', theme: 'alpine', style: 'speed', approxLengthM: 2950, laps: 2 },
+  { name: 'Silverstone Circuit', country: 'Royaume-Uni', theme: 'harbor', style: 'circuit', approxLengthM: 2700, laps: 2 },
+  { name: 'Nürburgring GP-Strecke', country: 'Allemagne', theme: 'summit', style: 'touge', approxLengthM: 2650, laps: 2 },
+  { name: 'Suzuka International Racing Course', country: 'Japon', theme: 'city_night', style: 'circuit', approxLengthM: 2680, laps: 2 },
+  { name: 'Circuit de Barcelona-Catalunya', country: 'Espagne', theme: 'coastal', style: 'circuit', approxLengthM: 2450, laps: 2 },
+  { name: 'Autodromo Enzo e Dino Ferrari · Imola', country: 'Italie', theme: 'alpine', style: 'touge', approxLengthM: 2380, laps: 2 },
+  { name: 'Circuit Zandvoort', country: 'Pays-Bas', theme: 'coastal', style: 'drift', approxLengthM: 2150, laps: 2 },
+  { name: 'Circuit de la Sarthe · Le Mans', country: 'France', theme: 'harbor', style: 'speed', approxLengthM: 3200, laps: 1 },
+];
+
 export function getCircuitMeta(index: number): CircuitCatalogMeta {
   const n = Math.max(1, Math.min(TOTAL_CAR_CIRCUITS, Math.floor(index)));
+  if (n <= FAMOUS_CIRCUITS.length) {
+    const fc = FAMOUS_CIRCUITS[n - 1];
+    return {
+      index: n,
+      theme: fc.theme,
+      style: fc.style,
+      nosProfile: fc.style === 'speed' ? 'large' : 'standard',
+      name: `${fc.name} (${fc.country})`,
+      styleLabel: STYLE_LABELS[fc.style],
+      approxLengthM: fc.approxLengthM,
+    };
+  }
   const theme = CAR_TRACK_ORDER[(n - 1) % CAR_TRACK_ORDER.length];
   const base = TRACK_THEMES[theme];
   const rng = seededRng(n * 4999 + 137);
@@ -490,71 +521,134 @@ export function raceTrackSpec(theme: TrackThemeId, level: number, mode: 'car' | 
     return { ...base, points, raceVariant: n, raceMode: mode, roadWidth: mountain ? 9.8 : 10.8, name: `${base.name} · Moto ${n}` };
   }
 
-  // Car circuits: 500 genuinely distinct procedural spline silhouettes (drift rings, high-speed GP, city circuits, touges)
+  // Car circuits: 500 genuinely distinct non-oval motorsport layouts built from 8 real racing archetypes
+  // (long straights, heavy-braking hairpins, left-right chicanes, tight technical loops, sweeping S-curves, progressive Easy -> Expert!)
   const meta = getCircuitMeta(n);
   const city = theme === 'city_night' || theme === 'cyber_ring' || theme === 'harbor' || base.hasBuildings;
   const mountain = theme === 'alpine' || theme === 'summit' || theme === 'forest';
   const style = meta.style;
 
+  // 8 authentic closed-loop normalized track archetypes [x, z] in roughly [-1, 1] (zero boring ovals!)
+  const CIRCUIT_ARCHETYPES: number[][][] = [
+    // 0: Long Straight + Heavy Braking Hairpin + Chicane (Monza / Baku style — Easy/Fast)
+    [
+      [-1.00, 0.00], [-0.40, 0.00], [0.25, 0.00], [0.85, 0.00],
+      [1.08, 0.14], [1.02, 0.36], [0.76, 0.32], [0.62, 0.56],
+      [0.88, 0.78], [0.46, 0.94], [-0.08, 0.72], [-0.28, 0.94],
+      [-0.78, 0.88], [-0.94, 0.62], [-0.52, 0.42], [-0.74, 0.22],
+      [-1.08, 0.18],
+    ],
+    // 1: Double Hairpin Switchback Complex (Technical — Hard)
+    [
+      [-0.98, -0.10], [-0.22, -0.10], [0.55, -0.10], [1.02, -0.10],
+      [1.06, 0.14], [0.68, 0.22], [0.36, 0.08], [0.22, 0.30],
+      [0.64, 0.42], [0.96, 0.58], [0.76, 0.88], [0.30, 0.72],
+      [0.10, 0.96], [-0.34, 0.88], [-0.14, 0.52], [-0.56, 0.44],
+      [-0.86, 0.74], [-1.06, 0.48], [-0.74, 0.20], [-1.04, 0.08],
+    ],
+    // 2: Sweeping S-Curves + Tight Inner Loop (Suzuka-inspired — Medium/Hard)
+    [
+      [-0.96, -0.24], [-0.38, -0.28], [0.18, -0.08], [0.58, -0.34],
+      [0.98, -0.14], [0.92, 0.24], [0.52, 0.16], [0.32, 0.44],
+      [0.72, 0.68], [0.52, 0.96], [0.06, 0.82], [-0.18, 0.48],
+      [-0.46, 0.78], [-0.88, 0.68], [-0.94, 0.36], [-0.52, 0.22],
+      [-0.78, -0.02], [-1.04, -0.08],
+    ],
+    // 3: High-Speed Club Track with Chicane (Easy / Flowing)
+    [
+      [-0.95, 0.00], [-0.25, 0.00], [0.45, 0.00], [0.96, 0.10],
+      [1.02, 0.44], [0.68, 0.68], [0.22, 0.52], [0.06, 0.82],
+      [-0.38, 0.88], [-0.78, 0.66], [-0.98, 0.34],
+    ],
+    // 4: Tight Hairpin Ladder (Drift / Touge / Expert)
+    [
+      [-0.96, -0.68], [-0.18, -0.72], [0.58, -0.68], [0.98, -0.48],
+      [0.54, -0.26], [-0.08, -0.36], [-0.36, -0.12], [0.24, 0.04],
+      [0.86, 0.12], [0.94, 0.40], [0.42, 0.42], [0.16, 0.64],
+      [0.64, 0.84], [0.14, 0.98], [-0.46, 0.84], [-0.92, 0.58],
+      [-0.58, 0.34], [-0.96, 0.10], [-0.66, -0.24], [-1.02, -0.44],
+    ],
+    // 5: Asymmetric Grand Prix (Fast back straight + slow technical stadium)
+    [
+      [-0.94, -0.14], [-0.32, -0.18], [0.36, -0.18], [0.92, -0.18],
+      [1.04, 0.08], [0.76, 0.28], [0.92, 0.56], [0.62, 0.86],
+      [0.24, 0.72], [0.06, 0.46], [-0.16, 0.74], [-0.54, 0.90],
+      [-0.86, 0.64], [-0.58, 0.36], [-0.98, 0.20],
+    ],
+    // 6: Triple Chicane Sprint (Balanced Left-Right rhythm — Medium)
+    [
+      [-0.98, 0.00], [-0.36, 0.00], [-0.18, 0.22], [0.16, 0.02],
+      [0.54, 0.24], [0.96, 0.06], [1.06, 0.36], [0.80, 0.70],
+      [0.36, 0.84], [0.02, 0.54], [-0.28, 0.86], [-0.74, 0.80],
+      [-0.96, 0.48], [-0.64, 0.28], [-1.02, 0.20],
+    ],
+    // 7: Ultra-Tight Technical Loop & Hairpin Circuit (Expert)
+    [
+      [-0.98, -0.32], [-0.24, -0.36], [0.46, -0.34], [0.94, -0.18],
+      [0.72, 0.06], [0.98, 0.32], [0.68, 0.56], [0.42, 0.30],
+      [0.18, 0.62], [0.38, 0.92], [-0.12, 0.98], [-0.38, 0.66],
+      [-0.14, 0.34], [-0.58, 0.38], [-0.88, 0.70], [-1.04, 0.38],
+      [-0.70, 0.14], [-1.04, -0.06],
+    ],
+  ];
+
+  // Pick archetype scaled by circuit index & style so easy/flowing and hard/hairpin circuits both shine
+  const archPool =
+    style === 'drift'
+      ? [4, 7, 1, 2]
+      : style === 'touge'
+        ? [4, 1, 7, 2]
+        : style === 'speed'
+          ? [0, 3, 5, 6]
+          : n <= 20
+            ? [3, 0, 6, 5, 2, 1, 4, 7]
+            : [0, 1, 2, 3, 4, 5, 6, 7];
+  const baseShape = CIRCUIT_ARCHETYPES[archPool[(n + Math.floor(n / 8)) % archPool.length]];
+
   const baseRadius =
     style === 'drift'
-      ? 185 + random() * 95
+      ? 210 + random() * 90
       : style === 'speed'
-        ? 520 + random() * 210
+        ? 440 + random() * 140
         : style === 'city_gp'
-          ? 340 + random() * 145
+          ? 310 + random() * 115
           : style === 'touge'
-            ? 380 + random() * 165
-            : 400 + random() * 185;
+            ? 320 + random() * 125
+            : 340 + random() * 135;
 
-  const numPts = style === 'drift' ? 12 + Math.floor(random() * 5) : style === 'speed' ? 14 + Math.floor(random() * 6) : 16 + Math.floor(random() * 9);
-  const stretchX = style === 'speed' ? 1.28 + random() * 0.36 : 0.85 + random() * 0.42;
-  const stretchZ = style === 'speed' ? 0.68 + random() * 0.24 : 0.82 + random() * 0.38;
+  const stretchX = style === 'speed' ? 1.18 + random() * 0.25 : 0.92 + random() * 0.32;
+  const stretchZ = style === 'speed' ? 0.86 + random() * 0.20 : 0.92 + random() * 0.32;
+  const flipX = random() < 0.5 ? -1 : 1;
+  const flipZ = random() < 0.5 ? -1 : 1;
   const rot = random() * Math.PI * 2;
   const cosR = Math.cos(rot);
   const sinR = Math.sin(rot);
-
-  // Unique Fourier harmonic amplitudes so no two circuits share the same loop shape!
-  const a2 = (style === 'speed' ? 0.08 : 0.16) * (0.4 + random() * 1.15);
-  const p2 = random() * Math.PI * 2;
-  const a3 = (style === 'drift' ? 0.24 : style === 'speed' ? 0.06 : 0.17) * (0.4 + random() * 1.1);
-  const p3 = random() * Math.PI * 2;
-  const a4 = (style === 'touge' ? 0.19 : style === 'drift' ? 0.15 : 0.11) * (0.3 + random() * 1.1);
-  const p4 = random() * Math.PI * 2;
-  const a5 = (style === 'touge' ? 0.11 : 0.07) * random();
-  const p5 = random() * Math.PI * 2;
   const elevPhase = random() * Math.PI * 2;
-  const elevAmp = style === 'drift' || style === 'speed' ? 0.85 + random() * 1.4 : mountain ? 3.8 + random() * 4.5 : 1.4 + random() * 2.4;
+  const elevAmp = style === 'drift' || style === 'speed' ? 0.75 + random() * 1.2 : mountain ? 3.8 + random() * 4.2 : 1.3 + random() * 2.2;
 
   const points: TrackThemeSpec['points'] = [];
-  for (let i = 0; i < numPts; i++) {
-    const theta = (i / numPts) * Math.PI * 2;
-    const harmonic =
-      1 +
-      a2 * Math.sin(2 * theta + p2) +
-      a3 * Math.sin(3 * theta + p3) +
-      a4 * Math.cos(4 * theta + p4) +
-      a5 * Math.sin(5 * theta + p5);
-    const rr = Math.max(0.56, Math.min(1.42, harmonic)) * baseRadius;
-    const lx = Math.cos(theta) * rr * stretchX;
-    const lz = Math.sin(theta) * rr * stretchZ;
+  const total = baseShape.length;
+  for (let i = 0; i < total; i++) {
+    const theta = (i / total) * Math.PI * 2;
+    const jitterX = (random() - 0.5) * 0.06;
+    const jitterZ = (random() - 0.5) * 0.06;
+    const lx = (baseShape[i][0] * flipX + jitterX) * baseRadius * stretchX;
+    const lz = (baseShape[i][1] * flipZ + jitterZ) * baseRadius * stretchZ;
     const wx = 115 + lx * cosR - lz * sinR;
     const wz = lx * sinR + lz * cosR;
-    // Keep every circuit grounded smoothly AND include a dramatic elevated overpass bridge span!
-    const bridgeWave = Math.max(0, Math.sin(theta * 2 - 1.1));
-    const hasBridge = style === 'city_gp' || style === 'speed' || style === 'circuit';
-    const bridgeLift = hasBridge && theta > Math.PI * 0.65 && theta < Math.PI * 1.18
-      ? Math.pow(Math.sin(((theta - Math.PI * 0.65) / (Math.PI * 0.53)) * Math.PI), 1.4) * 14.5
+    const hasBridge = style === 'city_gp' || style === 'speed';
+    const bridgeLift = hasBridge && theta > Math.PI * 0.7 && theta < Math.PI * 1.16
+      ? Math.pow(Math.sin(((theta - Math.PI * 0.7) / (Math.PI * 0.46)) * Math.PI), 1.4) * 12.5
       : 0;
     const h = city
-      ? 0.08 + Math.min(1.6, elevAmp * 0.4) * (0.5 + 0.5 * Math.sin(2 * theta + elevPhase)) + bridgeLift
-      : 0.15 + elevAmp * (0.5 + 0.5 * Math.sin(2 * theta + elevPhase)) + (style === 'touge' ? 1.5 * Math.sin(3 * theta + p3) ** 2 : 0) + bridgeLift * 0.72;
-    void bridgeWave;
+      ? 0.08 + Math.min(1.4, elevAmp * 0.35) * (0.5 + 0.5 * Math.sin(2 * theta + elevPhase)) + bridgeLift
+      : 0.15 + elevAmp * (0.5 + 0.5 * Math.sin(2 * theta + elevPhase)) + (style === 'touge' ? 1.8 * Math.sin(3 * theta + elevPhase) ** 2 : 0) + bridgeLift * 0.65;
     points.push([wx, Math.max(0.05, h), wz]);
   }
 
+  const dedicatedCircuit = style === 'circuit' || style === 'speed';
   const roadWidth =
-    style === 'drift' ? 17.5 + random() * 3.0 : style === 'speed' ? 15.8 + random() * 2.4 : city ? 13.6 + random() * 2.2 : 14.5 + random() * 2.5;
+    style === 'drift' ? 17.5 + random() * 3.0 : style === 'speed' ? 15.8 + random() * 2.4 : city && !dedicatedCircuit ? 13.6 + random() * 2.2 : 14.5 + random() * 2.5;
 
   return {
     ...base,
@@ -562,6 +656,7 @@ export function raceTrackSpec(theme: TrackThemeId, level: number, mode: 'car' | 
     raceVariant: n,
     raceMode: mode,
     roadWidth,
+    hasBuildings: dedicatedCircuit ? false : base.hasBuildings,
     name: meta.name,
     circuitStyle: style,
     nosProfile: meta.nosProfile,
@@ -1201,7 +1296,8 @@ export function buildSplineTrack(
 
   let cityController: RaceCityController | null = null;
   if (spec.raceMode) {
-    const urban = spec.hasBuildings || spec.id === 'city_night' || spec.id === 'cyber_ring' || spec.id === 'harbor';
+    const dedicatedCircuit = spec.circuitStyle === 'circuit' || spec.circuitStyle === 'speed';
+    const urban = !dedicatedCircuit && (spec.hasBuildings || spec.id === 'city_night' || spec.id === 'cyber_ring' || spec.id === 'harbor');
     const dummy = new THREE.Object3D();
     const matrix = (x: number, y: number, z: number, w: number, h: number, d: number, angle = 0) => {
       dummy.position.set(x, y, z);
@@ -1213,25 +1309,166 @@ export function buildSplineTrack(
     if (urban) {
       cityController = buildRaceCity(group, samples, length, roadHalfWidth, spec.raceVariant ?? 0, isNightCity, terrainY, surfaceHeight, obstacles, isAlive, isSoftwareGl);
     } else {
-      const count = Math.floor(length / 15) * 2;
-      const post = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 0.78, 0.10), new THREE.MeshStandardMaterial({ color: 0xe6e1d3, roughness: 0.85 }), count);
-      const reflector = new THREE.InstancedMesh(new THREE.BoxGeometry(0.13, 0.15, 0.11), new THREE.MeshStandardMaterial({ color: 0xffd26b, emissive: 0x392300, roughness: 0.4 }), count);
-      let used = 0;
-      for (let i = 0; i < count; i++) {
-        const f = samples[Math.floor(((i >> 1) / (count >> 1)) * sampleCount)];
-        if (f.pos.y > 26) continue;
-        const side = i % 2 ? 1 : -1;
-        const offset = roadHalfWidth + 0.8;
-        const p = f.pos.clone().addScaledVector(f.right, side * offset);
-        const gy = surfaceHeight(f.pos.y, offset);
-        post.setMatrixAt(used, matrix(p.x, gy + 0.39, p.z, 1, 1, 1));
-        reflector.setMatrixAt(used, matrix(p.x, gy + 0.67, p.z, 1, 1, 1));
-        used++;
+      // Starting gantry 5 red FIA lights
+      const lightBarGeo = new THREE.BoxGeometry(5.6, 0.95, 0.45);
+      const lightBarMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.45, metalness: 0.65 });
+      const lightBar = new THREE.Mesh(lightBarGeo, lightBarMat);
+      lightBar.position.set(0, 6.75, 0.45);
+      gantry.add(lightBar);
+      const bulbGeo = new THREE.CircleGeometry(0.26, 12);
+      const bulbMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+      for (let li = 0; li < 5; li++) {
+        const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+        bulb.position.set(-1.9 + li * 0.95, 6.75, 0.69);
+        gantry.add(bulb);
       }
-      post.count = reflector.count = used;
-      post.computeBoundingSphere();
-      reflector.computeBoundingSphere();
-      group.add(post, reflector);
+
+      if (dedicatedCircuit) {
+        // Dedicated Grand Prix motorsport infrastructure: pit lane building, covered grandstands with spectators, sponsor boards & tire barriers!
+        const startR = new THREE.Vector3().crossVectors(startT, up).normalize();
+        const startYaw = Math.atan2(startT.x, startT.z);
+        const concreteMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.85, metalness: 0.08 });
+        const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.72 });
+        const pitDoorMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.52, metalness: 0.48 });
+        const accentMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.38, metalness: 0.3 });
+        const roofMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.45, metalness: 0.25 });
+        const crowdPalette = [0xe11d48, 0x2563eb, 0xfacc15, 0x10b981, 0xf8fafc, 0xf97316, 0x7c3aed];
+
+        // Pit Lane Building with 8 garage bays (right side of main straight)
+        const pitGroup = new THREE.Group();
+        const pitLen = 68;
+        const pitBase = new THREE.Mesh(new THREE.BoxGeometry(10, 6.4, pitLen), concreteMat);
+        pitBase.position.y = 3.2;
+        const pitRoof = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.7, pitLen + 2), roofMat);
+        pitRoof.position.set(-0.6, 6.75, 0);
+        const pitStripe = new THREE.Mesh(new THREE.BoxGeometry(12.3, 0.45, pitLen + 2.1), accentMat);
+        pitStripe.position.set(-0.6, 6.25, 0);
+        pitGroup.add(pitBase, pitRoof, pitStripe);
+        // Garage doors facing track + hospitality glass upper deck
+        for (let b = 0; b < 8; b++) {
+          const bz = -pitLen * 0.42 + b * (pitLen * 0.84 / 7);
+          const door = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.1, 6.2), pitDoorMat);
+          door.position.set(-5.05, 1.55, bz);
+          pitGroup.add(door);
+          const win = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.4, 5.4), darkMetalMat);
+          win.position.set(-5.05, 4.8, bz);
+          pitGroup.add(win);
+        }
+        // Pit lane apron + concrete pit wall
+        const apron = new THREE.Mesh(new THREE.PlaneGeometry(8.5, pitLen + 26), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 }));
+        apron.rotation.x = -Math.PI / 2;
+        apron.position.set(-9.2, 0.05, 0);
+        const pitWall = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.15, pitLen + 14), concreteMat);
+        pitWall.position.set(-13.2, 0.58, 0);
+        pitGroup.add(apron, pitWall);
+        const pitPos = startP.clone().addScaledVector(startR, roadHalfWidth + 14.5);
+        pitPos.y = surfaceHeight(startP.y, roadHalfWidth + 14.5);
+        pitGroup.position.copy(pitPos);
+        pitGroup.rotation.y = startYaw;
+        group.add(pitGroup);
+
+        // Covered Main Spectator Grandstand (left side of main straight) + secondary corner grandstands
+        const buildGrandstand = (center: THREE.Vector3, yaw: number, standLen: number, tiers = 6) => {
+          const gs = new THREE.Group();
+          gs.position.copy(center);
+          gs.rotation.y = yaw;
+          for (let t = 0; t < tiers; t++) {
+            const step = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.85, standLen), concreteMat);
+            step.position.set(-t * 1.35, 0.55 + t * 0.72, 0);
+            gs.add(step);
+            // Spectator color dots seated along each tier
+            const seatCount = Math.floor(standLen / 1.9);
+            for (let s = 0; s < seatCount; s++) {
+              if ((s + t * 3) % 4 === 0) continue;
+              const col = crowdPalette[(s * 7 + t * 3) % crowdPalette.length];
+              const specDot = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.72, 0.45), new THREE.MeshStandardMaterial({ color: col, roughness: 0.8 }));
+              specDot.position.set(-t * 1.35, 1.25 + t * 0.72, -standLen * 0.47 + (s / Math.max(1, seatCount - 1)) * standLen * 0.94);
+              gs.add(specDot);
+            }
+          }
+          // Canopy roof & steel support columns
+          const roof = new THREE.Mesh(new THREE.BoxGeometry(tiers * 1.55 + 1.5, 0.38, standLen + 1), roofMat);
+          roof.position.set(-(tiers * 1.35) * 0.5, tiers * 0.72 + 3.4, 0);
+          roof.rotation.z = -0.09;
+          gs.add(roof);
+          for (const cz of [-standLen * 0.46, 0, standLen * 0.46]) {
+            const colP = new THREE.Mesh(new THREE.BoxGeometry(0.32, tiers * 0.72 + 3.4, 0.32), darkMetalMat);
+            colP.position.set(-tiers * 1.32, (tiers * 0.72 + 3.4) * 0.5, cz);
+            gs.add(colP);
+          }
+          group.add(gs);
+        };
+        const gsMainPos = startP.clone().addScaledVector(startR, -(roadHalfWidth + 11));
+        gsMainPos.y = surfaceHeight(startP.y, roadHalfWidth + 11);
+        buildGrandstand(gsMainPos, startYaw, 58, 7);
+
+        for (const uPos of [0.16, 0.34, 0.58, 0.82]) {
+          const sf = samples[Math.floor(uPos * sampleCount)];
+          if (sf.pos.y > 14) continue;
+          const side = uPos === 0.34 || uPos === 0.82 ? 1 : -1;
+          const gPos = sf.pos.clone().addScaledVector(sf.right, side * (roadHalfWidth + 12));
+          gPos.y = surfaceHeight(sf.pos.y, roadHalfWidth + 12);
+          const gYaw = Math.atan2(sf.tangent.x, sf.tangent.z) + (side > 0 ? Math.PI : 0);
+          buildGrandstand(gPos, gYaw, 34, 5);
+        }
+
+        // Sponsor billboards + FIA safety barriers & tire stacks around the track
+        const boardMatA = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.45 });
+        const boardMatB = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.45 });
+        const boardMatC = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.45 });
+        const boardGeo = new THREE.BoxGeometry(0.35, 1.35, 6.2);
+        const barrierGeo = new THREE.BoxGeometry(0.45, 0.95, 7.2);
+        const barrierCount = Math.floor(length / 18) * 2;
+        const barriers = new THREE.InstancedMesh(barrierGeo, concreteMat, barrierCount);
+        const tires = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.42, 0.42, 0.65, 8), darkMetalMat, Math.floor(length / 26) * 2);
+        let bUsed = 0;
+        let tUsed = 0;
+        for (let i = 0; i < barrierCount; i++) {
+          const f = samples[Math.floor(((i >> 1) / (barrierCount >> 1)) * sampleCount)];
+          if (f.pos.y > 26) continue;
+          const side = i % 2 ? 1 : -1;
+          const off = roadHalfWidth + 4.4;
+          const p = f.pos.clone().addScaledVector(f.right, side * off);
+          const gy = surfaceHeight(f.pos.y, off);
+          const ang = Math.atan2(f.tangent.x, f.tangent.z);
+          barriers.setMatrixAt(bUsed++, matrix(p.x, gy + 0.48, p.z, 1, 1, 1, ang));
+          if (i % 6 === 0) {
+            const bm = new THREE.Mesh(boardGeo, (i / 6) % 3 === 0 ? boardMatA : (i / 6) % 3 === 1 ? boardMatB : boardMatC);
+            bm.position.set(p.x, gy + 1.55, p.z);
+            bm.rotation.y = ang;
+            group.add(bm);
+          }
+          if (i % 3 === 0 && tUsed < tires.count) {
+            const tp = f.pos.clone().addScaledVector(f.right, side * (roadHalfWidth + 3.4));
+            tires.setMatrixAt(tUsed++, matrix(tp.x, gy + 0.32, tp.z, 1, 1, 1, ang));
+          }
+        }
+        barriers.count = bUsed;
+        tires.count = tUsed;
+        barriers.computeBoundingSphere();
+        tires.computeBoundingSphere();
+        group.add(barriers, tires);
+      } else {
+        const count = Math.floor(length / 15) * 2;
+        const post = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 0.78, 0.10), new THREE.MeshStandardMaterial({ color: 0xe6e1d3, roughness: 0.85 }), count);
+        const reflector = new THREE.InstancedMesh(new THREE.BoxGeometry(0.13, 0.15, 0.11), new THREE.MeshStandardMaterial({ color: 0xffd26b, emissive: 0x392300, roughness: 0.4 }), count);
+        let used = 0;
+        for (let i = 0; i < count; i++) {
+          const f = samples[Math.floor(((i >> 1) / (count >> 1)) * sampleCount)];
+          if (f.pos.y > 26) continue;
+          const side = i % 2 ? 1 : -1;
+          const offset = roadHalfWidth + 0.8;
+          const p = f.pos.clone().addScaledVector(f.right, side * offset);
+          const gy = surfaceHeight(f.pos.y, offset);
+          post.setMatrixAt(used, matrix(p.x, gy + 0.39, p.z, 1, 1, 1));
+          reflector.setMatrixAt(used, matrix(p.x, gy + 0.67, p.z, 1, 1, 1));
+          used++;
+        }
+        post.count = reflector.count = used;
+        post.computeBoundingSphere();
+        reflector.computeBoundingSphere();
+        group.add(post, reflector);
+      }
     }
   }
 

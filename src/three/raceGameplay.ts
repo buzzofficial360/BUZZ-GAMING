@@ -12,18 +12,55 @@ export function consumeNos(amount: number, requested: boolean, dt: number) {
 }
 
 export type AiStyle = 'aggressif' | 'propre' | 'défensif' | 'régulier';
-const AI_STYLES: AiStyle[] = ['propre', 'aggressif', 'défensif', 'régulier'];
+export type AiDriverTier = 'debutant' | 'amateur' | 'intermediaire' | 'experimente' | 'pro' | 'expert';
 
-export function getAiStyle(index: number): AiStyle {
-  return AI_STYLES[index % AI_STYLES.length];
+export interface AiDriverProfile {
+  tier: AiDriverTier;
+  label: string;
+  style: AiStyle;
+  brakeQuality: number;     // 0.72..1.06
+  anticipation: number;     // lookahead distance factor
+  precision: number;        // steering accuracy
+  reactionSec: number;      // response lag
+  aggression: number;       // overtaking courage
+  consistency: number;      // lap-to-lap steadiness
+  errorChance: number;      // per-second micro-mistake probability in corners
+  recoveryRate: number;     // how fast driver recovers from mistakes/bumps
+  paceOffset: number;       // base pace offset
 }
 
-// Genuine pace spread from level + selected difficulty — ZERO unfair rubber-banding or teleportation!
+const AI_PROFILES: AiDriverProfile[] = [
+  { tier: 'debutant', label: 'Débutant', style: 'régulier', brakeQuality: 0.78, anticipation: 0.80, precision: 0.76, reactionSec: 0.34, aggression: 0.25, consistency: 0.72, errorChance: 0.045, recoveryRate: 0.65, paceOffset: -0.09 },
+  { tier: 'amateur', label: 'Amateur', style: 'défensif', brakeQuality: 0.84, anticipation: 0.86, precision: 0.83, reactionSec: 0.28, aggression: 0.42, consistency: 0.80, errorChance: 0.032, recoveryRate: 0.76, paceOffset: -0.05 },
+  { tier: 'intermediaire', label: 'Intermédiaire', style: 'propre', brakeQuality: 0.90, anticipation: 0.92, precision: 0.88, reactionSec: 0.22, aggression: 0.56, consistency: 0.86, errorChance: 0.022, recoveryRate: 0.84, paceOffset: -0.015 },
+  { tier: 'experimente', label: 'Expérimenté', style: 'aggressif', brakeQuality: 0.95, anticipation: 0.98, precision: 0.92, reactionSec: 0.17, aggression: 0.72, consistency: 0.91, errorChance: 0.014, recoveryRate: 0.92, paceOffset: 0.018 },
+  { tier: 'pro', label: 'Professionnel', style: 'propre', brakeQuality: 1.00, anticipation: 1.05, precision: 0.96, reactionSec: 0.13, aggression: 0.82, consistency: 0.95, errorChance: 0.008, recoveryRate: 0.98, paceOffset: 0.048 },
+  { tier: 'expert', label: 'Expert', style: 'aggressif', brakeQuality: 1.05, anticipation: 1.12, precision: 0.99, reactionSec: 0.10, aggression: 0.90, consistency: 0.98, errorChance: 0.004, recoveryRate: 1.05, paceOffset: 0.075 },
+];
+
+export function getAiDriverProfile(index: number, level: number = 1, difficulty: DifficultyLevel = 'normal'): AiDriverProfile {
+  // Progressive difficulty tiers: Lv 1-10, 11-30, 31-60, 61-100, 100+
+  const tierShift = level <= 10 ? 0 : level <= 30 ? 1 : level <= 60 ? 2 : level <= 100 ? 3 : 4;
+  const diffShift = difficulty === 'easy' ? -1 : difficulty === 'hard' ? 1 : 0;
+  const rawIdx = THREE.MathUtils.clamp((index % 3) + Math.floor(tierShift * 0.85) + diffShift, 0, AI_PROFILES.length - 1);
+  return AI_PROFILES[rawIdx];
+}
+
+export function getAiStyle(index: number): AiStyle {
+  return AI_PROFILES[index % AI_PROFILES.length].style;
+}
+
+// Genuine pace spread from level tier + driver profile + difficulty — ZERO unfair rubber-banding or teleportation!
 export function rivalPace(level: number, index: number, difficulty: DifficultyLevel = 'normal') {
   const d = DIFFICULTY_META[difficulty];
-  const spread = ((index % 5) - 1.5) * 0.022;
-  const lvlBonus = Math.min(99, Math.max(0, level - 1)) * 0.00095;
-  return THREE.MathUtils.clamp(d.paceMult + lvlBonus + spread, 0.74, 1.16);
+  const profile = getAiDriverProfile(index, level, difficulty);
+  const lvlTierBonus =
+    level <= 10 ? (level - 1) * 0.0022
+    : level <= 30 ? 0.02 + (level - 10) * 0.0016
+    : level <= 60 ? 0.052 + (level - 30) * 0.0012
+    : level <= 100 ? 0.088 + (level - 60) * 0.0008
+    : 0.12 + Math.min(0.05, (level - 100) * 0.0004);
+  return THREE.MathUtils.clamp(d.paceMult + profile.paceOffset + lvlTierBonus, 0.62, 1.08);
 }
 
 export function racingLine(
@@ -34,23 +71,26 @@ export function racingLine(
   top: number,
   skill: number,
   difficulty: DifficultyLevel = 'normal',
+  profile?: AiDriverProfile,
 ) {
   const diffMeta = DIFFICULTY_META[difficulty];
-  const ahead = THREE.MathUtils.clamp(9 + speed * 0.37, 12, 34);
+  const ant = profile?.anticipation ?? 1.0;
+  const bq = profile?.brakeQuality ?? 1.0;
+  const ahead = THREE.MathUtils.clamp((9 + speed * 0.37) * ant, 11, 38);
   const target = track.getFrameAtU((u + ahead / track.length) % 1);
   const point = target.pos.clone().addScaledVector(target.right, lane);
   let desired = top;
 
-  // Anticipatory corner braking based on real lookahead curvature & difficulty precision
-  const gripFactor = 20.5 + skill * 7.8 * diffMeta.cornerSkill;
-  const brakeDecel = 24 + 10 * diffMeta.brakePrecision;
+  // Anticipatory corner braking based on real lookahead curvature & driver profile
+  const gripFactor = 20.5 + skill * 7.8 * diffMeta.cornerSkill * (0.9 + 0.1 * bq);
+  const brakeDecel = (24 + 10 * diffMeta.brakePrecision) * bq;
   for (const d of [8, 28, 56, 92]) {
     const a = track.getFrameAtU((u + d / track.length) % 1).tangent;
     const b = track.getFrameAtU((u + (d + 20) / track.length) % 1).tangent;
     const bend = Math.acos(THREE.MathUtils.clamp(a.x * b.x + a.z * b.z, -1, 1)) / 20;
     const curveLimit = Math.sqrt(gripFactor / Math.max(0.0002, bend));
     const brakeLimit = Math.sqrt(curveLimit * curveLimit + 2 * brakeDecel * d);
-    desired = Math.min(desired, Math.max(20, brakeLimit));
+    desired = Math.min(desired, Math.max(19, brakeLimit));
   }
   return { point, desired, straight: desired > top * 0.92 };
 }
@@ -64,7 +104,7 @@ export function raceLapCount(track: BuiltSplineTrack, level: number, normalTop: 
     const pace = racingLine(track, i / 120, top, 0, top, skill, difficulty).desired;
     estimated += track.length / 120 / Math.max(14, pace * 0.94);
   }
-  return THREE.MathUtils.clamp(Math.round(165 / estimated), 2, 5);
+  return THREE.MathUtils.clamp(Math.round(125 / estimated), 1, 3);
 }
 
 export function createNosPickups(track: BuiltSplineTrack) {

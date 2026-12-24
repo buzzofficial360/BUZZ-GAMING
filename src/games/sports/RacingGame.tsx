@@ -1,6 +1,15 @@
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { loadModelGltf, type ModelKey } from '../../three/assetLoader';
-import { RIMS, applyCustomWheels, applyVinyl, VINYLS, vinylUrl,  PARTS, partThumbnail, applyCustomParts, updateUnderGlow, type CustomParts } from './CustomParts';
+import { RIMS, applyCustomWheels, applyVinyl, VINYLS, vinylUrl, PARTS, partThumbnail, applyCustomParts, updateUnderGlow, getEngineLayout, type CustomParts } from './CustomParts';
+import {
+  buildCityRoadGraph,
+  findOsmGpsPath,
+  getFeaturedCityModeRoutes,
+  isFeaturedCity,
+  type CityRoadGraph,
+  type FeaturedCityId,
+  type OsmRoutePoint,
+} from '../../three/cityStreetsAndRoutes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GameComponentProps } from '../../core/types';
@@ -41,9 +50,11 @@ import {
   type PaintFinish,
   type RimStyle,
 } from '../../three/raceVehicles';
+import { fetchCityMapJson } from '../../three/mapCache';
 import {
   consumeNos,
   createNosPickups,
+  getAiDriverProfile,
   getAiStyle,
   raceLapCount,
   racingLine,
@@ -51,6 +62,7 @@ import {
   settleVehicle,
   sweptObstacle,
   NOS_START,
+  type AiDriverProfile,
   type AiStyle,
 } from '../../three/raceGameplay';
 import { createNitroTrail } from '../../three/raceNitro';
@@ -98,30 +110,65 @@ const OSM_RACE_POINTS: Record<string, [number,number,number][][]> = {"barcelone"
 // V59: derive distinct closed circuits from the installed city road network.
 type RoadPoint = [number,number,number];
 const cityRouteCache: Record<string,RoadPoint[][]> = {};
+function countRouteTurns(pts: RoadPoint[]): number {
+  let turns = 0;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const dx1 = pts[i][0] - pts[i - 1][0], dz1 = pts[i][2] - pts[i - 1][2];
+    const dx2 = pts[i + 1][0] - pts[i][0], dz2 = pts[i + 1][2] - pts[i][2];
+    const l1 = Math.hypot(dx1, dz1), l2 = Math.hypot(dx2, dz2);
+    if (l1 < 5 || l2 < 5) continue;
+    const dot = Math.max(-1, Math.min(1, (dx1 * dx2 + dz1 * dz2) / (l1 * l2)));
+    if (Math.acos(dot) >= 0.42) turns++;
+  }
+  return turns;
+}
 function deriveCityRoutes(roads: [string,number[][]][]): RoadPoint[][] {
   const nodes: RoadPoint[] = [], edges: Set<number>[] = [], ids = new Map<string,number>();
   const node = (p:number[]) => {const key=`${Math.round(p[0]*10)},${Math.round(p[1]*10)}`;let i=ids.get(key);if(i===undefined){i=nodes.length;ids.set(key,i);nodes.push([p[0],0,p[1]]);edges.push(new Set());}return i;};
   for(const [kind,pts] of roads){if(!['primary','secondary','tertiary','residential','unclassified','living_street','trunk','motorway'].includes(kind))continue;let prev=-1;for(const p of pts){if(!Number.isFinite(p[0])||!Number.isFinite(p[1])){prev=-1;continue;}const i=node(p);if(prev>=0&&prev!==i){edges[prev].add(i);edges[i].add(prev);}prev=i;}}
-  const seeds=nodes.map((_,i)=>i).filter(i=>edges[i].size>=3); const result:RoadPoint[][]=[], seen=new Set<string>();
-  for(let k=0;k<Math.min(seeds.length,5000)&&result.length<300;k++){
+  const seeds=nodes.map((_,i)=>i).filter(i=>edges[i].size>=3); const scored: Array<{pts: RoadPoint[]; turns: number; len: number}>=[], seen=new Set<string>();
+  for(let k=0;k<Math.min(seeds.length,5000)&&scored.length<450;k++){
     const start=seeds[Math.floor(k*seeds.length/Math.min(seeds.length,5000))];
-    for(const next of edges[start]){if(result.length>=300)break;
+    for(const next of edges[start]){if(scored.length>=450)break;
       const parent=new Map<number,number>([[next,-1]]),queue=[next];
       for(let j=0;j<queue.length&&j<3500&&!parent.has(start);j++){const u=queue[j];for(const v of edges[u]){if((u===next&&v===start)||parent.has(v))continue;parent.set(v,u);queue.push(v);}}
       if(!parent.has(start))continue;const path:number[]=[];for(let u=start;u!==-1;u=parent.get(u)??-1)path.push(u);
-      if(path.length<5)continue;const pts=path.map(i=>nodes[i]);const len=pts.reduce((sum,p,i)=>{const q=pts[(i+1)%pts.length];return sum+Math.hypot(p[0]-q[0],p[2]-q[2]);},0);if(len<450||len>6500)continue;
-      const key=[...path].sort((a,b)=>a-b).join(',');if(seen.has(key))continue;seen.add(key);result.push(pts);
+      if(path.length<6)continue;const pts=path.map(i=>nodes[i]);const len=pts.reduce((sum,p,i)=>{const q=pts[(i+1)%pts.length];return sum+Math.hypot(p[0]-q[0],p[2]-q[2]);},0);if(len<450||len>2500)continue;
+      const key=[...path].sort((a,b)=>a-b).join(',');if(seen.has(key))continue;seen.add(key);
+      const turns=countRouteTurns(pts);
+      if(turns<4)continue;
+      scored.push({pts,turns,len});
     }
-  }return result;
+  }
+  scored.sort((a,b)=>b.turns-a.turns || a.len-b.len);
+  return scored.slice(0,300).map(s=>s.pts);
 }
+const featuredRoadGraphCache: Record<string, CityRoadGraph> = {};
 function cityModeRoutes(city:string,mode:string):RoadPoint[][] {
+  if (isFeaturedCity(city) && featuredRoadGraphCache[city]) {
+    return getFeaturedCityModeRoutes(city as FeaturedCityId, featuredRoadGraphCache[city], mode).map(r => r.points);
+  }
   const routes=cityRouteCache[city]??[];
   const groups=['cities','drift','rally','drag','country','elimination'];
   const slot=Math.max(0,groups.indexOf(mode));
-  return routes.filter((_,i)=>i%groups.length===slot).filter(points=>{const length=points.reduce((sum,p,j)=>{const q=points[(j+1)%points.length];return sum+Math.hypot(p[0]-q[0],p[2]-q[2]);},0);return mode==='elimination'?length>=450&&length<=950:length>=1800;}).slice(0,50);
+  return routes.filter((_,i)=>i%groups.length===slot).filter(points=>{const length=points.reduce((sum,p,j)=>{const q=points[(j+1)%points.length];return sum+Math.hypot(p[0]-q[0],p[2]-q[2]);},0);return mode==='elimination'?length>=450&&length<=980:length>=650&&length<=2600;}).slice(0,50);
 }
 function variedCityRoute(city:string,index:number,mode='cities'):RoadPoint[]{return cityModeRoutes(city,mode)[index]?.map(p=>[...p] as RoadPoint)??[];}
-function cityRaceList(city:string,mode='cities'):UrbanCircuitSpec[]{const base=URBAN_CIRCUITS.filter(u=>u.cityId===city);if(!base.length)return base;return cityModeRoutes(city,mode).map((points,i)=>{const length=points.reduce((sum,p,j)=>{const q=points[(j+1)%points.length];return sum+Math.hypot(p[0]-q[0],p[2]-q[2]);},0);return {...base[i%base.length],id:`${city}_${mode}_osm_${i+1}`,name:`Parcours ${i+1}`,approxLengthM:Math.round(length),turns:Math.round(points.length/5)};});}
+function cityRaceList(city:string,mode='cities'):UrbanCircuitSpec[]{
+  const base=URBAN_CIRCUITS.filter(u=>u.cityId===city);
+  if(!base.length)return base;
+  if (isFeaturedCity(city) && featuredRoadGraphCache[city]) {
+    const generated = getFeaturedCityModeRoutes(city as FeaturedCityId, featuredRoadGraphCache[city], mode);
+    return generated.map((r, i) => ({
+      ...base[i % base.length],
+      id: r.id,
+      name: `${r.name} · ${r.difficulty}`,
+      approxLengthM: Math.round(r.lengthM),
+      turns: r.turns,
+    }));
+  }
+  return cityModeRoutes(city,mode).map((points,i)=>{const length=points.reduce((sum,p,j)=>{const q=points[(j+1)%points.length];return sum+Math.hypot(p[0]-q[0],p[2]-q[2]);},0);return {...base[i%base.length],id:`${city}_${mode}_osm_${i+1}`,name:`Parcours ${i+1}`,approxLengthM:Math.round(length),turns:Math.round(points.length/5)};});
+}
 const isUrbanCategory=(category:string)=>['cities','drift','rally','drag','country','elimination'].includes(category);
 
 
@@ -142,6 +189,7 @@ import {
   ColorSamples,
   FinishPicker,
   GLASS_TINTS,
+  NEON_OPTIONS,
 } from './VehicleStylePanel';
 import './raceWorkshop.css';
 
@@ -196,8 +244,8 @@ const FLAME_PALETTE: Array<{ label: string; hex: number }> = [
 
 const RIVAL_PAINTS = [0xd91f26, 0xf97316, 0x10b981, 0xfacc15, 0x8b5cf6, 0xe2e8f0];
 
-type CamView = 0 | 1 | 2 | 3; // 0: Course, 1: Basse, 2: Capot, 3: Cockpit
-const CAM_LABELS = ['Course', 'Basse', 'Capot', 'Cockpit'];
+type CamView = 0 | 1 | 2 | 3; // 0: Proche, 1: Éloignée, 2: Pare-chocs, 3: Intérieur réel GLB
+const CAM_LABELS = ['Proche', 'Éloignée', 'Pare-chocs', 'Intérieur'];
 
 interface GarageConfig {
   customParts?: CustomParts;
@@ -293,7 +341,7 @@ function loadGarageConfig(): GarageConfig {
     return {
       modelKey,
       customPaint: typeof p.customPaint === "number" ? p.customPaint & 0xffffff : undefined,
-      vinylId: VINYLS.includes(p.vinylId) ? p.vinylId : undefined,
+      vinylId: typeof p.vinylId === 'string' && VINYLS.includes(p.vinylId) ? p.vinylId : undefined,
       customParts: p.customParts && typeof p.customParts === "object" ? p.customParts : {},
       paintIdx: Math.max(0, Math.min(PAINT_PALETTE.length - 1, Number(p.paintIdx ?? DEFAULT_GARAGE.paintIdx))),
       rimIdx: Math.max(0, Math.min(RIM_PALETTE.length - 1, Number(p.rimIdx ?? DEFAULT_GARAGE.rimIdx))),
@@ -484,6 +532,7 @@ interface RivalState {
   id: number;
   mesh: CarMesh;
   style: AiStyle;
+  profile: AiDriverProfile;
   pos: THREE.Vector3;
   heading: number;
   speed: number;
@@ -502,6 +551,8 @@ interface RivalState {
   carSpecId: string;
   paintHex: number;
   rimHex: number;
+  mistakeTimer: number;
+  mistakeLaneOffset: number;
 }
 
 interface RaceHudSnapshot {
@@ -539,6 +590,8 @@ interface RaceHudSnapshot {
   cityName: string;
   lightsOn: boolean;
   manualMode: boolean;
+  interiorUnavailable?: boolean;
+  stuckHint?: boolean;
 }
 
 function PartThumb({part}:{part:{file:string;match?:string;variant?:number}}){const [src,setSrc]=useState('');const [failed,setFailed]=useState(false);useEffect(()=>{let alive=true;setSrc('');setFailed(false);partThumbnail(part).then(x=>{if(alive)setSrc(x)}).catch(()=>{if(alive)setFailed(true)});return()=>{alive=false}},[part.file,part.match,part.variant]);return src?<img className="buzz-part-thumb" src={src} alt=""/>:<span className="buzz-part-thumb">{failed?'Indisponible':'Chargement…'}</span>}
@@ -557,6 +610,7 @@ export function RacingGame({
   const [garage, setGarage] = useState<GarageConfig>(() => ({...loadGarageConfig(),unlockedCars:UPLOADED_CAR_CATALOG.map(c=>c.id)}));
   const [meta, setMeta] = useState<RacingMetaSettings>(() => loadRacingMeta());
   const [raceLoading,setRaceLoading]=useState(0);
+  const [raceLoadingLabel,setRaceLoadingLabel]=useState('Préparation de la course…');
   const [phase, setPhase] = useState<'hub' | 'garage' | 'race'>('garage')
   const [resolution,setResolutionState]=useState(()=>localStorage.getItem('buzz-race-resolution')||'ultra');
   const setResolution=(value:string)=>{setResolutionState(value);localStorage.setItem('buzz-race-resolution',value);};
@@ -595,7 +649,21 @@ export function RacingGame({
   const [selectedCityId, setSelectedCityId] = useState<string>('paris');
   const [, refreshCityRoutes] = useState(0);
   const [cityMapStatus,setCityMapStatus] = useState<'loading'|'ready'|'error'>('loading');
-  useEffect(()=>{let active=true;const id=selectedCityId;const controller=new AbortController();if(cityRouteCache[id]){setCityMapStatus('ready');return;}setCityMapStatus('loading');void fetch(`/assets/maps/${id}.json`,{signal:controller.signal}).then(r=>{if(!r.ok)throw Error('Carte indisponible');return r.json();}).then(data=>{if(!active)return;if(!Array.isArray(data.roads))throw Error('Carte invalide');cityRouteCache[id]=deriveCityRoutes(data.roads);refreshCityRoutes(v=>v+1);setCityMapStatus('ready');}).catch(()=>{if(active)setCityMapStatus('error');});return()=>{active=false;controller.abort();};},[selectedCityId]);
+  const [trainingMode, setTrainingMode] = useState(false);
+  const [gpsModalOpen, setGpsModalOpen] = useState(false);
+  const [gpsQuery, setGpsQuery] = useState('');
+  const [gpsTarget, setGpsTarget] = useState<{ x: number; z: number; label: string } | null>(null);
+  const [gpsRoute, setGpsRoute] = useState<OsmRoutePoint[] | null>(null);
+  const [gpsArrived, setGpsArrived] = useState(false);
+  const [gpsRoadsSvg, setGpsRoadsSvg] = useState('');
+  const playerWorldPosRef = useRef<{ x: number; z: number; heading: number }>({ x: 0, z: 0, heading: 0 });
+  const gpsTargetRef = useRef(gpsTarget);
+  gpsTargetRef.current = gpsTarget;
+  const gpsRouteRef = useRef(gpsRoute);
+  gpsRouteRef.current = gpsRoute;
+  const trainingModeRef = useRef(trainingMode);
+  trainingModeRef.current = trainingMode;
+  useEffect(()=>{let active=true;const id=selectedCityId;if(cityRouteCache[id] && (!isFeaturedCity(id) || featuredRoadGraphCache[id])){setCityMapStatus('ready');return;}setCityMapStatus('loading');void fetchCityMapJson(id).then(data=>{if(!active)return;if(!Array.isArray(data.roads))throw Error('Carte invalide');cityRouteCache[id]=deriveCityRoutes(data.roads);if(isFeaturedCity(id)){featuredRoadGraphCache[id]=buildCityRoadGraph(id as FeaturedCityId,data.roads);}refreshCityRoutes(v=>v+1);setCityMapStatus('ready');}).catch(()=>{if(active)setCityMapStatus('error');});return()=>{active=false;};},[selectedCityId]);
 
   const [selectedUrbanId, setSelectedUrbanId] = useState<string>('paris_grand_tour');
   const [controlsCfg, setControlsCfg] = useState<RacingControlsSettings>(() => loadControlsSettings());
@@ -714,6 +782,21 @@ export function RacingGame({
   garageRef.current = garage;
   const metaRef = useRef(meta);
   metaRef.current = meta;
+
+  useEffect(() => {
+    const goGarage = () => {
+      setLocalPaused(false);
+      setGarageDeparting(false);
+      setLiftReady(false);
+      setPanelOpen(false);
+      setMpRaceActive(false);
+      setRouteReady(false);
+      setGarageVisited(true);
+      setPhase('garage');
+    };
+    window.addEventListener('buzz-racing-go-garage', goGarage);
+    return () => window.removeEventListener('buzz-racing-go-garage', goGarage);
+  }, []);
 
   const updateControls = useCallback((patch: Partial<RacingControlsSettings>) => {
     setControlsCfg((prev) => {
@@ -1049,8 +1132,8 @@ export function RacingGame({
 
   // Preload real 3D GLB vehicle models immediately while user browses Hub / Garage
   useEffect(() => {
-    void prepareDetailedCar();
-    void prepareSuppliedCar(garage.modelKey);
+    void prepareDetailedCar().catch(() => {});
+    void prepareSuppliedCar(garage.modelKey).catch(() => {});
   }, [garage.modelKey]);
 
   // Serial, low-priority asset warmup. Shared loader cache is reused by the city world.
@@ -1079,7 +1162,8 @@ export function RacingGame({
   // Main 3D Racing Engine Effect (runs ONLY when phase === 'race')
   useEffect(() => {
     if (phase !== 'race') return undefined;
-    setRaceLoading(15);
+    setRaceLoading(5);
+    setRaceLoadingLabel('Préparation du véhicule et de la ville…');
     const container = containerRef.current;
     if (!container) return undefined;
 
@@ -1089,8 +1173,8 @@ export function RacingGame({
       void prepareSuppliedCar(cfg.modelKey).then(ok => {
         if (cancelled) return;
         if (ok) setRaceAssetRevision(v => v + 1);
-        else { window.alert('Impossible de charger la voiture sélectionnée. Vérifie les fichiers GLB.'); setPhase('garage'); }
-      });
+        else { setPhase('garage'); }
+      }).catch(() => { if (!cancelled) setPhase('garage'); });
       return () => { cancelled = true; };
     }
     const currentMeta = metaRef.current;
@@ -1101,12 +1185,15 @@ export function RacingGame({
       const cityRoutes = cityRaceList(selectedCityIdRef.current,hubCategory);
       const index = Math.max(0, cityRoutes.findIndex(u => u.id === selectedUrbanId));
       const raw = variedCityRoute(selectedCityIdRef.current, index, hubCategory);
-      if (!raw || raw.length < 4) { window.alert('Aucun itinéraire réel disponible pour cette ville et ce mode.'); setHubStep('track'); setPhase('hub'); return undefined; }
+      if (!raw || raw.length < 4) { setHubStep('track'); setPhase('hub'); return undefined; }
       if (raw && raw.length >= 4) {
         const points = raw.filter((p,i) => i === 0 || Math.hypot(p[0]-raw[i-1][0],p[2]-raw[i-1][2]) > .05);
         if (points.length > 4 && Math.hypot(points[0][0]-points[points.length-1][0],points[0][2]-points[points.length-1][2]) < .05) points.pop();
-        if (points.length >= 4) spec = {...spec, nativeAsset: undefined, hasSea: false, sandIntensity: 0, points, name: cityRoutes[index]?.name ?? spec.name, hasBuildings: true, roadWidth: 9, circuitStyle: 'city_gp'};
+        if (points.length >= 4) spec = {...spec, hasSea: false, sandIntensity: 0, points, name: cityRoutes[index]?.name ?? spec.name, hasBuildings: true, roadWidth: 9, circuitStyle: 'city_gp'};
       }
+    } else if (hubCategory === 'circuit' && spec.circuitStyle !== 'city_gp') {
+      // Strict Grand Prix mode: pure dedicated motorsport circuit (no city skyscrapers, traffic, or pedestrians)
+      spec = { ...spec, hasBuildings: false, circuitStyle: spec.circuitStyle === 'speed' ? 'speed' : 'circuit' };
     }
     const isMp = mpRaceActiveRef.current && !!mpRoomRef.current;
 
@@ -1183,23 +1270,27 @@ export function RacingGame({
 
     // Build Track OR full Open-City World (chunk streaming, traffic, traffic lights, crosswalks, monuments, hood-vaulting peds)
     const cityScene: OpenCityWorld | null = useCityTint
-      ? buildOpenCityWorld(cityDef, mood === 'night' || isAurora, () => { if (alive) { window.alert('Carte réelle indisponible : '+cityDef.name); setHubStep('city'); setPhase('hub'); } })
+      ? buildOpenCityWorld(cityDef, mood === 'night' || isAurora, () => { if (alive) { setHubStep('city'); setPhase('hub'); } })
       : null;
     const openCity = isOpenCity ? cityScene : null;
     // OSM minimap: one static SVG path, with the same world coordinates as the city.
     let cityMapPath = '';
     const cityMapAbort = new AbortController();
     const cityMapPoint = (x:number,z:number): [number,number] => [50+x/20,50+z/20];
-    if (cityScene) void fetch(`/assets/maps/${cityDef.id}.json`, {signal:cityMapAbort.signal})
-      .then(r => {if (!r.ok) throw Error(`Map ${r.status}`); return r.json();})
+    if (cityScene) void fetchCityMapJson(cityDef.id)
       .then(data => {
         if (!alive || !Array.isArray(data.roads)) return;
-        cityMapPath = (data.roads as [string,number[][]][]).map(([,pts]) => pts.filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1])).map((p,i)=>{const [x,y]=cityMapPoint(p[0],p[1]);return `${i?'L':'M'}${x.toFixed(2)},${y.toFixed(2)}`;}).join(' ')).join(' ');
+        const svgD = (data.roads as [string,number[][]][]).map(([,pts]) => pts.filter(p=>Number.isFinite(p[0])&&Number.isFinite(p[1])).map((p,i)=>{const [x,y]=cityMapPoint(p[0],p[1]);return `${i?'L':'M'}${x.toFixed(2)},${y.toFixed(2)}`;}).join(' ')).join(' ');
+        cityMapPath = svgD;
+        setGpsRoadsSvg(svgD);
+        if (isFeaturedCity(cityDef.id) && !featuredRoadGraphCache[cityDef.id]) {
+          featuredRoadGraphCache[cityDef.id] = buildCityRoadGraph(cityDef.id as FeaturedCityId, data.roads);
+        }
       }).catch(e=>{if(alive) console.warn('OSM minimap',e);});
     const track: BuiltSplineTrack = buildSplineTrack(spec, ctx.maxAnisotropy, isAlive, isSoftwareGl);
     let junctionRail: THREE.InstancedMesh | null = null;
     if(isUrbanCategory(hubCategory) && !isOpenCity) {
-      void fetch(`/assets/maps/${cityDef.id}.json`, {signal:cityMapAbort.signal}).then(r=>{if(!r.ok) throw Error(`Map ${r.status}`);return r.json();}).then(data=>{
+      void fetchCityMapJson(cityDef.id).then(data=>{
         if(!alive || !Array.isArray(data.roads)) return;
         const samples=Array.from({length:Math.max(32,Math.ceil(track.length/3))},(_,i)=>track.getFrameAtU(i/Math.max(32,Math.ceil(track.length/3))).pos);
         const distance=(x:number,z:number)=>{let d=Infinity;for(const p of samples)d=Math.min(d,Math.hypot(x-p.x,z-p.z));return d;};
@@ -1337,11 +1428,9 @@ export function RacingGame({
       }
     }
 
-    // Build 3D Cockpit Rig attached to camera (visible only in camView === 3)
-    const cockpit = buildCockpitRig(paintHex, isRain);
-    cockpit.group.visible = false;
-    ctx.camera.add(cockpit.group);
+    // Keep real GLB interior — never cover screen with fake overlay cockpit frame!
     ctx.scene.add(ctx.camera);
+    let stuckTimer = 0;
 
     // Compute real vehicle physics stats including engine block, turbo & air filter
     const ebSpec = ENGINE_BLOCKS.find((e) => e.id === cfg.engineBlock) ?? ENGINE_BLOCKS[0];
@@ -1358,20 +1447,22 @@ export function RacingGame({
     const rainGrip = isRain ? 0.84 : 1.0;
 
     const normalTop = 76 * carSpec.speedMult * engineBoost;
-    // V62: target 2–5 minutes using estimated average speed, not top speed.
-    const averageRaceSpeed = currentMeta.mode === 'drift' ? 13 : hubCategory === 'rally' ? 17 : 20;
-    const targetSeconds = currentMeta.mode === 'drift' ? 180 : 240;
-    const urbanLaps = Math.max(1, Math.min(8, Math.round(targetSeconds * averageRaceSpeed / Math.max(1, track.length)), Math.floor(285 * averageRaceSpeed / Math.max(1, track.length))));
+    // Real gaming race pacing: target <= 2m55s per race, strictly 1-3 laps max (never 10 laps or 11 km!)
+    const averageRaceSpeed = currentMeta.mode === 'drift' ? 14 : hubCategory === 'rally' ? 18 : 21;
+    const targetSeconds = currentMeta.mode === 'drift' ? 95 : 135;
+    const urbanLaps = track.length >= 2200
+      ? 1
+      : Math.max(1, Math.min(3, Math.round((targetSeconds * averageRaceSpeed) / Math.max(1, track.length))));
     const elimination = hubCategory === 'elimination' && !isMp;
-    const totalLaps = elimination ? 6 :
+    const totalLaps = elimination ? 3 :
       isUrbanCategory(hubCategory) && currentMeta.mode !== 'drag' ? urbanLaps :
       currentMeta.mode === 'timetrial' || currentMeta.mode === 'drift'
-        ? 2
+        ? 1
         : currentMeta.mode === 'drag'
           ? 1
           : currentMeta.mode === 'checkpoints'
-            ? 2
-            : raceLapCount(track, effectiveLevel, normalTop, currentMeta.difficulty);
+            ? 1
+            : Math.max(1, Math.min(3, Math.ceil(raceLapCount(track, effectiveLevel, normalTop, currentMeta.difficulty) / 2)));
 
     // Starting Grid placement (elevated slightly so tires sit crisply on tarmac)
     const startSlots = (idx: number) => {
@@ -1393,8 +1484,8 @@ export function RacingGame({
           : currentMeta.mode === 'checkpoints'
             ? 2
             : isSoftwareGl
-              ? 3
-              : 5;
+              ? 4
+              : 6;
     const myMpIdx = isMp && mpRoomRef.current
       ? Math.max(0, mpRoomRef.current.players.findIndex((p) => p.id === mpRoomRef.current?.playerId))
       : rivalCount;
@@ -1448,10 +1539,12 @@ export function RacingGame({
       rMesh.root.position.copy(slot.p);
       rMesh.root.rotation.y = slot.heading;
       ctx.scene.add(rMesh.root);
+      const rProfile = getAiDriverProfile(i, effectiveLevel, currentMeta.difficulty);
       rivals.push({
         id: i,
         mesh: rMesh,
-        style: getAiStyle(i),
+        style: rProfile.style,
+        profile: rProfile,
         pos: slot.p.clone(),
         heading: slot.heading,
         speed: 0,
@@ -1460,8 +1553,8 @@ export function RacingGame({
         totalProgress: slot.u - 1,
         lane: slot.lane,
         targetLane: slot.lane,
-        laneTimer: 1.5 + i * 0.7,
-        skill: Math.min(1.18, rivalPace(level, i, currentMeta.difficulty) + Math.min(0.14, (effectiveLevel - 1) * 0.002)),
+        laneTimer: 1.4 + i * 0.65,
+        skill: THREE.MathUtils.clamp(rivalPace(effectiveLevel, i, currentMeta.difficulty), 0.72, 1.18),
         nos: 40,
         damage: 0,
         airV: 0,
@@ -1470,7 +1563,24 @@ export function RacingGame({
         carSpecId: rSpec.id,
         paintHex: rPaint,
         rimHex: rRim,
+        mistakeTimer: 0,
+        mistakeLaneOffset: 0,
       });
+      // Non-blocking preload of real garage GLB model for each rival, swapped cleanly in-place!
+      if (!isSuppliedCarReady(rSpec.id)) {
+        void prepareSuppliedCar(rSpec.id).then((ok) => {
+          if (!alive || !ok) return;
+          const targetRival = rivals[i];
+          if (!targetRival) return;
+          const oldRoot = targetRival.mesh.root;
+          const realMesh = buildRivalGlbCar(i, targetRival.paintHex, targetRival.rimHex, targetRival.carSpecId);
+          realMesh.root.position.copy(oldRoot.position);
+          realMesh.root.rotation.copy(oldRoot.rotation);
+          ctx.scene.remove(oldRoot);
+          ctx.scene.add(realMesh.root);
+          targetRival.mesh = realMesh;
+        }).catch(() => {});
+      }
     }
 
     // Spawn remote human multiplayer cars (real PC / Smartphone peers)
@@ -1562,7 +1672,7 @@ export function RacingGame({
             entry.car = realMesh;
           });
         }
-      });
+      }).catch(() => {});
     }
 
     // Customizable PC keyboard controls (reads live from controlsRef.current.keys)
@@ -1745,9 +1855,17 @@ export function RacingGame({
 
     let lastResolution='';
     let loadingFinished=false;
+    let lastLoadPct = -1;
+    let lastLoadLbl = '';
     ctx.startLoop((dt, elapsed) => {
-      if(cityScene?.ready===false){return;}
-      if(!loadingFinished){loadingFinished=true;setRaceLoading(100);}
+      if(cityScene?.ready===false){
+        const pct = Math.max(5, Math.min(99, Math.round(cityScene.loadingProgress ?? 10)));
+        const lbl = cityScene.loadingLabel ?? 'Chargement de la ville…';
+        if (pct !== lastLoadPct) { lastLoadPct = pct; setRaceLoading(pct); }
+        if (lbl !== lastLoadLbl) { lastLoadLbl = lbl; setRaceLoadingLabel(lbl); }
+        return;
+      }
+      if(!loadingFinished){loadingFinished=true;setRaceLoading(100);setRaceLoadingLabel('');}
       if(lastResolution!==resolutionRef.current){lastResolution=resolutionRef.current;ctx.renderer.setPixelRatio(lastResolution==='ultra'?Math.min(2,Math.max(1.5,window.devicePixelRatio||1)):Math.min(2,(lastResolution==='720'?720:1080)/Math.max(1,container.clientHeight)));}
 
       if (pausedRef.current) {
@@ -1780,14 +1898,19 @@ export function RacingGame({
       const ctrl = controlsRef.current;
       const isManual = ctrl.transmission === 'manual';
 
-      // Reposition vehicle on road/centerline (R key)
+      // Reposition vehicle on nearest real road (R key)
       if (resetReqRef.current) {
         resetReqRef.current = false;
         vx = 0;
         vz = 0;
         if (openCity) {
-          playerPos.set(Math.round(playerPos.x / 96) * 96, 0.08, playerPos.z);
-          heading = 0;
+          const rp = openCity.nearestRoadPoint?.(playerPos.x, playerPos.z);
+          if (rp) {
+            playerPos.set(rp.x, 0.08, rp.z);
+          } else if (openCity.osmSpawn) {
+            playerPos.set(openCity.osmSpawn.x, 0.08, openCity.osmSpawn.z);
+            heading = openCity.osmSpawn.heading;
+          }
         } else {
           const rf = track.getFrameAtU(playerU);
           playerPos.copy(rf.pos).add(new THREE.Vector3(0, 0.12, 0));
@@ -1887,8 +2010,8 @@ export function RacingGame({
         const isDriftCircuit = spec.circuitStyle === 'drift';
         const surfaceSpeed = openCity ? (offRoad ? 0.85 : 1) : offRoad ? 0.62 : onSand ? 0.90 : 1;
         const gearCapMult = isManual ? (manualGearRef.current === 0 ? 0.35 : Math.min(1.06, 0.28 + manualGearRef.current * 0.135)) : 1;
-        const maxSpeed = (openCity ? Math.min(normalTop, 55) : normalTop) * surfaceSpeed * gearCapMult * (nosActive ? 1.32 * nitroBoost : 1) * damagePenalty;
-        const accelPower = (openCity ? 9.5 : 12.5) * carSpec.accelMult * accelBoost * (1 - 0.65 * THREE.MathUtils.clamp(Math.max(0, fwdSpeed) / Math.max(1, maxSpeed), 0, 1)) * (nosActive ? 1.78 : 1) * damagePenalty * (isManual && manualGearRef.current === 0 ? 0.4 : 1) * (inp.clutch ? 0.15 : 1);
+        const maxSpeed = (openCity ? Math.min(normalTop, 33) : normalTop) * surfaceSpeed * gearCapMult * (nosActive ? 1.28 * nitroBoost : 1) * damagePenalty;
+        const accelPower = (openCity ? 6.8 : 12.5) * carSpec.accelMult * accelBoost * (1 - 0.65 * THREE.MathUtils.clamp(Math.max(0, fwdSpeed) / Math.max(1, maxSpeed), 0, 1)) * (nosActive ? 1.65 : 1) * damagePenalty * (isManual && manualGearRef.current === 0 ? 0.4 : 1) * (inp.clutch ? 0.15 : 1);
         const brakePower = 15 * carSpec.brakeMult * brakeBoost;
 
         if (throttle > 0 && (!isManual || manualGearRef.current > 0)) {
@@ -1902,9 +2025,9 @@ export function RacingGame({
           if (fwdSpeed > 1.5) fwdSpeed = Math.max(0, fwdSpeed - brakePower * dt);
           else fwdSpeed = Math.max(-18, fwdSpeed - 22 * dt);
         }
-        // Real rear-wheel lock handbrake slow-down (allows controlled initiation into drift)
-        if (handbrake && fwdSpeed > 8) {
-          fwdSpeed = Math.max(8, fwdSpeed - (isDriftCircuit ? 6.2 : 9.4) * dt);
+        // Real rear-wheel lock handbrake slow-down (snappy initiation into drift, no start-lock!)
+        if (handbrake && fwdSpeed > 4.5) {
+          fwdSpeed = Math.max(4.5, fwdSpeed - (isDriftCircuit ? 4.2 : 7.5) * dt);
         }
         fwdSpeed = Math.min(fwdSpeed, maxSpeed);
 
@@ -1977,33 +2100,106 @@ export function RacingGame({
         airV = settled.airV;
       }
 
-      // Solid AABB building collisions in Open-City (NEVER drive through any building!)
+      // Solid spatial wall-sliding building collisions + traffic/parked-car/bench/cyclist impacts in Open-City
       if (cityScene) {
-        const carRad = 1.05;
-        for (const box of cityScene.buildingBoxes) {
-          if (buildingContact(box,playerPos.x,playerPos.z,carRad)) {
-            // Resolve against the actual polygon, not its oversized bounding rectangle.
-            if(box.footprint){
-              const x=playerPos.x,z=playerPos.z;
-              if(!buildingContact(box,x,prevPlayerPos.z,carRad)) {playerPos.z=prevPlayerPos.z;vz*= -.25;}
-              else if(!buildingContact(box,prevPlayerPos.x,z,carRad)) {playerPos.x=prevPlayerPos.x;vx*= -.25;}
-              else {playerPos.x=prevPlayerPos.x;playerPos.z=prevPlayerPos.z;vx*= -.25;vz*= -.25;}
+        const carRad = 0.68;
+        const nearBuildings = cityScene.queryNearbyBuildings
+          ? cityScene.queryNearbyBuildings(playerPos.x, playerPos.z, 10)
+          : cityScene.buildingBoxes;
+        let hitBuilding = false;
+        for (let pass = 0; pass < 2; pass++) {
+          for (const box of nearBuildings) {
+            if (!buildingContact(box, playerPos.x, playerPos.z, carRad)) continue;
+            hitBuilding = true;
+            if (box.footprint) {
+              const cx = playerPos.x, cz = playerPos.z;
+              if (!buildingContact(box, cx, prevPlayerPos.z, carRad)) {
+                playerPos.z = prevPlayerPos.z;
+                vz *= -0.18;
+                vx *= 0.86;
+              } else if (!buildingContact(box, prevPlayerPos.x, cz, carRad)) {
+                playerPos.x = prevPlayerPos.x;
+                vx *= -0.18;
+                vz *= 0.86;
+              } else {
+                const rp = cityScene.nearestRoadPoint?.(playerPos.x, playerPos.z);
+                if (rp && rp.dist > 0.05) {
+                  const nx = (rp.x - playerPos.x) / rp.dist;
+                  const nz = (rp.z - playerPos.z) / rp.dist;
+                  playerPos.x += nx * 0.45;
+                  playerPos.z += nz * 0.45;
+                } else {
+                  playerPos.x = prevPlayerPos.x;
+                  playerPos.z = prevPlayerPos.z;
+                }
+                vx *= 0.25;
+                vz *= 0.25;
+              }
             } else {
-              const pens=[playerPos.x+carRad-box.minX,box.maxX-playerPos.x+carRad,playerPos.z+carRad-box.minZ,box.maxZ-playerPos.z+carRad];
-              const side=pens.indexOf(Math.min(...pens));
-              if(side===0){playerPos.x=box.minX-carRad;vx*= -.35;}
-              else if(side===1){playerPos.x=box.maxX+carRad;vx*= -.35;}
-              else if(side===2){playerPos.z=box.minZ-carRad;vz*= -.35;}
-              else {playerPos.z=box.maxZ+carRad;vz*= -.35;}
+              const pens = [playerPos.x + carRad - box.minX, box.maxX - playerPos.x + carRad, playerPos.z + carRad - box.minZ, box.maxZ - playerPos.z + carRad];
+              const side = pens.indexOf(Math.min(...pens));
+              if (side === 0) { playerPos.x = box.minX - carRad; vx *= -0.18; vz *= 0.88; }
+              else if (side === 1) { playerPos.x = box.maxX + carRad; vx *= -0.18; vz *= 0.88; }
+              else if (side === 2) { playerPos.z = box.minZ - carRad; vz *= -0.18; vx *= 0.88; }
+              else { playerPos.z = box.maxZ + carRad; vz *= -0.18; vx *= 0.88; }
             }
-            const impactSpeed = Math.hypot(vx, vz);
-            if (impactSpeed > 6) {
-              const sev = Math.min(1, impactSpeed / 42);
-              damage = Math.min(1, damage + sev * 0.14);
-              applyCarDamageVisual(playerCar, damage * 100);
-              shakeAmt = Math.min(0.65, sev * 0.55);
-              audio.impact(sev);
-              particles.emitSparks(playerPos.clone().add(new THREE.Vector3(0, 0.7, 0)), 14, sev);
+          }
+        }
+        if (hitBuilding) {
+          const impactSpeed = Math.hypot(vx, vz);
+          if (impactSpeed > 5.5) {
+            const sev = Math.min(1, impactSpeed / 36);
+            damage = Math.min(1, damage + sev * 0.12);
+            applyCarDamageVisual(playerCar, damage * 100);
+            shakeAmt = Math.min(0.6, sev * 0.5);
+            audio.impact(sev);
+            particles.emitSparks(playerPos.clone().add(new THREE.Vector3(0, 0.7, 0)), 12, sev);
+          }
+        }
+
+        // Solid collisions with moving traffic cars, parked cars, police cruisers, fire trucks, buses, benches & cyclists!
+        if (cityScene.queryNearbyColliders) {
+          const cols = cityScene.queryNearbyColliders(playerPos.x, playerPos.z, 4.5);
+          const pRad = 1.05;
+          for (const col of cols) {
+            const dx = playerPos.x - col.x;
+            const dz = playerPos.z - col.z;
+            const dist = Math.hypot(dx, dz);
+            const minD = pRad + col.r;
+            if (dist < minD && dist > 0.001) {
+              const nx = dx / dist;
+              const nz = dz / dist;
+              const overlap = minD - dist;
+              if (col.kind === 'pedestrian') {
+                // Soft responsive bump against pedestrians
+                playerPos.x += nx * overlap * 0.25;
+                playerPos.z += nz * overlap * 0.25;
+                vx *= 0.88;
+                vz *= 0.88;
+                shakeAmt = Math.max(shakeAmt, 0.12);
+                audio.impact(0.25);
+              } else {
+                // REAL solid crash blocking the car against traffic, police, fire trucks, parked cars, benches & terraces!
+                playerPos.x += nx * overlap;
+                playerPos.z += nz * overlap;
+                const vn = vx * nx + vz * nz;
+                const impactSpeed = Math.abs(Math.min(0, vn));
+                if (vn < 0) {
+                  vx -= 1.32 * vn * nx;
+                  vz -= 1.32 * vn * nz;
+                  vx *= 0.62;
+                  vz *= 0.62;
+                  fwdSpeed *= 0.35;
+                }
+                if (impactSpeed > 2.8) {
+                  const sev = Math.min(1, impactSpeed / 26);
+                  damage = Math.min(1, damage + sev * (col.kind === 'vehicle' ? 0.16 : 0.09));
+                  applyCarDamageVisual(playerCar, damage * 100);
+                  shakeAmt = Math.min(0.75, Math.max(shakeAmt, sev * 0.65));
+                  audio.impact(sev);
+                  particles.emitSparks(playerPos.clone().add(new THREE.Vector3(-nx * 0.9, 0.68, -nz * 0.9)), 16, sev);
+                }
+              }
             }
           }
         }
@@ -2126,12 +2322,12 @@ export function RacingGame({
       }
 
       // Realistic Drift Combo + Multiplier (x1..x5) + Persistent Rubber Skidmark Ribbons + Smoke!
-      const driftStrength = Math.min(1, Math.abs(latSpeed) / 9.2);
-      if (canDrive && Math.abs(fwdSpeed) > 10 && driftStrength > 0.28) {
-        driftChainTimer = 1.9;
-        const ptsAdd = driftStrength * Math.min(50, Math.abs(fwdSpeed)) * dt * 12;
+      const driftStrength = Math.min(1, Math.abs(latSpeed) / 7.8);
+      if (canDrive && Math.abs(fwdSpeed) > 6.5 && (driftStrength > 0.20 || (handbrake && Math.abs(steerAngle) > 0.08))) {
+        driftChainTimer = 2.2;
+        const ptsAdd = Math.max(0.25, driftStrength) * Math.min(55, Math.abs(fwdSpeed)) * dt * 15;
         driftCombo += ptsAdd;
-        driftMult = Math.min(5, 1 + Math.floor(driftCombo / 350));
+        driftMult = Math.min(5, 1 + Math.floor(driftCombo / 300));
       } else if (driftChainTimer > 0) {
         driftChainTimer -= dt;
         if (driftChainTimer <= 0) {
@@ -2175,22 +2371,45 @@ export function RacingGame({
         }
       }
 
-      // Update AI Rivals
+      // Update AI Rivals (6 distinct driver profiles, rival-vs-rival overtaking, organic mistakes & recovery, NO rubber-banding!)
       const diffMeta = DIFFICULTY_META[currentMeta.difficulty];
       for (const r of rivals) {
         const prevRU = r.u;
         const speedR = r.speed;
-        const line = racingLine(track, r.u, speedR, r.targetLane, normalTop * r.skill, r.skill, currentMeta.difficulty);
+        const p = r.profile;
+        const line = racingLine(
+          track,
+          r.u,
+          speedR,
+          r.targetLane + r.mistakeLaneOffset,
+          normalTop * r.skill,
+          r.skill,
+          currentMeta.difficulty,
+          p,
+        );
 
-        // Lane defending & overtaking logic
+        // Occasional organic mistakes for less experienced drivers + profile-driven recovery
+        if (r.mistakeTimer > 0) {
+          r.mistakeTimer = Math.max(0, r.mistakeTimer - dt * p.recoveryRate);
+          r.mistakeLaneOffset *= Math.exp(-dt * 2.2 * p.recoveryRate);
+        } else if (canDrive && !line.straight && Math.random() < p.errorChance * dt) {
+          r.mistakeTimer = 0.7 + Math.random() * 1.1;
+          r.mistakeLaneOffset = (Math.random() < 0.5 ? -1 : 1) * track.roadHalfWidth * (0.28 + (1 - p.precision) * 0.45);
+        }
+
+        // Rival-vs-rival overtaking & defensive lane logic
         r.laneTimer -= dt;
         if (r.laneTimer <= 0) {
-          r.laneTimer = 1.4 + Math.random() * 1.8;
+          r.laneTimer = 1.0 + p.reactionSec * 2.5 + Math.random() * 1.4;
           const distToPlayer = Math.hypot(r.pos.x - playerPos.x, r.pos.z - playerPos.z);
-          if (distToPlayer < 16 && r.style === 'défensif' && Math.random() < diffMeta.defenseChance) {
+          const aheadRival = rivals.find(o => o.id !== r.id && o.totalProgress > r.totalProgress && (o.totalProgress - r.totalProgress) * track.length < 22 && Math.abs(o.lane - r.targetLane) < 2.6);
+          if (aheadRival && Math.random() < p.aggression) {
+            const sideSign = aheadRival.lane > 0 ? -1 : 1;
+            r.targetLane = THREE.MathUtils.clamp(aheadRival.lane + sideSign * 3.8, -track.roadHalfWidth * 0.65, track.roadHalfWidth * 0.65);
+          } else if (distToPlayer < 16 && r.style === 'défensif' && Math.random() < diffMeta.defenseChance * p.aggression) {
             r.targetLane = THREE.MathUtils.clamp(newProj.lateral, -track.roadHalfWidth * 0.52, track.roadHalfWidth * 0.52);
           } else {
-            r.targetLane = (Math.random() - 0.5) * track.roadHalfWidth * 0.95;
+            r.targetLane = (Math.random() - 0.5) * track.roadHalfWidth * (0.78 + (1 - p.consistency) * 0.35);
           }
         }
 
@@ -2201,20 +2420,41 @@ export function RacingGame({
           let diffAng = targetHeading - r.heading;
           while (diffAng > Math.PI) diffAng -= Math.PI * 2;
           while (diffAng < -Math.PI) diffAng += Math.PI * 2;
-          r.steerAngle = THREE.MathUtils.clamp(diffAng * 1.6, -0.45, 0.45);
-          r.heading += THREE.MathUtils.clamp(diffAng, -2.5 * dt, 2.5 * dt);
+          r.steerAngle = THREE.MathUtils.clamp(diffAng * (1.45 + 0.35 * p.precision), -0.45, 0.45);
+          r.heading += THREE.MathUtils.clamp(diffAng, -(2.1 + 0.7 * p.precision) * dt, (2.1 + 0.7 * p.precision) * dt);
 
-          const targetSpd = line.desired * (r.nos > 0 && line.straight && Math.random() < diffMeta.nitroUse * 0.15 ? 1.12 : 1.0);
-          r.speed += (targetSpd - r.speed) * Math.min(1, dt * (targetSpd > r.speed ? 1.45 : 3.2));
+          const mistakeSlow = r.mistakeTimer > 0 ? 0.76 : 1.0;
+          const nosBoostR = r.nos > 0 && line.straight && Math.random() < diffMeta.nitroUse * 0.14 * p.aggression ? 1.11 : 1.0;
+          const targetSpd = line.desired * mistakeSlow * nosBoostR * (1 - r.damage * 0.14);
+          const accelRate = targetSpd > r.speed ? 1.32 + 0.25 * p.consistency : 2.9 + 0.6 * p.brakeQuality;
+          r.speed += (targetSpd - r.speed) * Math.min(1, dt * accelRate);
           r.pos.x += Math.sin(r.heading) * r.speed * dt;
           r.pos.z += Math.cos(r.heading) * r.speed * dt;
           const rProj = track.projectToTrack(r.pos, r.u);
           r.pos.y = track.surfaceHeight(rProj.pos.y, rProj.lateral, r.pos.x, r.pos.z) + 0.035;
           r.u = rProj.u;
+          r.lane = rProj.lateral;
           if (prevRU > 0.85 && r.u < 0.15) r.lap += 1;
           r.totalProgress = r.lap + r.u;
 
-          // Car-to-car collision separation
+          // Rival-vs-rival separation
+          for (const o of rivals) {
+            if (o.id <= r.id) continue;
+            const rdx = r.pos.x - o.pos.x;
+            const rdz = r.pos.z - o.pos.z;
+            const rdist = Math.hypot(rdx, rdz);
+            if (rdist < 2.55 && rdist > 0.01) {
+              const push = (2.55 - rdist) * 0.5;
+              const nx = rdx / rdist;
+              const nz = rdz / rdist;
+              r.pos.x += nx * push;
+              r.pos.z += nz * push;
+              o.pos.x -= nx * push;
+              o.pos.z -= nz * push;
+            }
+          }
+
+          // Car-to-car collision separation with player (realistic speed loss on heavy bumps)
           const dx = playerPos.x - r.pos.x;
           const dz = playerPos.z - r.pos.z;
           const dist = Math.hypot(dx, dz);
@@ -2226,6 +2466,8 @@ export function RacingGame({
             playerPos.z += nz * push;
             r.pos.x -= nx * push;
             r.pos.z -= nz * push;
+            r.damage = Math.min(0.6, r.damage + 0.03);
+            r.speed *= 0.94;
             shakeAmt = Math.min(0.45, shakeAmt + 0.16);
             audio.impact(0.42);
             particles.emitSparks(playerPos.clone().lerp(r.pos, 0.5).add(new THREE.Vector3(0, 0.7, 0)), 8, 0.55);
@@ -2338,50 +2580,91 @@ export function RacingGame({
         pitchMult: effectivePitch,
       });
 
-      // Dynamic camera modes (Course, Basse, Capot, Cockpit) + V rear-view flip
+      // Automatic recovery detection: flipped, truly pinned/stuck, or fallen off closed circuit!
+      // NEVER auto-resets in free roam merely for driving off-route.
+      const isFlipped = Math.abs(bodyRoll) > 1.05 || Math.abs(bodyPitch) > 1.05;
+      const fallenOffCircuit = !openCity && (playerPos.y < -3.0 || Math.abs(newProj.lateral) > track.roadHalfWidth + 15.5);
+      const pinnedStuck = canDrive && (throttle > 0 || brake > 0) && Math.abs(fwdSpeed) < 1.1;
+      if (canDrive && !finished && (isFlipped || fallenOffCircuit || pinnedStuck)) {
+        stuckTimer += dt * (isFlipped || fallenOffCircuit ? 2.0 : 1.0);
+        if (stuckTimer >= 2.2) {
+          stuckTimer = 0;
+          resetReqRef.current = true;
+        }
+      } else {
+        stuckTimer = Math.max(0, stuckTimer - dt * 2.5);
+      }
+
+      // 4 switchable cameras: 0 Proche (fixed rigid), 1 Éloignée (stable), 2 Pare-chocs avant, 3 Intérieur réel GLB!
       const view = camViewRef.current;
       const camDir = rearViewRef.current ? -1 : 1;
       shakeAmt = Math.max(0, shakeAmt - dt * 1.9);
-      const sx = (Math.random() - 0.5) * shakeAmt * 0.4;
-      const sy = (Math.random() - 0.5) * shakeAmt * 0.35;
+      const sx = (Math.random() - 0.5) * shakeAmt * (view >= 2 ? 0.18 : 0.32);
+      const sy = (Math.random() - 0.5) * shakeAmt * (view >= 2 ? 0.14 : 0.28);
 
-      const showCockpit = view === 3 && !rearViewRef.current;
-      cockpit.group.visible = showCockpit;
-      playerCar.bodyGroup.visible = !showCockpit;
+      const interiorSupported = Boolean(playerCar.hasInterior && playerCar.interiorEyeLocal);
+      const useRealInterior = view === 3 && interiorSupported && !rearViewRef.current;
+      const useBumper = view === 2 || (view === 3 && !interiorSupported);
+      playerCar.bodyGroup.visible = true;
 
-      if (view === 0) {
-        desiredCamPos.set(playerPos.x - nfx * camDir * (5.8 + Math.min(0.35, speedKmh * 0.0015)) + sx, playerPos.y + 2.45 + sy, playerPos.z - nfz * camDir * (5.8 + Math.min(0.35, speedKmh * 0.0015)));
-        desiredCamTarget.set(playerPos.x + nfx * camDir * 6.5, playerPos.y + 1.15, playerPos.z + nfz * camDir * 6.5);
-        camPos.lerp(desiredCamPos, 1 - Math.exp(-dt * 14));
-        camTarget.lerp(desiredCamTarget, 1 - Math.exp(-dt * 16));
-      } else if (view === 1) {
-        desiredCamPos.set(playerPos.x - nfx * camDir * 5.4 + sx, playerPos.y + 1.65 + sy, playerPos.z - nfz * camDir * 5.4);
-        desiredCamTarget.set(playerPos.x + nfx * camDir * 10, playerPos.y + 0.85, playerPos.z + nfz * camDir * 10);
-        camPos.lerp(desiredCamPos, 1 - Math.exp(-dt * 16));
-        camTarget.lerp(desiredCamTarget, Math.min(1, dt * 14));
-      } else if (view === 2) {
-        camPos.set(playerPos.x + nfx * 1.15 + sx, playerPos.y + 1.28 + sy, playerPos.z + nfz * 1.15);
-        camTarget.set(playerPos.x + nfx * camDir * 24, playerPos.y + 0.85, playerPos.z + nfz * camDir * 24);
-      } else {
-        camPos.set(playerPos.x + nfx * 0.15 + sx * 0.3, playerPos.y + 1.18 + sy * 0.3, playerPos.z + nfz * 0.15);
-        camTarget.set(playerPos.x + nfx * 26, playerPos.y + 0.95, playerPos.z + nfz * 26);
-        cockpit.wheel.rotation.z = steerAngle * 1.75;
-        if (isRain) {
-          const wiperAng = 0.05 + Math.abs(Math.sin(elapsed * 4.5)) * 1.25;
-          cockpit.wiperL.rotation.z = wiperAng;
-          cockpit.wiperR.rotation.z = wiperAng;
+      if (useRealInterior && playerCar.interiorEyeLocal) {
+        // Rotate actual GLB Steering_Wheel node smoothly with steerAngle
+        if (playerCar.steeringWheel) {
+          playerCar.steeringWheel.rotation.z = -steerAngle * 1.65;
         }
-        updateCockpitCluster(cockpit, speedKmh, gear, rpmNorm, nos);
+        playerCar.root.updateMatrixWorld(true);
+        const eyeWorld = playerCar.interiorEyeLocal.clone().applyMatrix4(playerCar.root.matrixWorld);
+        const fwdWorld = new THREE.Vector3(0, 0, 1).applyQuaternion(playerCar.root.quaternion).normalize();
+        camPos.set(eyeWorld.x + sx * 0.25, eyeWorld.y + sy * 0.25, eyeWorld.z);
+        camTarget.copy(camPos).addScaledVector(fwdWorld, 28);
+        camTarget.y -= 0.12;
+        ctx.camera.position.copy(camPos);
+      } else if (useBumper) {
+        // Low front bumper camera — slight real front edge of car visible, rigid & crisp sightline
+        const bumperZ = (playerCar.frontBumperZ ?? 2.15) - 0.16;
+        const bLocal = new THREE.Vector3(0, 0.62, camDir > 0 ? bumperZ : -bumperZ);
+        playerCar.root.updateMatrixWorld(true);
+        const bWorld = bLocal.applyMatrix4(playerCar.root.matrixWorld);
+        const fwdWorld = new THREE.Vector3(0, 0, camDir).applyQuaternion(playerCar.root.quaternion).normalize();
+        camPos.set(bWorld.x + sx * 0.25, bWorld.y + sy * 0.25, bWorld.z);
+        camTarget.copy(camPos).addScaledVector(fwdWorld, 26);
+        camTarget.y += 0.04;
+        ctx.camera.position.copy(camPos);
+      } else if (view === 0) {
+        // Close exterior chase: FIXED distance behind car so accel/brake/NOS NEVER clips inside body!
+        const dist = 5.55;
+        const latLag = THREE.MathUtils.clamp(-steerAngle * 0.38, -0.22, 0.22);
+        desiredCamPos.set(
+          playerPos.x - nfx * camDir * dist + nrx * latLag + sx,
+          playerPos.y + 2.28 + sy,
+          playerPos.z - nfz * camDir * dist + nrz * latLag,
+        );
+        desiredCamTarget.set(playerPos.x + nfx * camDir * 7.2, playerPos.y + 1.05, playerPos.z + nfz * camDir * 7.2);
+        camPos.copy(desiredCamPos);
+        camTarget.copy(desiredCamTarget);
+      } else {
+        // Far exterior chase: stable & fluid
+        const dist = 8.45;
+        desiredCamPos.set(
+          playerPos.x - nfx * camDir * dist + sx,
+          playerPos.y + 3.05 + sy,
+          playerPos.z - nfz * camDir * dist,
+        );
+        desiredCamTarget.set(playerPos.x + nfx * camDir * 9.5, playerPos.y + 1.15, playerPos.z + nfz * camDir * 9.5);
+        camPos.lerp(desiredCamPos, 1 - Math.exp(-dt * 12));
+        camTarget.lerp(desiredCamTarget, 1 - Math.exp(-dt * 14));
       }
 
-      ctx.camera.fov = THREE.MathUtils.lerp(ctx.camera.fov, view < 2 ? 60 + Math.min(4, speedKmh * 0.015) + (nosActive ? 2 : 0) : 66 + Math.min(5, speedKmh * 0.02), Math.min(1, dt * 6));
+      const targetFov = useRealInterior ? 72 : useBumper ? 68 : view === 0 ? 60 + (nosActive ? 3 : 0) : 58 + (nosActive ? 2.5 : 0);
+      ctx.camera.fov = THREE.MathUtils.lerp(ctx.camera.fov, targetFov, Math.min(1, dt * 6));
       ctx.camera.updateProjectionMatrix();
-      if(openCity && view<2){
-        const blocked=(x:number,z:number)=>openCity.buildingBoxes.some(b=>buildingContact(b,x,z,.25));
-        for(let i=0;i<12&&blocked(camPos.x,camPos.z);i++)camPos.lerp(new THREE.Vector3(playerPos.x,playerPos.y+3,playerPos.z),.25);
-        if(blocked(ctx.camera.position.x,ctx.camera.position.z))ctx.camera.position.copy(camPos);
+      if (openCity && view < 2) {
+        const blocked = (x: number, z: number) => openCity.buildingBoxes.some(b => buildingContact(b, x, z, 0.25));
+        for (let i = 0; i < 12 && blocked(camPos.x, camPos.z); i++) camPos.lerp(new THREE.Vector3(playerPos.x, playerPos.y + 3, playerPos.z), 0.25);
+        ctx.camera.position.copy(camPos);
+      } else if (!useRealInterior && !useBumper) {
+        ctx.camera.position.copy(camPos);
       }
-      ctx.camera.position.lerp(camPos,1-Math.exp(-dt*12));
       ctx.camera.lookAt(camTarget);
 
       // Update key light shadow target around player car
@@ -2405,6 +2688,7 @@ export function RacingGame({
       // Throttle React HUD updates to ~15 Hz for buttery smooth 60fps
       if (elapsed - lastHudPush >= 0.065) {
         lastHudPush = elapsed;
+        playerWorldPosRef.current = { x: playerPos.x, z: playerPos.z, heading };
         const playerMap: [number, number] = openCity
           ? cityMapPoint(playerPos.x, playerPos.z)
           : track.worldToMap(playerPos.x, playerPos.z);
@@ -2415,19 +2699,56 @@ export function RacingGame({
             : rivals.map((r) => track.worldToMap(r.pos.x, r.pos.z));
         const lookAhead = Math.min(0.15, Math.max(35, speedKmh / 3.6 * 3) / Math.max(1, track.length));
         const gpsFrame = !openCity ? track.getFrameAtU((playerU + lookAhead) % 1) : null;
-        const gpsTarget = gpsFrame?.pos;
+        const gpsTargetPt = gpsFrame?.pos;
         const currentTangent = track.getFrameAtU(playerU).tangent;
         const turnAngle = gpsFrame ? Math.atan2(currentTangent.z * gpsFrame.tangent.x - currentTangent.x * gpsFrame.tangent.z, currentTangent.x * gpsFrame.tangent.x + currentTangent.z * gpsFrame.tangent.z) : 0;
-        const gps = gpsTarget ? {
-          angle: Math.atan2(Math.sin(Math.atan2(gpsTarget.x-playerPos.x,gpsTarget.z-playerPos.z)-heading), Math.cos(Math.atan2(gpsTarget.x-playerPos.x,gpsTarget.z-playerPos.z)-heading)),
-          distance: Math.round(Math.hypot(gpsTarget.x-playerPos.x,gpsTarget.z-playerPos.z)),
+        let activeGps = gpsTargetPt ? {
+          angle: Math.atan2(Math.sin(Math.atan2(gpsTargetPt.x-playerPos.x,gpsTargetPt.z-playerPos.z)-heading), Math.cos(Math.atan2(gpsTargetPt.x-playerPos.x,gpsTargetPt.z-playerPos.z)-heading)),
+          distance: Math.round(Math.hypot(gpsTargetPt.x-playerPos.x,gpsTargetPt.z-playerPos.z)),
           deviation: Math.round(Math.abs(newProj.lateral)),
           remaining: Math.max(0, Math.round((totalLaps - lap + 1 - playerU) * track.length)),
           turn: Math.abs(turnAngle) < 0.18 ? 'Continue tout droit' : turnAngle > 0 ? 'Virage à droite' : 'Virage à gauche',
-          targetMap: track.worldToMap(gpsTarget.x,gpsTarget.z),
+          targetMap: track.worldToMap(gpsTargetPt.x,gpsTargetPt.z),
         } : undefined;
+        // Interactive A* GPS guidance & automatic off-route recalculation in Training mode
+        if (openCity && trainingModeRef.current && gpsTargetRef.current && isFeaturedCity(cityDef.id)) {
+          const tgt = gpsTargetRef.current;
+          const distToGoal = Math.hypot(tgt.x - playerPos.x, tgt.z - playerPos.z);
+          if (distToGoal < 24) {
+            setGpsArrived(true);
+            setGpsTarget(null);
+            setGpsRoute(null);
+          } else {
+            const curRoute = gpsRouteRef.current;
+            const gGraph = featuredRoadGraphCache[cityDef.id];
+            if (gGraph && curRoute && curRoute.length >= 2) {
+              // Find closest point on route to measure deviation & next waypoint
+              let minD = Infinity, bestIdx = 0;
+              for (let ri = 0; ri < curRoute.length; ri++) {
+                const pt = curRoute[ri];
+                const d = Math.hypot(pt[0] - playerPos.x, pt[2] - playerPos.z);
+                if (d < minD) { minD = d; bestIdx = ri; }
+              }
+              if (minD > 34) {
+                const recomputed = findOsmGpsPath(gGraph, playerPos.x, playerPos.z, tgt.x, tgt.z);
+                if (recomputed.length > 1) setGpsRoute(recomputed);
+              }
+              const nextIdx = Math.min(curRoute.length - 1, bestIdx + 3);
+              const np = curRoute[nextIdx];
+              const relAngle = Math.atan2(Math.sin(Math.atan2(np[0]-playerPos.x,np[2]-playerPos.z)-heading), Math.cos(Math.atan2(np[0]-playerPos.x,np[2]-playerPos.z)-heading));
+              activeGps = {
+                angle: relAngle,
+                distance: Math.round(Math.hypot(np[0]-playerPos.x,np[2]-playerPos.z)),
+                deviation: Math.round(minD),
+                remaining: Math.round(distToGoal),
+                turn: Math.abs(relAngle) < 0.35 ? 'Tout droit' : relAngle > 0 ? 'Tournez à droite' : 'Tournez à gauche',
+                targetMap: cityMapPoint(tgt.x, tgt.z),
+              };
+            }
+          }
+        }
         setHud({
-          gps,
+          gps: activeGps,
           speedKmh,
           gear,
           rpmNorm,
@@ -2461,6 +2782,8 @@ export function RacingGame({
           cityName: cityDef.name,
           lightsOn: lightsOnRef.current,
           manualMode: isManual,
+          interiorUnavailable: view === 3 && !interiorSupported,
+          stuckHint: stuckTimer >= 2.2,
         });
         onHudChangeRef.current({
           score: Math.round(speedKmh),
@@ -2489,12 +2812,10 @@ export function RacingGame({
       atmosphere.dispose();
       particles.dispose();
       nitroTrail.dispose();
-      cockpit.tex.dispose();
       for (const rc of remoteCars.values()) {
         rc.labelMat.map?.dispose();
         rc.labelMat.dispose();
       }
-      ctx.camera.remove(cockpit.group);
       ctx.dispose();
       inputsRef.current.left = false;
       inputsRef.current.right = false;
@@ -2547,9 +2868,11 @@ export function RacingGame({
             hubCategory !== 'drag',
           );
 
-    const chooseMode = (cid: typeof hubCategory, free = false) => {
+    const chooseMode = (cid: typeof hubCategory, free = false, training = false) => {
       setHubCategory(cid);
       setFreeChoice(free);
+      setTrainingMode(training);
+      setGpsTarget(null); setGpsRoute(null); setGpsArrived(false); setGpsModalOpen(false);
       updateMeta({ mode: free ? 'freeroam' : cid === 'drift' ? 'drift' : cid === 'drag' ? 'drag' : 'race' });
       setCircuitQuery('');
       setCircuitFilter(cid === 'drag' ? 'speed' : cid === 'mountain' ? 'touge' : cid === 'rally' || cid === 'drift' ? 'drift' : cid === 'circuit' ? 'circuit' : cid === 'country' ? 'speed' : 'all');
@@ -2568,8 +2891,9 @@ export function RacingGame({
       setGarageDeparting(false);
       setRaceLoading(0);setPhase('race');
     };
-    const modes: Array<{id: typeof hubCategory; label: string; image: string; free?: boolean}> = [
+    const modes: Array<{id: typeof hubCategory; label: string; image: string; free?: boolean; training?: boolean}> = [
       {id:'cities',label:'Exploration libre',image:'classic-v8-fastback_d35b23bd.webp',free:true},
+      {id:'cities',label:'Entraînement GPS',image:'electric-super-gt_3f08989e.webp',free:true,training:true},
       {id:'cities',label:'Courses en ville',image:'gt-race-supercar_c77dd79c.webp'},
       {id:'circuit',label:'Circuit auto',image:'gt-race-car_3542e6d1.webp'},
       {id:'drift',label:'Drift',image:'black-sports-car_0b88abb8.webp'},
@@ -2599,9 +2923,9 @@ export function RacingGame({
           {<button type="button" className="hub-btn-secondary" onClick={() => hubStep === 'mode' ? (setRouteReady(false),setGarageDeparting(false),setPhase('garage')) : setHubStep(hubStep === 'setup' ? (freeChoice ? 'city' : 'track') : hubStep === 'track' && isUrbanCategory(hubCategory) ? 'city' : 'mode')} aria-label="Retour">←</button>}
           <span>{hubStep === 'mode' ? '1 · Mode de jeu' : hubStep === 'city' ? 'Choisir une ville' : hubStep === 'track' ? '3 · Parcours' : 'Départ'}</span>
         </div>
-        {hubStep === 'mode' && <div className="buzz-step-content"><div className="buzz-swipe" tabIndex={0}>{modes.map((m,i) => <button key={i} type="button" className="buzz-mode-card" onClick={() => chooseMode(m.id, !!m.free)}><img src={'/assets/aistudio/'+m.image} alt=""/><strong>{m.label}</strong></button>)}</div><p>Glissez horizontalement pour découvrir les modes.</p></div>}
-        {hubStep === 'city' && <div className="buzz-step-content"><div className="buzz-swipe" tabIndex={0}>{CITY_CATALOG.map(city => {const selected=cityPicked && selectedCityId===city.id; return <div key={city.id} style={{flex:'0 0 auto',display:'flex',flexDirection:'column',alignItems:'center',gap:8}}><button disabled={cityLaunching} type="button" className="buzz-mode-card" style={selected?{transform:'scale(1.04)',outline:'2px solid #22baff'}:undefined} onClick={() => {setCityPicked(true);setSelectedCityId(city.id); const route=URBAN_CIRCUITS.find(u=>u.cityId===city.id); if(route){setSelectedUrbanId(route.id);setSelectedLevel(route.trackLevel);} void fetch(`/assets/maps/${city.id}.json`).then(r=>{if(r.ok)return r.arrayBuffer()}).catch(()=>{});}}><img alt={city.name} src={`/assets/aistudio/city-${city.id}.webp`} loading="lazy" decoding="async"/><strong>{city.name}</strong></button>{selected && <button disabled={cityLaunching} type="button" className="hub-btn-primary" onClick={async()=>{if(!freeChoice){setHubStep('track');return;}setCityLaunching(true);try{await fetch(`/assets/maps/${city.id}.json`,{signal:AbortSignal.timeout(8000)}).then(r=>{if(r.ok)return r.arrayBuffer()});}catch{}finally{setCityLaunching(false);enterGarage();}}}>{cityLaunching?'Chargement…':freeChoice?'Lancer la course':'Choisir le parcours'}</button>}</div>})}</div></div>}
-        {(hubStep === 'mode' || hubStep === 'city') && <div className="buzz-carousel-arrows">{[-1,1].map(dir => <button key={dir} type="button" aria-label={dir < 0 ? 'Précédent' : 'Suivant'} onClick={e => {const list=e.currentTarget.closest('.hub-shell')?.querySelector('.buzz-swipe');if(list) list.scrollBy({left:dir*list.clientWidth*.8,behavior:'smooth'});}}>{dir < 0 ? '‹' : '›'}</button>)}</div>}
+        {hubStep === 'mode' && <div className="buzz-step-content"><div className="buzz-swipe" tabIndex={0}>{modes.map((m,i) => <button key={i} type="button" className="buzz-mode-card" onClick={() => chooseMode(m.id, !!m.free, !!m.training)}><img src={'/assets/aistudio/'+m.image} alt=""/><strong>{m.label}</strong></button>)}</div><p>Glissez horizontalement pour découvrir les modes.</p></div>}
+        {hubStep === 'city' && <div className="buzz-step-content"><div className="buzz-swipe" tabIndex={0}>{CITY_CATALOG.map(city => {const selected=cityPicked && selectedCityId===city.id; return <div key={city.id} style={{flex:'0 0 clamp(170px, 23%, 280px)',minWidth:0,display:'flex',flexDirection:'column',alignItems:'center',gap:8}}><button disabled={cityLaunching} type="button" className="buzz-mode-card" style={{width:'100%',...(selected?{transform:'scale(1.04)',outline:'2px solid #22baff'}:{})}} onClick={() => {setCityPicked(true);setSelectedCityId(city.id); const route=URBAN_CIRCUITS.find(u=>u.cityId===city.id); if(route){setSelectedUrbanId(route.id);setSelectedLevel(route.trackLevel);} void fetchCityMapJson(city.id).catch(()=>{});}}><img alt={city.name} src={`/assets/aistudio/city-${city.id}.webp`} loading="lazy" decoding="async"/><strong>{city.name}</strong></button>{selected && <button disabled={cityLaunching} type="button" className="hub-btn-primary" onClick={async()=>{if(!freeChoice){setHubStep('track');return;}setCityLaunching(true);try{await fetchCityMapJson(city.id);}catch{}finally{setCityLaunching(false);enterGarage();}}}>{cityLaunching?'Chargement…':freeChoice?'Lancer la course':'Choisir le parcours'}</button>}</div>})}</div></div>}
+        {(hubStep === 'mode' || hubStep === 'city') && <div className="buzz-carousel-arrows">{[-1,1].map(dir => <button key={dir} type="button" aria-label={dir < 0 ? 'Précédent' : 'Suivant'} onClick={e => {const list=e.currentTarget.closest('.hub-shell')?.querySelector('.buzz-swipe');if(list) list.scrollBy({left:dir*Math.max(260,list.clientWidth*0.72),behavior:'smooth'});}}>{dir < 0 ? '‹' : '›'}</button>)}</div>}
         <div className="hub-body buzz-step-body" hidden={hubStep !== 'track' && hubStep !== 'setup'}>
           <div className="hub-col" style={{display:hubStep === 'setup' ? undefined : 'none'}} hidden={hubStep !== 'setup'}>
             {/* GT / ACC / Forza Preview Banner + Real SVG Minimap */}
@@ -2737,50 +3061,111 @@ export function RacingGame({
             ) : (
               <section className="hub-section-box" style={{ flex: 1 }}>
                 <div className="hub-section-head">
-                  <span>Circuits ({TOTAL_CAR_CIRCUITS})</span>
+                  <span>Circuits Automobiles ({TOTAL_CAR_CIRCUITS})</span>
                   <span>#{effectiveLevel}</span>
                 </div>
-                <div style={{ padding: '8px 10px 4px' }}>
+                <div style={{ display: 'flex', gap: 8, padding: '8px 10px 6px', flexWrap: 'wrap', alignItems: 'center' }}>
                   <input
                     type="text"
                     value={circuitQuery}
                     onChange={(e) => setCircuitQuery(e.target.value)}
-                    placeholder="Rechercher un circuit ou n° (1-500)..."
+                    placeholder="Rechercher Spa, Monza, Le Mans, n° (1-500)..."
                     style={{
-                      width: '100%',
-                      height: 34,
-                      padding: '0 10px',
-                      borderRadius: 3,
-                      background: '#0f172a',
-                      border: '1px solid rgba(255,255,255,0.28)',
+                      flex: '1 1 180px',
+                      height: 36,
+                      padding: '0 12px',
+                      borderRadius: 10,
+                      background: 'rgba(10,18,30,0.92)',
+                      border: '1px solid rgba(56,189,248,0.45)',
                       color: '#f8fafc',
                       fontSize: 12,
                     }}
                   />
+                  <select
+                    value={circuitFilter}
+                    onChange={(e) => setCircuitFilter(e.target.value as 'all' | CircuitStyle)}
+                    style={{
+                      height: 36,
+                      padding: '0 10px',
+                      borderRadius: 10,
+                      background: 'rgba(10,18,30,0.92)',
+                      border: '1px solid rgba(148,163,184,0.35)',
+                      color: '#f8fafc',
+                      fontSize: 12,
+                      fontWeight: 700,
+                    }}
+                  >
+                    <option value="all">Tous ({TOTAL_CAR_CIRCUITS})</option>
+                    <option value="circuit">Grand Prix ({circuitCounts.circuit})</option>
+                    <option value="speed">Vitesse ({circuitCounts.speed})</option>
+                    <option value="drift">Drift ({circuitCounts.drift})</option>
+                    <option value="city_gp">Urbain GP ({circuitCounts.city_gp})</option>
+                    <option value="touge">Montagne ({circuitCounts.touge})</option>
+                  </select>
                 </div>
-                <div className="hub-circuit-list">
-                  {filteredCircuits.map((c) => (
-                    <button
-                      key={c.index}
-                      type="button"
-                      className={`ws-car-card${selectedLevel === c.index ? ' active' : ''}`}
-                      style={{ padding: '7px 10px' }}
-                      onClick={() => {
-                        setSelectedLevel(c.index);
-                        if (mpRoom && mpRoom.hostId === mpRoom.playerId) {
-                          mpClientRef.current?.setTrack(c.index);
-                        }
-                      }}
-                    >
-                      <div style={{ textAlign: 'left' }}>
-                        <div style={{ fontSize: 11, fontWeight: 900, color: '#0f172a' }}>{c.name}</div>
-                        <div style={{ fontSize: 10, fontWeight: 700, color: '#475569' }}>
-                          {c.styleLabel} · {(c.approxLengthM / 1000).toFixed(2)} km
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 10, padding: '4px 10px 12px', maxHeight: '58vh', overflowY: 'auto' }}>
+                  {filteredCircuits.slice(0, 60).map((c) => {
+                    const specC = raceTrackSpec(c.theme, c.index, 'car');
+                    const miniC = buildMinimapSvgPath(specC.points.map(p => [p[0], p[2]] as [number, number]), true);
+                    const estLaps = c.approxLengthM >= 2600 ? 1 : c.approxLengthM >= 1500 ? 2 : 3;
+                    const estSec = Math.round((c.approxLengthM * estLaps) / (c.style === 'speed' ? 42 : c.style === 'drift' ? 24 : 33));
+                    const estLabel = `${Math.floor(estSec / 60)}m${String(estSec % 60).padStart(2, '0')}`;
+                    const themeCity = getCityById(c.theme === 'coastal' ? 'barcelone' : c.theme === 'city_night' ? 'tokyo' : c.theme === 'alpine' ? 'bruxelles' : 'paris');
+                    const imgBg = getTrackPreviewBanner({
+                      key: `circuit_${c.index}`,
+                      skyTop: c.style === 'drift' ? '#4c1d95' : c.style === 'speed' ? '#0c4a6e' : c.style === 'touge' ? '#1e3a5f' : c.style === 'city_gp' ? '#0f172a' : '#172554',
+                      skyBottom: c.style === 'drift' ? '#ec4899' : c.style === 'speed' ? '#38bdf8' : c.style === 'touge' ? '#10b981' : c.style === 'city_gp' ? '#f59e0b' : '#60a5fa',
+                      accent: c.style === 'speed' ? '#38bdf8' : c.style === 'drift' ? '#f97316' : c.style === 'touge' ? '#10b981' : '#facc15',
+                      landmarkStyle: themeCity.landmarkStyle,
+                      label: c.name,
+                      sublabel: `${c.styleLabel} · ${(c.approxLengthM / 1000).toFixed(2)} km`,
+                      modeTag: `#${c.index}`,
+                    });
+                    const activeC = selectedLevel === c.index;
+                    return (
+                      <button
+                        key={c.index}
+                        type="button"
+                        onClick={() => {
+                          setSelectedLevel(c.index);
+                          if (mpRoom && mpRoom.hostId === mpRoom.playerId) {
+                            mpClientRef.current?.setTrack(c.index);
+                          }
+                        }}
+                        style={{
+                          textAlign: 'left',
+                          borderRadius: 12,
+                          overflow: 'hidden',
+                          background: activeC ? 'rgba(8,28,46,0.96)' : 'rgba(11,19,31,0.90)',
+                          border: activeC ? '2px solid #00d9ff' : '1px solid rgba(148,163,184,0.28)',
+                          padding: 0,
+                          cursor: 'pointer',
+                          color: '#f8fafc',
+                          boxShadow: activeC ? '0 0 18px rgba(0,217,255,0.28)' : '0 4px 14px rgba(0,0,0,0.35)',
+                        }}
+                      >
+                        <div style={{ position: 'relative', height: 82, background: '#07111e' }}>
+                          <img src={imgBg} alt="" loading="lazy" style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.72 }} />
+                          <svg viewBox="0 0 100 100" style={{ position: 'absolute', right: 8, top: 6, width: 68, height: 68, background: 'rgba(5,12,22,0.72)', borderRadius: 8, padding: 4 }}>
+                            <path d={miniC.path} fill="none" stroke="rgba(255,255,255,0.25)" strokeWidth="7" strokeLinejoin="round" />
+                            <path d={miniC.path} fill="none" stroke={activeC ? '#00d9ff' : '#facc15'} strokeWidth="3.5" strokeLinejoin="round" />
+                            <circle cx={miniC.startX} cy={miniC.startY} r="4.5" fill="#ff007a" stroke="#fff" strokeWidth="1" />
+                          </svg>
+                          <span style={{ position: 'absolute', left: 8, top: 6, background: 'rgba(5,12,22,0.82)', color: '#67e8f9', fontSize: 10, fontWeight: 800, padding: '2px 6px', borderRadius: 6 }}>
+                            #{c.index} · {c.styleLabel}
+                          </span>
                         </div>
-                      </div>
-                      <div className="ws-car-hp">#{c.index}</div>
-                    </button>
-                  ))}
+                        <div style={{ padding: '7px 10px' }}>
+                          <div style={{ fontSize: 12, fontWeight: 800, color: '#ffffff', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {c.name}
+                          </div>
+                          <div style={{ fontSize: 10, fontWeight: 600, color: '#cbd5e1', marginTop: 2 }}>
+                            {(c.approxLengthM / 1000).toFixed(2)} km · {estLaps} tour{estLaps > 1 ? 's' : ''} · ~{estLabel} · {c.index <= 10 ? 'Facile' : c.index <= 60 ? 'Interm.' : 'Pro'}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </section>
             )}
@@ -2815,12 +3200,12 @@ export function RacingGame({
         {(vehicleConfirmed || routeReady) && !garageDeparting && (
         <aside className="buzz49-workshop" style={{position:"absolute",inset:0,zIndex:90,pointerEvents:"none",display:"flex",flexDirection:"column",alignItems:"center",background:"transparent"}}>
           
-          <style>{`#buzz-paint-menu-shared,#buzz-paint-menu-shared *{box-sizing:border-box}#buzz-paint-menu-shared :is(button,div,span,img,details,summary){background-color:transparent!important;box-shadow:none!important;border-color:transparent!important}#buzz-paint-menu-shared :is(button,div,span,img,details,summary)::before,#buzz-paint-menu-shared :is(button,div,span,img,details,summary)::after{content:none!important}#buzz-paint-menu-shared button{color:white!important;background-image:none!important;border:0!important;min-width:0!important;min-height:0!important;height:auto!important;transform:none!important;padding:4px!important;white-space:normal!important}#buzz-paint-menu-shared button[aria-pressed=true],#buzz-paint-menu-shared button.active{color:#67e8f9!important;outline:none!important}#buzz-paint-menu-shared :is(.buzz-parts-carousel,.buzz-parts-rail,.buzz-part-options,.ws-grid-2){display:flex!important;flex-direction:column!important;align-items:center!important;gap:6px!important;width:100%!important;min-width:0!important;height:auto!important;max-height:none!important;overflow:visible!important;padding:0!important;background:transparent!important;border:0!important}#buzz-paint-menu-shared .ws-choice{display:flex!important;flex-direction:column!important;align-items:center!important;width:100%!important;font-size:11px!important;gap:3px!important}#buzz-paint-menu-shared .buzz-part-thumb{width:80px!important;max-width:100%!important;height:50px!important;object-fit:contain;background:transparent!important}#buzz-paint-menu-shared .ws-stats-box{display:none!important}#buzz-paint-menu-shared button:not(.ws-choice)[style*="border-radius: 50%"]{background-color:revert-layer}#buzz-paint-menu-shared img{border:0!important;border-radius:0!important;filter:none!important}#buzz-paint-menu-shared details,#buzz-paint-menu-shared summary{border:0!important;background:transparent!important;padding:2px!important}#buzz-paint-menu-shared .ws-choice{border-radius:0!important;box-shadow:none!important;background:transparent!important}`}</style>
-          <div className="buzz49-categories" style={{width:"min(88vw,850px)",pointerEvents:"auto",paddingTop:8,position:"relative"}}><div style={{display:'flex',touchAction:'pan-y',gap:'clamp(4px,1vw,14px)',justifyContent:'flex-start',alignItems:'flex-start',padding:5,height:105}} aria-label="Catégories de personnalisation V74" onPointerDown={e=>{wheelTouch.current=e.clientX;wheelDragging.current=true;wheelMoved.current=false;}} onPointerMove={e=>{if(!wheelDragging.current)return;const dx=e.clientX-wheelTouch.current;if(Math.abs(dx)>18){wheelMoved.current=true;const steps=Math.trunc(dx/18);wheelTouch.current+=steps*18;setPartWheelIndex(i=>((i-steps)%6+6)%6);}}} onPointerUp={()=>{wheelDragging.current=false;}} onPointerCancel={()=>{wheelDragging.current=false;}} onPointerLeave={()=>{wheelDragging.current=false;}} onClickCapture={e=>{if(wheelMoved.current){e.preventDefault();e.stopPropagation();wheelMoved.current=false;}}} onWheel={e=>{e.stopPropagation();setPartWheelIndex(i=>(i+((e.deltaY||e.deltaX)>0?1:-1)+6)%6);}}><button className="buzz-car-arrow" type="button" aria-label="Précédent" onClick={()=>setPartWheelIndex(i=>(i+5)%6)}>‹</button>{[0,1,2,3,4].map(offset=>[['Carrosserie','Kits carrosserie','🚘'],['Jantes et pneus','Jantes et pneus','🛞'],['Peinture','Peinture','🎨'],['mechanical','Moteur et freins','⚙️'],['Décorations','Vinyles','🏁'],['Néons','Néons','💡']][(partWheelIndex+offset+6)%6]).map(([v,label,icon],i)=>{const active=panelOpen&&(v==='mechanical'?tab==='workshop':tab==='style'&&styleCategory.startsWith(v+':'));return <button key={v} type="button" title={label} aria-pressed={active} onClick={()=>{setPartWheelIndex(p=>(p+i)%6);if(active){setPanelOpen(false);return;}setPanelOpen(true);if(v==='mechanical'){setTab('workshop');setStyleCategory('');setHoodOpen(true);setTrunkOpen(false);setPartFocus(f=>({angle:2.65,seq:f.seq+1}));}else{setTab('style');setHoodOpen(false);setTrunkOpen(false);if(v==='Carrosserie')setPartFocus(f=>({angle:2.65,seq:f.seq+1}));if(v==='Jantes et pneus')setPartFocus(f=>({angle:1.48,seq:f.seq+1}));setStyleCategory(v+':'+(v==='Carrosserie'?'':v==='Jantes et pneus'?'':v==='Peinture'?'8':v==='Décorations'?'5':''));}}} style={{flex:'0 0 clamp(58px,10vw,105px)',width:'clamp(58px,10vw,105px)',minWidth:0,height:94,boxSizing:'border-box',transform:`translateY(${Math.abs(i-2)*12}px) scale(${1-Math.abs(i-2)*.13})`,transition:'transform .09s',background:'#111c29',color:'white',border:active?'2px solid #38bdf8':'1px solid #405065',borderRadius:18,padding:4,fontSize:10}}><span style={{display:'block',lineHeight:'12px',whiteSpace:'normal',overflowWrap:'normal',wordBreak:'normal'}}>{label}</span></button>})}<button className="buzz-car-arrow" type="button" aria-label="Suivant" onClick={()=>setPartWheelIndex(i=>(i+1)%6)}>›</button></div>
-{panelOpen && tab==='style' && styleCategory.startsWith('Peinture:') && <div style={{position:'absolute',top:110,left:'calc(37px + clamp(4px,1vw,14px))',display:'flex',flexDirection:'column',alignItems:'center',gap:3,width:'clamp(58px,10vw,105px)',pointerEvents:'auto',background:'transparent',padding:0,boxSizing:'border-box'}}><button type="button" aria-label="Couleurs précédentes" onClick={e=>e.currentTarget.parentElement?.querySelector('.buzz-paint-rail')?.scrollBy({top:-180,behavior:'smooth'})} style={{flex:'0 0 25px',borderRadius:'50%',background:'transparent',color:'white',border:0}}>⌃</button><div className="buzz-paint-rail" style={{display:'flex',flexDirection:'column',maxHeight:'min(48vh,320px)',minHeight:0,overflowY:'auto',overflowX:'hidden',gap:6,padding:'4px 5px',alignItems:'center',touchAction:'pan-y',scrollbarWidth:'thin'}}>{PAINT_PALETTE.map((p,i)=><button key={i} type="button" title={`Couleur ${i+1}`} aria-label={`Couleur ${i+1}`} aria-pressed={paintHex===p.hex} onClick={()=>updateGarage({paintIdx:i,customPaint:undefined})} style={{width:30,height:30,flex:'0 0 30px',borderRadius:'50%',background:`#${p.hex.toString(16).padStart(6,'0')}`,border:paintHex===p.hex?'3px solid #38bdf8':'1px solid #8895a4',padding:0,cursor:'pointer'}}/>)}<label title="Couleur personnalisée" style={{position:'relative',width:30,height:30,flex:'0 0 30px',borderRadius:'50%',background:'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)'}}><input aria-label="Couleur personnalisée" type="color" style={{position:'absolute',inset:0,opacity:0,width:'100%',height:'100%'}} value={'#'+paintHex.toString(16).padStart(6,'0')} onChange={e=>updateGarage({customPaint:parseInt(e.target.value.slice(1),16)})}/></label></div><button type="button" aria-label="Couleurs suivantes" onClick={e=>e.currentTarget.parentElement?.querySelector('.buzz-paint-rail')?.scrollBy({top:180,behavior:'smooth'})} style={{flex:'0 0 25px',borderRadius:'50%',background:'transparent',color:'white',border:0}}>⌄</button></div>}
-          {panelOpen && !(tab==='style' && styleCategory.startsWith('Peinture:')) && (<div style={{position:'absolute',top:110,left:'calc(37px + clamp(4px,1vw,14px))',display:'flex',flexDirection:'column',alignItems:'center',gap:3,width:'clamp(58px,10vw,105px)',pointerEvents:'auto',background:'transparent',padding:0,boxSizing:'border-box'}}><button type="button" aria-label="Fermer les améliorations" onClick={()=>{setPanelOpen(false);setHoodOpen(false);setTrunkOpen(false);}} style={{background:'transparent',border:0,color:'white'}}>×</button><button type="button" aria-label="Précédents" onClick={e=>e.currentTarget.parentElement?.querySelector('#buzz-paint-menu-shared')?.scrollBy({top:-180,behavior:'smooth'})} style={{background:'transparent',border:0,color:'white'}}>⌃</button><div id="buzz-paint-menu-shared" style={{display:'flex',flexDirection:'column',alignItems:'center',gap:6,width:'100%',maxHeight:'min(48vh,320px)',overflowY:'auto',overflowX:'hidden',touchAction:'pan-y',scrollbarWidth:'thin',background:'transparent'}}>
-          {panelOpen && tab==='style' && (styleCategory==='Carrosserie:' || styleCategory==='Jantes et pneus:') && <div style={{display:'flex',flexDirection:'column',alignItems:'stretch',gap:3,width:'100%',padding:2}}>{(styleCategory.startsWith('Carrosserie:') ? Object.keys(PARTS).map(k=>[k,({spoiler:'Aileron',front:'Pare-chocs avant',rear:'Pare-chocs arrière',hood:'Capot',skirt:'Bas de caisse',lights:'Phares',fenders:'Ailes',mirrors:'Rétros',taillights:'Feux arrière'} as Record<string,string>)[k]]) : styleCategory.startsWith('Jantes') ? [['9','Jantes'],['6','Diamètre'],['7','Pneus']] : []).map(([k,label])=><button key={k} type="button" aria-pressed={styleCategory.endsWith(':'+k)} onClick={()=>{setStyleCategory(styleCategory.split(':')[0]+':'+k);setPartFocus(f=>({angle:['front','hood','lights'].includes(k)?2.65:['rear','spoiler','taillights'].includes(k)?0.45:1.48,seq:f.seq+1}));}} style={{flex:'0 0 auto',minWidth:0,border:0,background:'transparent',color:'white',fontSize:10,display:'flex',flexDirection:'column',alignItems:'center',gap:4}}>{label}</button>)}</div>}
-            {tab==='style' && /^(Carrosserie|Jantes et pneus):.+$/.test(styleCategory) && <button type="button" onClick={()=>setStyleCategory(styleCategory.split(':')[0]+':')} aria-label="Retour aux catégories">‹ Catégories</button>}
+          <style>{`#buzz-paint-menu-shared,#buzz-paint-menu-shared *{box-sizing:border-box}#buzz-paint-menu-shared{background:rgba(8,14,24,0.88)!important;backdrop-filter:blur(8px);border:1px solid rgba(103,232,249,0.24)!important;border-radius:12px!important;padding:6px 4px!important}#buzz-paint-menu-shared :is(button,div,span,img,details,summary){background-color:transparent!important;box-shadow:none!important;border-color:transparent!important}#buzz-paint-menu-shared :is(button,div,span,img,details,summary)::before,#buzz-paint-menu-shared :is(button,div,span,img,details,summary)::after{content:none!important}#buzz-paint-menu-shared button{color:#f8fafc!important;text-shadow:0 1px 4px rgba(0,0,0,.95)!important;background-image:none!important;border:0!important;min-width:0!important;min-height:0!important;height:auto!important;transform:none!important;padding:4px 3px!important;white-space:normal!important;font-weight:700!important}#buzz-paint-menu-shared button[aria-pressed=true],#buzz-paint-menu-shared button.active{color:#00d9ff!important;text-shadow:0 0 10px rgba(0,217,255,.72),0 1px 3px rgba(0,0,0,.95)!important;outline:none!important}#buzz-paint-menu-shared :is(.buzz-parts-carousel,.buzz-parts-rail,.buzz-part-options,.ws-grid-2){display:flex!important;flex-direction:column!important;align-items:center!important;gap:5px!important;width:100%!important;min-width:0!important;height:auto!important;max-height:none!important;overflow:visible!important;padding:0!important;background:transparent!important;border:0!important}#buzz-paint-menu-shared .ws-choice{display:flex!important;flex-direction:column!important;align-items:center!important;width:100%!important;font-size:11px!important;gap:2px!important;color:#cbd5e1!important}#buzz-paint-menu-shared .buzz-part-thumb{width:82px!important;max-width:100%!important;height:52px!important;object-fit:contain!important;background:transparent!important;filter:drop-shadow(0 2px 5px rgba(0,0,0,.65))!important}#buzz-paint-menu-shared .ws-stats-box{display:none!important}#buzz-paint-menu-shared button:not(.ws-choice)[style*="border-radius: 50%"]{background-color:revert-layer}#buzz-paint-menu-shared img{border:0!important;border-radius:0!important}#buzz-paint-menu-shared details,#buzz-paint-menu-shared summary{border:0!important;background:transparent!important;padding:2px!important;color:#f8fafc!important;text-shadow:0 1px 3px rgba(0,0,0,.9)!important}#buzz-paint-menu-shared .ws-choice{border-radius:0!important;box-shadow:none!important;background:transparent!important}`}</style>
+          <div className="buzz49-categories" style={{width:"min(88vw,850px)",pointerEvents:"auto",paddingTop:8,position:"relative"}}><div style={{display:'flex',touchAction:'pan-y',gap:'clamp(4px,1vw,14px)',justifyContent:'flex-start',alignItems:'flex-start',padding:5,height:105}} aria-label="Catégories de personnalisation V74" onPointerDown={e=>{wheelTouch.current=e.clientX;wheelDragging.current=true;wheelMoved.current=false;}} onPointerMove={e=>{if(!wheelDragging.current)return;const dx=e.clientX-wheelTouch.current;if(Math.abs(dx)>18){wheelMoved.current=true;const steps=Math.trunc(dx/18);wheelTouch.current+=steps*18;setPartWheelIndex(i=>((i-steps)%6+6)%6);}}} onPointerUp={()=>{wheelDragging.current=false;}} onPointerCancel={()=>{wheelDragging.current=false;}} onPointerLeave={()=>{wheelDragging.current=false;}} onClickCapture={e=>{if(wheelMoved.current){e.preventDefault();e.stopPropagation();wheelMoved.current=false;}}} onWheel={e=>{e.stopPropagation();setPartWheelIndex(i=>(i+((e.deltaY||e.deltaX)>0?1:-1)+6)%6);}}><button className="buzz-car-arrow" type="button" aria-label="Précédent" onClick={()=>setPartWheelIndex(i=>(i+5)%6)}>‹</button>{[0,1,2,3,4].map(offset=>[['Carrosserie','Kits carrosserie','🚘'],['Jantes et pneus','Jantes et pneus','🛞'],['Peinture','Peinture','🎨'],['mechanical','Moteur et freins','⚙️'],['Décorations','Vinyles','🏁'],['Néons','Néons','💡']][(partWheelIndex+offset+6)%6]).map(([v,label,icon],i)=>{const active=panelOpen&&(v==='mechanical'?tab==='workshop':tab==='style'&&styleCategory.startsWith(v+':'));return <button key={v} type="button" title={label} aria-pressed={active} onClick={()=>{setPartWheelIndex(p=>(p+i)%6);if(active){setPanelOpen(false);setHoodOpen(false);setTrunkOpen(false);return;}setPanelOpen(true);if(v==='mechanical'){const engLayout=getEngineLayout(garage.modelKey);setTab('workshop');setStyleCategory('');setHoodOpen(engLayout==='front');setTrunkOpen(engLayout!=='front');setPartFocus(f=>({angle:engLayout==='front'?0.32:2.79,seq:f.seq+1}));}else{setTab('style');setHoodOpen(false);setTrunkOpen(false);if(v==='Carrosserie')setPartFocus(f=>({angle:0.32,seq:f.seq+1}));if(v==='Jantes et pneus')setPartFocus(f=>({angle:1.57,seq:f.seq+1}));setStyleCategory(v+':'+(v==='Carrosserie'?'':v==='Jantes et pneus'?'':v==='Peinture'?'8':v==='Décorations'?'5':''));}}} style={{flex:'0 0 clamp(58px,10vw,105px)',width:'clamp(58px,10vw,105px)',minWidth:0,height:94,boxSizing:'border-box',transform:`translateY(${Math.abs(i-2)*12}px) scale(${1-Math.abs(i-2)*.13})`,transition:'transform .09s',background:'#111c29',color:'white',border:active?'2px solid #00d9ff':'1px solid #405065',borderRadius:18,padding:4,fontSize:10}}><span style={{display:'block',lineHeight:'12px',whiteSpace:'normal',overflowWrap:'normal',wordBreak:'normal'}}>{label}</span></button>})}<button className="buzz-car-arrow" type="button" aria-label="Suivant" onClick={()=>setPartWheelIndex(i=>(i+1)%6)}>›</button></div>
+{panelOpen && tab==='style' && styleCategory.startsWith('Peinture:') && <div style={{position:'absolute',top:110,left:'calc(37px + clamp(4px,1vw,14px))',display:'flex',flexDirection:'column',alignItems:'center',gap:3,width:'clamp(58px,10vw,105px)',pointerEvents:'auto',background:'rgba(8,14,24,0.88)',backdropFilter:'blur(8px)',borderRadius:12,padding:'4px 0',boxSizing:'border-box'}}><button type="button" aria-label="Couleurs précédentes" onClick={e=>e.currentTarget.parentElement?.querySelector('.buzz-paint-rail')?.scrollBy({top:-180,behavior:'smooth'})} style={{flex:'0 0 25px',borderRadius:'50%',background:'transparent',color:'white',border:0}}>⌃</button><div className="buzz-paint-rail" style={{display:'flex',flexDirection:'column',maxHeight:'min(48vh,320px)',minHeight:0,overflowY:'auto',overflowX:'hidden',gap:6,padding:'4px 5px',alignItems:'center',touchAction:'pan-y',scrollbarWidth:'thin'}}>{PAINT_PALETTE.map((p,i)=><button key={i} type="button" title={`Couleur ${i+1}`} aria-label={`Couleur ${i+1}`} aria-pressed={paintHex===p.hex} onClick={()=>updateGarage({paintIdx:i,customPaint:undefined})} style={{width:30,height:30,flex:'0 0 30px',borderRadius:'50%',background:`#${p.hex.toString(16).padStart(6,'0')}`,border:paintHex===p.hex?'3px solid #00d9ff':'1px solid #8895a4',padding:0,cursor:'pointer'}}/>)}<label title="Couleur personnalisée" style={{position:'relative',width:30,height:30,flex:'0 0 30px',borderRadius:'50%',background:'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)'}}><input aria-label="Couleur personnalisée" type="color" style={{position:'absolute',inset:0,opacity:0,width:'100%',height:'100%'}} value={'#'+paintHex.toString(16).padStart(6,'0')} onChange={e=>updateGarage({customPaint:parseInt(e.target.value.slice(1),16)})}/></label></div><button type="button" aria-label="Couleurs suivantes" onClick={e=>e.currentTarget.parentElement?.querySelector('.buzz-paint-rail')?.scrollBy({top:180,behavior:'smooth'})} style={{flex:'0 0 25px',borderRadius:'50%',background:'transparent',color:'white',border:0}}>⌄</button></div>}
+          {panelOpen && !(tab==='style' && styleCategory.startsWith('Peinture:')) && (<div style={{position:'absolute',top:110,left:'calc(37px + clamp(4px,1vw,14px))',display:'flex',flexDirection:'column',alignItems:'center',gap:3,width:'clamp(72px,13vw,132px)',pointerEvents:'auto',background:'transparent',padding:0,boxSizing:'border-box'}}><button type="button" aria-label="Fermer les améliorations" onClick={()=>{if(tab==='style' && /^(Carrosserie|Jantes et pneus):.+$/.test(styleCategory)){setStyleCategory(styleCategory.split(':')[0]+':');return;}setPanelOpen(false);setHoodOpen(false);setTrunkOpen(false);}} style={{background:'rgba(8,14,24,0.85)',border:0,color:'#f8fafc',borderRadius:'50%',width:26,height:26,cursor:'pointer'}}>×</button><button type="button" aria-label="Précédents" onClick={e=>e.currentTarget.parentElement?.querySelector('#buzz-paint-menu-shared')?.scrollBy({top:-180,behavior:'smooth'})} style={{background:'transparent',border:0,color:'white'}}>⌃</button><div id="buzz-paint-menu-shared" style={{display:'flex',flexDirection:'column',alignItems:'center',gap:6,width:'100%',maxHeight:'min(48vh,320px)',overflowY:'auto',overflowX:'hidden',touchAction:'pan-y',scrollbarWidth:'thin'}}>
+          {panelOpen && tab==='style' && (styleCategory==='Carrosserie:' || styleCategory==='Jantes et pneus:') && <div style={{display:'flex',flexDirection:'column',alignItems:'stretch',gap:3,width:'100%',padding:2}}>{(styleCategory.startsWith('Carrosserie:') ? Object.keys(PARTS).map(k=>[k,({spoiler:'Aileron',front:'Pare-chocs avant',rear:'Pare-chocs arrière',hood:'Capot',skirt:'Bas de caisse',lights:'Phares',fenders:'Ailes',mirrors:'Rétros',taillights:'Feux arrière',exhaust:'Échappement',intercooler:'Intercooler'} as Record<string,string>)[k] || k]) : styleCategory.startsWith('Jantes') ? [['9','Jantes'],['6','Diamètre'],['7','Pneus']] : []).map(([k,label])=><button key={k} type="button" aria-pressed={styleCategory.endsWith(':'+k)} onClick={()=>{setStyleCategory(styleCategory.split(':')[0]+':'+k);setPartFocus(f=>({angle:['front','hood','lights','intercooler'].includes(k)?0.32:['rear','spoiler','taillights','exhaust'].includes(k)?2.79:['9','6','7'].includes(k)?1.57:1.48,seq:f.seq+1}));}} style={{flex:'0 0 auto',minWidth:0,border:0,background:'transparent',color:'#f8fafc',fontSize:11,display:'flex',flexDirection:'column',alignItems:'center',gap:3}}>{label}</button>)}</div>}
+            {tab==='style' && /^(Carrosserie|Jantes et pneus):.+$/.test(styleCategory) && <button type="button" onClick={()=>setStyleCategory(styleCategory.split(':')[0]+':')} aria-label="Retour aux catégories" style={{color:'#67e8f9'}}>‹ Retour</button>}
           {tab === 'cars' && (
               <>
                 <div className="ws-stats-box">
@@ -2871,7 +3256,7 @@ export function RacingGame({
                         disabled={!unlocked}
                         className={`ws-car-card${selected ? ' active' : ''}`}
                         style={{ opacity: unlocked ? 1 : 0.55, cursor: unlocked ? 'pointer' : 'not-allowed', padding: '6px 9px' }}
-                        onClick={() => { if (!unlocked) return; const request=++carSelectionRequest.current; void prepareSuppliedCar(car.id).then(ok=>{if(ok && request===carSelectionRequest.current) updateGarage({...DEFAULT_GARAGE,credits:garage.credits,unlockedCars:garage.unlockedCars,carDamage:garage.carDamage,modelKey:car.id,paintIdx:car.defaultPaintIdx,customParts:undefined,customPaint:undefined,vinylId:undefined});}); }}
+                        onClick={() => { if (!unlocked) return; const request=++carSelectionRequest.current; void prepareSuppliedCar(car.id).then(ok=>{if(ok && request===carSelectionRequest.current) updateGarage({...DEFAULT_GARAGE,credits:garage.credits,unlockedCars:garage.unlockedCars,carDamage:garage.carDamage,modelKey:car.id,paintIdx:car.defaultPaintIdx,customParts:undefined,customPaint:undefined,vinylId:undefined});}).catch(() => {}); }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
                           {car.previewImage && (
@@ -2898,7 +3283,7 @@ export function RacingGame({
 
             {tab === 'style' && (<>
 
-{styleCategory==="Néons:" && <WorkshopCarousel>{[0,0x00aaff,0xff0044,0x00ff88,0x9933ff,0xffffff].map(hex=><button key={hex} type="button" className={`ws-choice${garage.neonHex===hex?" active":""}`} onClick={()=>updateGarage({neonHex:hex})}><span style={{display:"block",width:30,height:30,borderRadius:"50%",boxShadow:hex?`0 0 12px #${hex.toString(16).padStart(6,"0")}`:"none",background:hex?`#${hex.toString(16).padStart(6,"0")}`:"#222"}}/>{({0:"Éteint",[0x00aaff]:"Bleu",[0xff0044]:"Rouge",[0x00ff88]:"Vert",[0x9933ff]:"Violet",[0xffffff]:"Blanc"} as Record<number,string>)[hex]}</button>)}</WorkshopCarousel>}
+{styleCategory==="Néons:" && <WorkshopCarousel>{NEON_OPTIONS.map(({hex,label})=><button key={hex} type="button" className={`ws-choice${garage.neonHex===hex?" active":""}`} onClick={()=>updateGarage({neonHex:hex})}><span style={{display:"block",width:30,height:30,borderRadius:"50%",border:hex===garage.neonHex?"2px solid #00d9ff":"1px solid rgba(255,255,255,0.45)",boxShadow:hex?`0 0 14px #${hex.toString(16).padStart(6,"0")}`:"none",background:hex?`#${hex.toString(16).padStart(6,"0")}`:"#1e293b"}}/>{label}</button>)}</WorkshopCarousel>}
 {styleCategory.startsWith("Carrosserie:") && <div className="buzz-part-options">{PARTS[styleCategory.split(':')[1]] && <WorkshopCarousel><button type="button" className="ws-choice" onClick={()=>updateGarage({customParts:{...garage.customParts,[styleCategory.split(':')[1]]:''}})}>Origine</button>{PARTS[styleCategory.split(':')[1]].map((part,i)=><button type="button" key={i} className={`ws-choice${garage.customParts?.[styleCategory.split(':')[1]]===String(i)?' active':''}`} onClick={()=>updateGarage({customParts:{...garage.customParts,[styleCategory.split(':')[1]]:String(i)},...(styleCategory==='Carrosserie:spoiler'?{spoiler:'none' as const}:{})})}><PartThumb part={part}/>{part.label}</button>)}</WorkshopCarousel>}</div>}
 {styleCategory.startsWith("Décorations:") && (<> {styleCategory==="Décorations:5" && (<div className="buzz-part-options"><strong>Autocollants & Déco</strong>
                   <WorkshopCarousel>
@@ -2971,7 +3356,7 @@ export function RacingGame({
                 <div className="buzz-mechanical-controls">
                   <details open><summary>Suspension • hauteur de caisse</summary><label>Hauteur : {Math.round(garage.rideHeight*1000)} mm<input type="range" min={-0.08} max={0.12} step={0.005} value={garage.rideHeight} onChange={e=>updateGarage({rideHeight:Number(e.target.value)})}/></label><button className="ws-choice" onClick={()=>updateGarage({rideHeight:0})}>Origine</button></details>
                   <details><summary>Freins</summary><div className="ws-grid-2">{['Origine','Sport','Compétition','Carbone'].map((name,i)=><button key={name} className={`ws-choice${garage.brakeTier===i?' active':''}`} onClick={()=>{updateGarage({brakeTier:i});}}>{name}</button>)}</div><label>Répartition avant : {garage.brakeBias}%<input type="range" min={45} max={75} value={garage.brakeBias} onChange={e=>updateGarage({brakeBias:Number(e.target.value)})}/></label><label><input type="checkbox" checked={garage.absEnabled} onChange={e=>updateGarage({absEnabled:e.target.checked})}/> ABS</label></details>
-                  <details><summary>Compartiments mécaniques</summary><button className="ws-choice" onClick={()=>{setHoodOpen(v=>!v);setTrunkOpen(false);setPartFocus(f=>({angle:2.65,seq:f.seq+1}));}}>{hoodOpen?'Fermer':'Ouvrir'} le capot</button><button className="ws-choice" onClick={()=>{setTrunkOpen(v=>!v);setHoodOpen(false);setPartFocus(f=>({angle:0.45,seq:f.seq+1}));}}>{trunkOpen?'Fermer':'Ouvrir'} le compartiment arrière</button></details>
+                  <details open><summary>Compartiment moteur</summary>{(()=>{const engL=getEngineLayout(garage.modelKey);const isBayOpen=engL==='front'?hoodOpen:trunkOpen;return <button className="ws-choice" onClick={()=>{if(engL==='front'){setHoodOpen(v=>!v);setTrunkOpen(false);setPartFocus(f=>({angle:0.32,seq:f.seq+1}));}else{setTrunkOpen(v=>!v);setHoodOpen(false);setPartFocus(f=>({angle:2.79,seq:f.seq+1}));}}}>{isBayOpen?'Fermer le compartiment moteur':'Ouvrir le compartiment moteur'}</button>;})()}</details>
                 </div>
                 <div className="ws-stats-box">
                   <div className="ws-stat-row">
@@ -3022,7 +3407,7 @@ export function RacingGame({
                   </button>
                 </div>
 
-                <details className="ws-field buzz-part" open><summary><span>⚙️</span> Bloc moteur (coffre arrière ouvert)</summary>
+                <details className="ws-field buzz-part" open><summary><span>⚙️</span> {getEngineLayout(garage.modelKey) === 'front' ? 'Bloc moteur (capot avant ouvert)' : 'Bloc moteur (compartiment arrière ouvert)'}</summary>
                   <div className="ws-grid-2">
                     {ENGINE_BLOCKS.map((eb) => (
                       <button
@@ -3030,8 +3415,9 @@ export function RacingGame({
                         type="button"
                         className={`ws-choice${garage.engineBlock === eb.id ? ' active' : ''}`}
                         onClick={() => {
-                          setHoodOpen(true);
-                          setTrunkOpen(true);
+                          const layout = getEngineLayout(garage.modelKey);
+                          setHoodOpen(layout === 'front');
+                          setTrunkOpen(layout !== 'front');
                           updateGarage({ engineBlock: eb.id });
                         }}
                         title={eb.desc}
@@ -3050,8 +3436,9 @@ export function RacingGame({
                         type="button"
                         className={`ws-choice${garage.turbo === tb.id ? ' active' : ''}`}
                         onClick={() => {
-                          setHoodOpen(true);
-                          setTrunkOpen(true);
+                          const layout = getEngineLayout(garage.modelKey);
+                          setHoodOpen(layout === 'front');
+                          setTrunkOpen(layout !== 'front');
                           updateGarage({ turbo: tb.id });
                         }}
                         title={tb.desc}
@@ -3070,8 +3457,9 @@ export function RacingGame({
                         type="button"
                         className={`ws-choice${garage.airFilter === af.id ? ' active' : ''}`}
                         onClick={() => {
-                          setHoodOpen(true);
-                          setTrunkOpen(true);
+                          const layout = getEngineLayout(garage.modelKey);
+                          setHoodOpen(layout === 'front');
+                          setTrunkOpen(layout !== 'front');
                           updateGarage({ airFilter: af.id });
                         }}
                         title={af.desc}
@@ -3657,7 +4045,7 @@ export function RacingGame({
   return (
     <div className="relative w-full h-full overflow-hidden bg-[#060b14] select-none">
       <div ref={containerRef} className="w-full h-full" />
-      {raceLoading<100 && <div style={{position:"absolute",inset:0,zIndex:9999,background:"#081421",display:"grid",placeContent:"center",gap:16,color:"white",textAlign:"center"}}><strong>Chargement de la course…</strong><progress aria-label="Chargement"/><button type="button" onClick={()=>{setHubStep("track");setPhase("hub");}}>Annuler</button></div>}
+      {raceLoading<100 && <div style={{position:"absolute",inset:0,zIndex:9999,background:"#081421",display:"grid",placeContent:"center",gap:14,color:"white",textAlign:"center",padding:"24px"}}><strong style={{fontSize:18}}>{raceLoadingLabel || 'Chargement de la course…'}</strong><div style={{width:"min(320px, 78vw)",height:10,background:"rgba(255,255,255,0.14)",borderRadius:99,overflow:"hidden",margin:"0 auto"}}><div style={{width:`${Math.max(5,Math.min(100,raceLoading))}%`,height:"100%",background:"linear-gradient(90deg,#38bdf8,#10b981)",transition:"width 0.2s ease"}}/></div><span style={{fontSize:13,opacity:0.8}}>{Math.round(raceLoading)}%</span><button type="button" onClick={()=>{setHubStep("track");setPhase("hub");}}>Annuler</button></div>}
 
       {/* ULTRA-CLEAN CORNER HUD (no bulky top banner — unobstructed circuit & realistic pedals!) */}
       <div className="race-min-hud-tl">
@@ -3671,8 +4059,8 @@ export function RacingGame({
         </button>
       </div>
 
-      {!hud.isOpenCity && <div style={{position:'absolute',top:'max(12px, env(safe-area-inset-top))',right:'max(12px, env(safe-area-inset-right))',zIndex:12,pointerEvents:'none',background:'rgba(5,15,25,.82)',color:'#fff',borderRadius:12,padding:'6px 12px',textAlign:'right'}}><div style={{fontSize:10,letterSpacing:1}}>POSITION</div><b style={{fontSize:24}}>{hud.rank}/{hud.totalCars}</b><div style={{fontSize:10}}>TOUR {hud.lap}/{hud.totalLaps}</div></div>}
-      {hud.gps && !hud.isOpenCity && <div style={{position:'absolute',top:54,left:'50%',transform:'translateX(-50%)',background:'rgba(5,15,25,.82)',color:'#fff',borderRadius:14,padding:'6px 12px',display:'flex',alignItems:'center',gap:9,pointerEvents:'none',zIndex:12,fontSize:12}}><span style={{display:'inline-block',transform:`rotate(${hud.gps.angle}rad)`,fontSize:32,color: hud.gps.turn.includes('Virage') && Math.floor(hud.raceTime*3)%2===0 ? '#ffcf32' : '#39efaa'}}>↑</span><span>{hud.wrongWay ? 'Sens inverse' : hud.offRoad ? 'Rejoins le tracé' : hud.gps.turn}<br/>{hud.gps.distance} m · arrivée {hud.gps.remaining >= 1000 ? `${(hud.gps.remaining/1000).toFixed(1)} km` : `${hud.gps.remaining} m`}</span></div>}
+      {!hud.isOpenCity && <div style={{position:'absolute',top:'calc(max(12px, env(safe-area-inset-top)) + 44px)',right:'max(12px, env(safe-area-inset-right))',zIndex:12,pointerEvents:'none',background:'rgba(5,15,25,.82)',color:'#fff',borderRadius:12,padding:'6px 12px',textAlign:'right'}}><div style={{fontSize:10,letterSpacing:1}}>{hubCategory === 'elimination' ? 'RESTANTS' : 'POSITION'}</div><b style={{fontSize:24}}>{hud.rank}/{hud.totalCars}</b><div style={{fontSize:10}}>TOUR {hud.lap}/{hud.totalLaps}</div></div>}
+      {hud.gps && (!hud.isOpenCity || (trainingMode && gpsRoute)) && <div aria-label="Flèche de direction GPS" style={{position:'absolute',top:54,left:'50%',transform:'translateX(-50%)',background:'rgba(5,15,25,.72)',borderRadius:999,width:50,height:50,display:'flex',alignItems:'center',justifyContent:'center',pointerEvents:'none',zIndex:12,boxShadow:'0 4px 16px rgba(0,0,0,.4)'}}><span style={{display:'inline-block',transform:`rotate(${hud.gps.angle}rad)`,fontSize:32,lineHeight:1,fontWeight:900,color: hud.wrongWay ? '#fb7185' : (hud.gps.turn.includes('Virage') || hud.gps.turn.includes('Tournez')) && Math.floor(hud.raceTime*3)%2===0 ? '#ffcf32' : '#39efaa'}}>↑</span></div>}
       {/* V52C1 — instrument cluster, anchored inside the viewport */}
       <div style={{position:'absolute',right:'max(12px, env(safe-area-inset-right))',bottom:'max(16px, env(safe-area-inset-bottom))',width:'clamp(116px, 22vmin, 190px)',zIndex:12,pointerEvents:'none'}}>
         <svg viewBox="0 0 200 200" width="100%" style={{display:'block'}} aria-label="Compteur de vitesse et compte-tours">
@@ -3694,10 +4082,99 @@ export function RacingGame({
             <svg viewBox={`${hud.playerMap[0]- (hud.isOpenCity?12:20)} ${hud.playerMap[1]-(hud.isOpenCity?12:20)} ${hud.isOpenCity?24:40} ${hud.isOpenCity?24:40}`} className="w-full h-full" style={{display:"block"}} aria-label="Carte GPS centrée sur la voiture">
               <path d={hud.svgPath} fill="none" stroke="#64748b" strokeWidth={7} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
               <path d={hud.svgPath} fill="none" stroke={hud.isOpenCity?"#dbe5ef":"#38bdf8"} strokeWidth={3} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+              {trainingMode && gpsRoute && gpsRoute.length > 1 && (
+                <path d={gpsRoute.map((p, i) => `${i ? 'L' : 'M'}${(50 + p[0] / 20).toFixed(2)},${(50 + p[2] / 20).toFixed(2)}`).join(' ')} fill="none" stroke="#22d3ee" strokeWidth={4} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+              )}
+              {trainingMode && gpsTarget && (
+                <circle cx={50 + gpsTarget.x / 20} cy={50 + gpsTarget.z / 20} r={1.2} fill="#ef4444" stroke="#fff" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+              )}
               <circle cx={hud.playerMap[0]} cy={hud.playerMap[1]} r={hud.isOpenCity?.65:1.08} fill="#facc15" stroke="#fff" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
             </svg>
           </div>
         )}
+        {/* Bouton Carte GPS interactif en mode Entraînement */}
+        {hud.isOpenCity && trainingMode && isFeaturedCity(selectedCityId) && (
+          <div style={{position:'absolute',left:12,bottom:224,zIndex:16,display:'flex',gap:6,alignItems:'center'}}>
+            <button type="button" onClick={() => { setGpsArrived(false); setGpsModalOpen(true); }} style={{background:'rgba(8,18,30,.9)',color:'#fff',border:'1px solid #38bdf8',borderRadius:10,padding:'6px 12px',fontSize:12,fontWeight:700,cursor:'pointer'}}>
+              {gpsTarget ? 'Changer destination' : 'Carte GPS'}
+            </button>
+            {gpsTarget && (
+              <button type="button" onClick={() => { setGpsTarget(null); setGpsRoute(null); }} style={{background:'rgba(127,29,29,.85)',color:'#fff',border:0,borderRadius:10,padding:'6px 9px',fontSize:12,cursor:'pointer'}} aria-label="Annuler la destination">
+                ×
+              </button>
+            )}
+          </div>
+        )}
+        {gpsArrived && trainingMode && (
+          <div style={{position:'absolute',top:98,left:'50%',transform:'translateX(-50%)',zIndex:22,background:'rgba(5,150,105,.92)',color:'#fff',padding:'6px 16px',borderRadius:12,fontSize:13,fontWeight:700,pointerEvents:'auto',display:'flex',gap:10,alignItems:'center'}}>
+            <span>Destination atteinte ! Continuez à explorer librement.</span>
+            <button type="button" onClick={() => setGpsArrived(false)} style={{background:'transparent',border:0,color:'#fff',fontSize:16,cursor:'pointer'}}>×</button>
+          </div>
+        )}
+        {gpsModalOpen && trainingMode && isFeaturedCity(selectedCityId) && (() => {
+          const gGraph = featuredRoadGraphCache[selectedCityId];
+          const matches = (gGraph?.streetIndex || []).filter(s => !gpsQuery.trim() || s.name.toLowerCase().includes(gpsQuery.toLowerCase())).slice(0, 12);
+          const selectDestination = (tx: number, tz: number, label: string) => {
+            setGpsArrived(false);
+            setGpsTarget({ x: tx, z: tz, label });
+            if (gGraph) {
+              const route = findOsmGpsPath(gGraph, playerWorldPosRef.current.x, playerWorldPosRef.current.z, tx, tz);
+              setGpsRoute(route);
+            }
+            setGpsModalOpen(false);
+          };
+          return (
+            <div style={{position:'absolute',inset:0,zIndex:900,background:'rgba(4,10,18,.82)',display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
+              <div style={{width:'min(94vw,640px)',maxHeight:'88vh',background:'#0c1929',border:'1px solid #334155',borderRadius:16,padding:14,color:'#fff',display:'flex',flexDirection:'column',gap:10}}>
+                <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+                  <strong style={{fontSize:15}}>Carte GPS interactive — Choisir une destination</strong>
+                  <button type="button" onClick={() => setGpsModalOpen(false)} style={{background:'transparent',border:0,color:'#cbd5e1',fontSize:22,cursor:'pointer'}}>×</button>
+                </div>
+                <input
+                  type="text"
+                  value={gpsQuery}
+                  onChange={e => setGpsQuery(e.target.value)}
+                  placeholder="Rechercher une rue ou un quartier…"
+                  style={{width:'100%',padding:'8px 12px',borderRadius:10,border:'1px solid #475569',background:'#07111e',color:'#fff',fontSize:13}}
+                />
+                <div style={{display:'grid',gridTemplateColumns:'1fr 180px',gap:10,minHeight:220}}>
+                  <svg
+                    viewBox="0 0 100 100"
+                    style={{width:'100%',height:260,background:'#07111e',borderRadius:12,cursor:'crosshair',border:'1px solid #1e293b'}}
+                    onClick={e => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const vx = ((e.clientX - rect.left) / rect.width) * 100;
+                      const vz = ((e.clientY - rect.top) / rect.height) * 100;
+                      const wx = (vx - 50) * 20;
+                      const wz = (vz - 50) * 20;
+                      selectDestination(wx, wz, 'Point choisi sur la carte');
+                    }}
+                  >
+                    <path d={gpsRoadsSvg} fill="none" stroke="#475569" strokeWidth={0.5} />
+                    {gpsRoute && gpsRoute.length > 1 && (
+                      <path d={gpsRoute.map((p, i) => `${i ? 'L' : 'M'}${(50 + p[0] / 20).toFixed(2)},${(50 + p[2] / 20).toFixed(2)}`).join(' ')} fill="none" stroke="#22d3ee" strokeWidth={1.1} strokeLinecap="round" strokeLinejoin="round" />
+                    )}
+                    {gpsTarget && <circle cx={50 + gpsTarget.x / 20} cy={50 + gpsTarget.z / 20} r={1.8} fill="#ef4444" stroke="#fff" strokeWidth={0.4} />}
+                    <circle cx={50 + playerWorldPosRef.current.x / 20} cy={50 + playerWorldPosRef.current.z / 20} r={1.6} fill="#facc15" stroke="#fff" strokeWidth={0.4} />
+                  </svg>
+                  <div style={{overflowY:'auto',maxHeight:260,display:'flex',flexDirection:'column',gap:5}}>
+                    {matches.map((item, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => selectDestination(item.x, item.z, item.name)}
+                        style={{textAlign:'left',background:'#13243a',color:'#f8fafc',border:'1px solid #334155',borderRadius:8,padding:'6px 8px',fontSize:12,cursor:'pointer'}}
+                      >
+                        {item.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div style={{fontSize:11,color:'#94a3b8'}}>Touchez n’importe quel point de la carte ou sélectionnez une rue pour tracer l’itinéraire GPS automatique.</div>
+              </div>
+            </div>
+          );
+        })()}
 
       {/* Live Drift Combo Badge (appears ONLY while actively drifting!) */}
       {hud.driftCombo > 15 && (
@@ -3707,9 +4184,18 @@ export function RacingGame({
         </div>
       )}
 
-      {/* Countdown Lights Overlay */}
+      {/* Auto-recovery replaces permanent on-screen button; manual backup lives in Pause menu */}
+
+      {/* Honest fallback notice if the selected GLB lacks a usable interior */}
+      {hud.interiorUnavailable && (
+        <div style={{ position: 'absolute', top: 14, left: '50%', transform: 'translateX(-50%)', zIndex: 20, background: 'rgba(15,23,42,0.86)', color: '#cbd5e1', border: '1px solid rgba(148,163,184,0.35)', borderRadius: 10, padding: '4px 12px', fontSize: 11, pointerEvents: 'none' }}>
+          Vue intérieure indisponible sur ce modèle — caméra pare-chocs active
+        </div>
+      )}
+
+      {/* Countdown Lights Overlay + Pre-Race Auto/Manual Selector & Brief Controls */}
       {hud.countdown >= 0 && (
-        <div className="absolute inset-x-0 top-[26%] flex flex-col items-center pointer-events-none z-30">
+        <div className="absolute inset-x-0 top-[20%] flex flex-col items-center z-30 pointer-events-none">
           <div className="flex gap-2.5 bg-[#09111d]/90 border border-slate-500/40 px-4 py-2 rounded-2xl">
             {[0, 1, 2, 3, 4].map((idx) => {
               const isGo = hud.countdown === 0;
@@ -3727,6 +4213,29 @@ export function RacingGame({
           <div className="mt-1.5 font-display text-5xl font-black text-white drop-shadow">
             {hud.countdown === 0 ? 'GO!' : hud.countdown}
           </div>
+          {hud.countdown > 0 && (
+            <div className="mt-2 flex flex-col items-center gap-1.5 pointer-events-auto">
+              <div style={{ display: 'flex', gap: 6, background: 'rgba(8,14,24,0.86)', border: '1px solid rgba(103,232,249,0.35)', borderRadius: 12, padding: '4px 6px' }}>
+                <button
+                  type="button"
+                  onClick={() => updateControls({ transmission: 'auto' })}
+                  style={{ padding: '4px 10px', borderRadius: 8, border: 0, fontSize: 11, fontWeight: 800, cursor: 'pointer', background: controlsCfg.transmission === 'auto' ? '#00d9ff' : 'transparent', color: controlsCfg.transmission === 'auto' ? '#081421' : '#f8fafc' }}
+                >
+                  Boîte auto
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateControls({ transmission: 'manual' })}
+                  style={{ padding: '4px 10px', borderRadius: 8, border: 0, fontSize: 11, fontWeight: 800, cursor: 'pointer', background: controlsCfg.transmission === 'manual' ? '#00d9ff' : 'transparent', color: controlsCfg.transmission === 'manual' ? '#081421' : '#f8fafc' }}
+                >
+                  Boîte manuelle
+                </button>
+              </div>
+              <div style={{ background: 'rgba(8,14,24,0.78)', color: '#e2e8f0', borderRadius: 8, padding: '3px 10px', fontSize: 10, fontWeight: 600 }}>
+                ↑/Z Accél. · ↓/S Frein · ←→ Dir. · Espace Drift · Maj NOS · C Caméra · R Piste
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -3810,6 +4319,7 @@ export function RacingGame({
             <div className="race-pause-scroll">
               <div className="race-pause-actions">
                 <button type="button" className="hub-btn-primary" onClick={() => setLocalPaused(false)}>Reprendre</button>
+                <button type="button" className="hub-btn-secondary" onClick={() => { setLocalPaused(false); resetReqRef.current = true; }}>↺ Remise sur la piste</button>
                 <button type="button" className="hub-btn-secondary" onClick={() => { setLocalPaused(false); setGarageDeparting(false); setLiftReady(false); setPanelOpen(false); setRouteReady(true); setGarageVisited(true); setPhase('garage'); }}>Garage</button>
                 <button type="button" className="hub-btn-secondary" onClick={() => { setLocalPaused(false); setGarageDeparting(false); setMpRaceActive(false); setHubStep(freeChoice ? 'city' : 'track'); setPhase('hub'); }}>Retour aux parcours</button>
               </div>

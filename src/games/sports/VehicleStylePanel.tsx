@@ -22,13 +22,23 @@ export const GLASS_TINTS: Array<{ label: string; hex: number }> = [
 ];
 
 export const NEON_OPTIONS: Array<{ label: string; hex: number }> = [
-  { label: 'Aucun', hex: 0 },
-  { label: 'Cyan', hex: 0x00d9ff },
-  { label: 'Bleu', hex: 0x2563eb },
-  { label: 'Émeraude', hex: 0x10b981 },
+  { label: 'Éteint', hex: 0 },
+  { label: 'Blanc Pur', hex: 0xf8fafc },
+  { label: 'Cyan Électrique', hex: 0x00e5ff },
+  { label: 'Bleu Hyper', hex: 0x1b8ce8 },
+  { label: 'Bleu Cobalt', hex: 0x2563eb },
+  { label: 'Turquoise', hex: 0x14b8a6 },
+  { label: 'Vert Émeraude', hex: 0x10b981 },
+  { label: 'Vert Néon', hex: 0x39ff14 },
+  { label: 'Jaune Racing', hex: 0xfacc15 },
+  { label: 'Or', hex: 0xfbbf24 },
   { label: 'Ambre', hex: 0xf59e0b },
-  { label: 'Rouge', hex: 0xef4444 },
-  { label: 'Violet', hex: 0xa855f7 },
+  { label: 'Orange Apex', hex: 0xf97316 },
+  { label: 'Rouge Corsa', hex: 0xff1744 },
+  { label: 'Rose Néon', hex: 0xff2d87 },
+  { label: 'Magenta', hex: 0xd946ef },
+  { label: 'Violet Nocturne', hex: 0x9333ea },
+  { label: 'Indigo', hex: 0x6366f1 },
 ];
 
 export function ColorSamples({

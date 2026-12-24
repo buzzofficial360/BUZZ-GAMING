@@ -131,7 +131,7 @@ export function GameShell({
       </div>
 
       {/* Top-Right compact utility icons */}
-      <div style={isRacing ? {top:"auto",bottom:12,right:"50%",transform:"translateX(50%)"} : undefined} className="absolute top-2 right-2 sm:top-2.5 sm:right-3 z-20 flex items-center gap-1">
+      <div className="absolute top-2 right-2 sm:top-2.5 sm:right-3 z-30 flex items-center gap-1">
         <button
           type="button"
           onClick={() => {
@@ -256,10 +256,17 @@ export function GameShell({
               </button>
               <button
                 type="button"
-                onClick={onExit}
+                onClick={() => {
+                  if (game.id === 'racing') {
+                    onTogglePause();
+                    window.dispatchEvent(new CustomEvent('buzz-racing-go-garage'));
+                  } else {
+                    onExit();
+                  }
+                }}
                 className="w-full h-10 rounded-xl border border-white/15 hover:bg-white/10 text-xs font-medium text-slate-300 cursor-pointer"
               >
-                Quitter vers le catalogue
+                {game.id === 'racing' ? 'Quitter vers le garage' : 'Quitter vers le catalogue'}
               </button>
             </div>
           </div>
@@ -414,10 +421,16 @@ export function GameShell({
               </button>
               <button
                 type="button"
-                onClick={onExit}
+                onClick={() => {
+                  if (game.id === 'racing') {
+                    window.dispatchEvent(new CustomEvent('buzz-racing-go-garage'));
+                  } else {
+                    onExit();
+                  }
+                }}
                 className="w-full h-10 rounded-xl border border-white/15 hover:bg-white/10 text-xs font-medium text-slate-300 cursor-pointer"
               >
-                Retour au catalogue
+                {game.id === 'racing' ? 'Retour au garage' : 'Retour au catalogue'}
               </button>
             </div>
           </div>
