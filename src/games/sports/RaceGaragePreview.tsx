@@ -453,7 +453,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.16;
-    renderer.setPixelRatio(Math.min(2, Math.max(1.5, window.devicePixelRatio || 1)));
+    renderer.setPixelRatio(Math.min(1.25, window.devicePixelRatio || 1));
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1159,7 +1159,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       prevTime = now;
 
       const resolution=propsRef.current.resolution||'ultra';
-      if(resolution!==lastResolution){lastResolution=resolution;renderer.setPixelRatio(resolution==='ultra'?Math.min(2,Math.max(1.5,window.devicePixelRatio||1)):Math.min(2,(resolution==='720'?720:1080)/Math.max(1,container.clientHeight)));}
+      if(resolution!==lastResolution){lastResolution=resolution;renderer.setPixelRatio(resolution==='ultra'?Math.min(1.5,window.devicePixelRatio||1):Math.min(2,(resolution==='720'?720:1080)/Math.max(1,container.clientHeight)));}
       if(propsRef.current.paused)return;
       const elapsed = now * 0.001;
 
