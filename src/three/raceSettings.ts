@@ -486,6 +486,31 @@ export const UPLOADED_CAR_IMAGES: Record<string, string> = {
   alpine_rally_rs: '/assets/aistudio/rally-hatchback_1f986fef.webp',
   suv_apex: '/assets/aistudio/super-suv_bb7fb222.webp',
   kart_gp: '/assets/aistudio/racing-kart_f5814155.webp',
+  coupe_stuttgart: '/assets/aistudio/gt-race-car_3542e6d1.webp',
+  roadster_s: '/assets/aistudio/v12-grand-tourer_0293681d.webp',
+  kart_turbo: '/assets/aistudio/racing-kart_f5814155.webp',
+  buggy_dune: '/assets/aistudio/super-suv_bb7fb222.webp',
+  drift_jdm: '/assets/aistudio/black-sports-car_0b88abb8.webp',
+  pickup_baja: '/assets/aistudio/super-suv_bb7fb222.webp',
+  hot_hatch_rs: '/assets/aistudio/pocket-rocket-hatch_5aec4ff7.webp',
+  vortex_evo: '/assets/aistudio/rally-hatchback_1f986fef.webp',
+  raven_coupe: '/assets/aistudio/four-door-super-saloon_64cda9a0.webp',
+  monaco_spider: '/assets/aistudio/orange-sports-car_7a6a4019.webp',
+  titan_v10: '/assets/aistudio/front-engine-track-supercar_a73619e3.webp',
+  kyoto_drift_s: '/assets/aistudio/drag-coupe_4e9145aa.webp',
+  tokyo_night_gt: '/assets/aistudio/black-sports-car_0b88abb8.webp',
+  cobalt_rs: '/assets/aistudio/electric-sports-saloon_69d114fa.webp',
+  glacial_gt: '/assets/aistudio/super-saloon_3e539ab6.webp',
+  copper_apex: '/assets/aistudio/four-door-super-saloon_64cda9a0.webp',
+  thunder_v8: '/assets/aistudio/american-v8-supercar_5918eed2.webp',
+  rally_dakar_x: '/assets/aistudio/rally-car_2ae8abee.webp',
+  nordic_snow_gt: '/assets/aistudio/super-suv_bb7fb222.webp',
+  micro_gt_pro: '/assets/aistudio/pocket-rocket-hatch_5aec4ff7.webp',
+  pocket_rocket: '/assets/aistudio/pocket-rocket-hatch_5aec4ff7.webp',
+  metro_compact_s: '/assets/aistudio/pocket-rocket-hatch_5aec4ff7.webp',
+  riviera_68: '/assets/aistudio/classic-v8-fastback_d35b23bd.webp',
+  suv_stealth_rs: '/assets/aistudio/super-suv_bb7fb222.webp',
+  raid_canyon_gt: '/assets/aistudio/super-suv_bb7fb222.webp',
 };
 
 // Apply uploaded studio preview images directly onto CAR_CATALOG entries
@@ -494,8 +519,8 @@ for (const car of CAR_CATALOG) {
   if (img) car.previewImage = img;
 }
 
-// Strictly ONLY the 25 cars & supercars provided by the user's uploaded photos
-export const UPLOADED_CAR_CATALOG: CarSpec[] = CAR_CATALOG.filter((c) => Boolean(UPLOADED_CAR_IMAGES[c.id]) && c.id !== "shadow_v8");
+// Playable garage catalog: every car with a local GLB mapping and preview image.
+export const UPLOADED_CAR_CATALOG: CarSpec[] = CAR_CATALOG.filter((c) => Boolean(UPLOADED_CAR_IMAGES[c.id]));
 
 export const ENGINE_BLOCKS: Array<{
   id: EngineBlockId;

@@ -9,7 +9,7 @@ import {
   createConcretePbrMaterial,
   createSidewalkPavingMaterial,
 } from './buildingMaterials';
-import { buildTrafficGlbCar, prepareDetailedCar } from './raceVehicles';
+import { buildTrafficGlbCar, prepareDetailedCar, prepareSuppliedCar } from './raceVehicles';
 
 const BLOCK_SIZE = 96; // Distance between avenue centerlines
 const ROAD_WIDTH = 18; // Wide 2-way avenue with generous drift space
@@ -352,7 +352,7 @@ function buildProceduralCityWorld(city: CityDefinition, isNight: boolean): OpenC
   const bollardGeo = new THREE.CylinderGeometry(0.08, 0.09, 0.82, 8);
 
   // Determine city vegetation species (real GLB models!)
-  const isPalmCity = ['barcelona', 'miami', 'lisbon', 'marseille', 'dubrovnik'].includes(city.id);
+  const isPalmCity = ['barcelone', 'miami', 'lisbonne', 'marseille', 'dubrovnik'].includes(city.id);
   const treeKeys: ModelKey[] = isPalmCity
     ? ['palm_tree_1', 'birch_tree_1']
     : ['birch_tree_1', 'pine_tree_1', 'pine_tree_3'];
@@ -767,6 +767,9 @@ function buildProceduralCityWorld(city: CityDefinition, isNight: boolean): OpenC
       }
     });
   }
+  void Promise.all(
+    ['berline_elan', 'coupe_stuttgart', 'citadine_gt', 'corsa_monza', 'muscle_500', 'rs_turbo_v8', 'metro_compact_s', 'copper_apex'].map((id) => prepareSuppliedCar(id)),
+  ).then(() => hydrateTrafficCars());
 
   // Real skeletal animated human pedestrians (athlete.glb — ZERO cubic BoxGeometry!)
   const pedCount = 18;
@@ -1281,7 +1284,19 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
     const profiles:Record<string,string[]>={
       londres:['portland-stone-row','brick-warehouse-row','brick-terrace-houses','mansard-house','turret-corner-house','bakery'],
       berlin:['brick-terrace-houses','mansard-house','turret-corner-house','half-timbered-townhouse','grand-ring-facades','bakery'],
-      barcelone:['arcaded-square-range','arcade-house','archway-house','hill-town-houses','greek-town-houses','mansard-house','bakery']
+      barcelone:['arcaded-square-range','arcade-house','archway-house','hill-town-houses','greek-town-houses','mansard-house','bakery'],
+      paris:['mansard-house','paris-house-a','paris-house-b','turret-corner-house','hill-town-houses','bakery'],
+      bruxelles:['mansard-house','turret-corner-house','bakery','bell-gable-house','grand-ring-facades'],
+      bruges:['stepped-gable-house','bell-gable-house','half-timbered-townhouse','bakery'],
+      lisbonne:['hill-town-houses','arcaded-square-range','mansard-house','bakery'],
+      tokyo:['tower-block','apartment-block-01','apartment-block-02','corner-block'],
+      new_york:['tower-block','apartment-block-01','apartment-block-02','corner-block'],
+      istanbul:['hill-town-houses','arcade-house','archway-house','bakery'],
+      marseille:['hill-town-houses','mansard-house','bakery','arcade-house'],
+      miami:['apartment-block-01','apartment-block-02','corner-block','bakery'],
+      san_francisco:['hill-town-houses','mansard-house','apartment-block-01','bakery'],
+      rotterdam:['stepped-gable-house','brick-warehouse-row','apartment-block-02','bakery'],
+      dubrovnik:['greek-town-houses','arcaded-palace','hill-town-houses','bakery']
     };
     const names=profiles[city.id]||localNames[city.id]||['apartment-block-01','apartment-block-02','corner-block','tower-block'];
     const loader=new GLTFLoader();

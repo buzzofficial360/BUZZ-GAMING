@@ -182,7 +182,7 @@ export default function App() {
           className="flex items-center gap-2 shrink-0 whitespace-nowrap cursor-pointer focus:outline-none"
         >
           <BuzzBoltIcon className="w-6 h-7" />
-          <span className="font-display text-xl font-extrabold tracking-tight text-[#102116]">
+          <span className="font-display text-xl font-extrabold tracking-tight text-[#102116] buzz-gaming-title">
             BUZZ Gaming
           </span>
         </button>

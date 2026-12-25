@@ -249,6 +249,7 @@ function findSquares(board: BoardState): Array<{ cells: Array<[number, number]>;
       const d = board.grid[r + 1][c];
       const e = board.grid[r + 1][c + 1];
       if (!a || !b || !d || !e) continue;
+      if (board.holes[r][c] || board.holes[r][c + 1] || board.holes[r + 1][c] || board.holes[r + 1][c + 1]) continue;
       if (a.kind === b.kind && a.kind === d.kind && a.kind === e.kind) {
         out.push({
           kind: a.kind,

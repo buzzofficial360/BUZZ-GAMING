@@ -24,6 +24,20 @@
   }
 }
 
+.buzz-gaming-title {
+  position: relative;
+  text-shadow: 0 0 18px rgba(0, 194, 255, 0.55), 0 0 36px rgba(0, 119, 255, 0.28);
+}
+.buzz-gaming-title::after {
+  content: "";
+  position: absolute;
+  inset: -10px -16px;
+  border-radius: 9999px;
+  background: radial-gradient(ellipse at center, rgba(0, 194, 255, 0.28), rgba(0, 119, 255, 0.08) 55%, transparent 75%);
+  z-index: -1;
+  pointer-events: none;
+}
+
 .game-item-stage {
   position: relative;
   display: flex;

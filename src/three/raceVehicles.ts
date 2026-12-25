@@ -2399,7 +2399,21 @@ function profileForId(id: string): Profile {
 }
 
 
-const suppliedPaths: Record<string,string> = {"eclair_w16": "hypercar", "noir_phantom": "wedge-supercar", "valkyrie_aero": "gt-race-supercar", "stealth_proto": "electric-hypercar", "carbon_fury": "electric-super-gt", "apex_proto": "endurance-prototype", "formula_open": "formula-racer", "mistral_w12": "electric-sports-saloon", "corsa_monza": "v12-grand-tourer", "toro_veloce": "front-engine-track-supercar", "rs_turbo_v8": "american-v8-supercar", "obsidian_gt": "gt-race-car", "shadow_v8": "black-sports-car", "solaris_rs": "orange-sports-car", "emerald_v12": "v12-grand-coupe", "berline_elan": "four-door-super-saloon", "city_phantom": "super-saloon", "muscle_500": "drag-coupe", "classic_gt": "classic-v8-fastback", "heritage_70": "classic-formula-racer", "citadine_gt": "pocket-rocket-hatch", "rally_grb": "rally-car", "alpine_rally_rs": "rally-hatchback", "suv_apex": "super-suv", "kart_gp": "racing-kart"};
+const suppliedPaths: Record<string,string> = {
+  eclair_w16: "hypercar", noir_phantom: "wedge-supercar", valkyrie_aero: "gt-race-supercar", stealth_proto: "electric-hypercar",
+  carbon_fury: "electric-super-gt", apex_proto: "endurance-prototype", formula_open: "formula-racer", mistral_w12: "electric-sports-saloon",
+  corsa_monza: "v12-grand-tourer", toro_veloce: "front-engine-track-supercar", rs_turbo_v8: "american-v8-supercar", obsidian_gt: "gt-race-car",
+  shadow_v8: "black-sports-car", solaris_rs: "orange-sports-car", emerald_v12: "v12-grand-coupe", berline_elan: "four-door-super-saloon",
+  city_phantom: "super-saloon", muscle_500: "drag-coupe", classic_gt: "classic-v8-fastback", heritage_70: "classic-formula-racer",
+  citadine_gt: "pocket-rocket-hatch", rally_grb: "rally-car", alpine_rally_rs: "rally-hatchback", suv_apex: "super-suv", kart_gp: "racing-kart",
+  coupe_stuttgart: "rear-engine-sports-coupe", roadster_s: "grand-tourer", kart_turbo: "racing-kart", buggy_dune: "boxy-off-roader",
+  drift_jdm: "sport-sedan", pickup_baja: "luxury-crew-cab-pickup", hot_hatch_rs: "hot-hatchback", vortex_evo: "rally-hatchback",
+  raven_coupe: "executive-sedan", monaco_spider: "electric-luxury-fastback", titan_v10: "mid-engine-supercar", kyoto_drift_s: "muscle-coupe",
+  tokyo_night_gt: "black-sports-car", cobalt_rs: "electric-fastback", glacial_gt: "flagship-luxury-saloon", copper_apex: "executive-sedan",
+  thunder_v8: "muscle-coupe", rally_dakar_x: "desert-performance-pickup", nordic_snow_gt: "vinish-luxury-suv", micro_gt_pro: "retro-city-car",
+  pocket_rocket: "hot-hatchback", metro_compact_s: "city-taxi", riviera_68: "luxury-limousine", suv_stealth_rs: "luxury-suv",
+  raid_canyon_gt: "boxy-off-roader",
+};
 const suppliedModels = new Map<string,THREE.Group>();
 const suppliedPending = new Map<string,Promise<boolean>>();
 export function prepareSuppliedCar(id:string):Promise<boolean> {
@@ -2417,7 +2431,14 @@ function suppliedCar(id:string,color:number):CarMesh|null {
  const bounds=new THREE.Box3().setFromObject(model); const center=bounds.getCenter(new THREE.Vector3());
  model.position.set(-center.x,-bounds.min.y,-center.z); bodyGroup.add(model); root.add(bodyGroup); root.updateMatrixWorld(true);
  const wheels:CarMesh['wheels']=[];
- for(const name of ['Wheel_FL','Wheel_FR','Wheel_RL','Wheel_RR']) {
+ const wheelNames=['Wheel_FL','Wheel_FR','Wheel_RL','Wheel_RR'];
+ const foundWheels=wheelNames.map(name=>model.getObjectByName(name)).filter(Boolean);
+ if(foundWheels.length<4){
+  const extras:THREE.Object3D[]=[];
+  model.traverse(o=>{if(/wheel[_-]?(fl|fr|rl|rr|front|rear|back)/i.test(o.name) && !/steer/i.test(o.name)) extras.push(o);});
+  extras.slice(0,4).forEach((node,i)=>{ if(!model.getObjectByName(wheelNames[i])) node.name=wheelNames[i]; });
+ }
+ for(const name of wheelNames) {
   const node=model.getObjectByName(name); if(!node)continue;
   const b=new THREE.Box3().setFromObject(node); const c=b.getCenter(new THREE.Vector3());
   const steerPivot=new THREE.Group(), pivot=new THREE.Group(); steerPivot.position.copy(c); root.add(steerPivot); steerPivot.add(pivot); pivot.updateMatrixWorld(true); pivot.attach(node);
@@ -2473,10 +2494,14 @@ export function buildRivalGlbCar(index: number, color: number, rimColor: number,
   return buildHypercarFromRef(fallbackId, profileForId(fallbackId), color, rimColor, 'stock', { finish: 'metallic' });
 }
 
-/** Spawns a real high-detail GPU-shared concept_car.glb traffic vehicle (zero blocky toy cars!). */
+/** Spawns a real supplied GLB traffic vehicle when the model is ready. */
 export function buildTrafficGlbCar(index: number, color: number): THREE.Group | null {
-  const ids = ['berline_elan', 'coupe_stuttgart', 'citadine_gt', 'corsa_monza', 'muscle_500', 'rs_turbo_v8'];
-  const car = buildDetailedCar(ids[index % ids.length], color, 0xcbd5e1, 'stock', { finish: 'metallic' });
+  const ids = ['berline_elan', 'coupe_stuttgart', 'citadine_gt', 'corsa_monza', 'muscle_500', 'rs_turbo_v8', 'metro_compact_s', 'copper_apex'];
+  const id = ids[index % ids.length];
+  const supplied = suppliedCar(id, color);
+  if (supplied) return supplied.root;
+  void prepareSuppliedCar(id);
+  const car = buildDetailedCar(id, color, 0xcbd5e1, 'stock', { finish: 'metallic' });
   return car ? car.root : null;
 }
 

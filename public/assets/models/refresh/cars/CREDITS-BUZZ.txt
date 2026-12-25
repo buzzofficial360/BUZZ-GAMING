@@ -1,0 +1,16 @@
+Crédits modèles 3D voitures BUZZ Racing
+
+Les modèles suivants sont utilisés sous licence CC BY 4.0.
+Crédit obligatoire : vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+
+Pack Realistic Cars :
+"Realistic Cars" by vinish.dev (https://vinish.dev/free-3d-models/realistic-cars/), CC BY 4.0
+- Executive Sedan, Sport Sedan, Luxury Limousine, Boxy Off-Roader, Luxury SUV
+- Rear-Engine Sports Coupe, Grand Tourer, Muscle Coupe, Hot Hatchback
+- Retro City Car, Electric Fastback, Mid-Engine Supercar
+
+Packs déjà présents dans le projet :
+"Realistic Cars" / "Sports Cars" / "Supercars" by vinish.dev, CC BY 4.0
+Voir realistic-cars-part-1(1)-CREDITS.txt, sports-cars-part-1(1)-CREDITS.txt, supercars-CREDITS.txt.
+
+Les fichiers locaux copiés depuis public/assets/models/BUZZ-GLB-FINAL restent soumis à leurs licences d'origine.

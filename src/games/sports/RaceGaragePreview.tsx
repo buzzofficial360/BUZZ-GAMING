@@ -1127,7 +1127,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     for(const [i,name] of ['front-bumper(1).glb','front-bumper(1).glb','ultimate_car_spoiler_pack__game-ready.glb'].entries()){
       addEquipment(name,i===1?5.8:-5.8,10.5+i*2.2,2.0,.48,.65,root=>{root.traverse(n=>{if(n instanceof THREE.Mesh){const tint=[0x00b8ff,0xff315f,0x9cff22][i];n.material=Array.isArray(n.material)?n.material.map(m=>{const c=m.clone();if(c instanceof THREE.MeshStandardMaterial)c.color.setHex(tint);return c;}):n.material.clone();if(n.material instanceof THREE.MeshStandardMaterial)n.material.color.setHex(tint);}});});
     }
-    let cinematicTime = 13;
+    let cinematicTime = propsRef.current.skipEntry ? 13 : 0;
     let entrySent = false;
     let workshopTime = 0;
     let workshopSent = false;
@@ -1240,7 +1240,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       const assetsReady=loaded && warmed; if(assetsReady) countdown=3;
       loading.style.display=assetsReady?"none":"grid"; counter.textContent="Chargement…";
       if (reducedMotion && countdown>=3) { cinematicTime = 13; if (departureTime >= 0) departureTime = 5; }
-      const entering = false;
+      const entering = !propsRef.current.skipEntry && !propsRef.current.workshop && departureTime < 0 && cinematicTime < 13;
       if (countdown>=3 && !entering && !entrySent) { entrySent = true; propsRef.current.onEntryComplete?.(); }
       if (carReady && countdown>=3 && !entering && propsRef.current.workshop && departureTime < 0) workshopTime = 2.8;
       if (countdown>=3 && reducedMotion && propsRef.current.workshop) workshopTime = 2.8;

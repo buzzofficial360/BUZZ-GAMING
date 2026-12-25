@@ -1,10 +1,10 @@
-import { applyCustomWheels, applyVinyl, applyCustomParts, updateCustomPaint, updateUnderGlow, type CustomParts } from './CustomParts';
+import { applyCustomWheels, applyVinyl, applyCustomParts, updateCustomPaint, updateUnderGlow, type CustomParts } from '../games/sports/CustomParts';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { createPbrMaterial } from '../../three/assetLoader';
-import { isSoftwareGl } from '../../three/coreEngine';
+import { createPbrMaterial } from '../three/assetLoader';
+import { isSoftwareGl } from '../three/coreEngine';
 import {
   addCarSpoiler,
   applyCarDamageVisual,
@@ -18,9 +18,9 @@ import {
   type MirrorStyle,
   type PaintFinish,
   type RimStyle,
-} from '../../three/raceVehicles';
-import { UPLOADED_CAR_CATALOG } from '../../three/raceSettings';
-import type { AirFilterId, EngineBlockId, LiveryId, TurboId } from '../../three/raceSettings';
+} from '../three/raceVehicles';
+import { UPLOADED_CAR_CATALOG } from '../three/raceSettings';
+import type { AirFilterId, EngineBlockId, LiveryId, TurboId } from '../three/raceSettings';
 
 export interface RaceGaragePreviewProps {
   customParts?: CustomParts;
@@ -965,7 +965,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     let alive = true;
     // Keep a single consistent studio; never swap the building during entry.
     let carReady = false;
-    void prepareSuppliedCar(propsRef.current.modelKey).then(ok => { if (alive && ok) { rebuildCar('none'); carReady = true; } });
+    void prepareSuppliedCar(propsRef.current.modelKey).then((ok: boolean) => { if (alive && ok) { rebuildCar('none'); carReady = true; } });
     propsRef.current.onReady?.();
     let carYaw = -0.62;
     let lastPartFocus=0;
@@ -1127,7 +1127,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     for(const [i,name] of ['front-bumper(1).glb','front-bumper(1).glb','ultimate_car_spoiler_pack__game-ready.glb'].entries()){
       addEquipment(name,i===1?5.8:-5.8,10.5+i*2.2,2.0,.48,.65,root=>{root.traverse(n=>{if(n instanceof THREE.Mesh){const tint=[0x00b8ff,0xff315f,0x9cff22][i];n.material=Array.isArray(n.material)?n.material.map(m=>{const c=m.clone();if(c instanceof THREE.MeshStandardMaterial)c.color.setHex(tint);return c;}):n.material.clone();if(n.material instanceof THREE.MeshStandardMaterial)n.material.color.setHex(tint);}});});
     }
-    let cinematicTime = 13;
+    let cinematicTime = propsRef.current.skipEntry ? 13 : 0;
     let entrySent = false;
     let workshopTime = 0;
     let workshopSent = false;
@@ -1239,7 +1239,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       const assetsReady=loaded && warmed; if(assetsReady) countdown=3;
       loading.style.display=assetsReady?"none":"grid"; counter.textContent="Chargement…";
       if (reducedMotion && countdown>=3) { cinematicTime = 13; if (departureTime >= 0) departureTime = 5; }
-      const entering = false;
+      const entering = !propsRef.current.skipEntry && !propsRef.current.workshop && departureTime < 0 && cinematicTime < 13;
       if (countdown>=3 && !entering && !entrySent) { entrySent = true; propsRef.current.onEntryComplete?.(); }
       if (carReady && countdown>=3 && !entering && propsRef.current.workshop && departureTime < 0) workshopTime = 2.8;
       if (countdown>=3 && reducedMotion && propsRef.current.workshop) workshopTime = 2.8;
@@ -1349,7 +1349,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       return;
     }
     if(isSuppliedCarReady(props.modelKey)){st.rebuildCar('none');return;}
-    let cancelled=false; void prepareSuppliedCar(props.modelKey).then(ok=>{if(!cancelled && ok) st.rebuildCar('none');}); return ()=>{cancelled=true;};
+    let cancelled=false; void prepareSuppliedCar(props.modelKey).then((ok: boolean)=>{if(!cancelled && ok) st.rebuildCar('none');}); return ()=>{cancelled=true;};
   }, [
     props.modelKey,
     props.customParts,
