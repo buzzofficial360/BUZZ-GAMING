@@ -8,3 +8,6 @@ Autres rubriques NON TESTÉES. 22 reportée.
 
 ## V4 • 02, 11, 28, 36, 43 partiels
 openCityWorld.ts et parcel.ts adaptent le contour OSM au rectangle orienté du modèle GLB actif. RacingGame.tsx relie les barrières de jonction visibles au balayage existant. Tests synthétiques scripts/parcel-test.ts réussis pour rotation et franchissement frontal ou latéral à 300, 356 et 500 km/h. Build réussi. Pas de validation visuelle des villes ni des murs en Drift.
+
+## V5 • 21, 39, 43 partiels
+RacingGame.tsx remplace la limite de 60 par des pages de 12 après filtrage, ajoute les tracés urbains et retire le dessin générique du résumé. scripts/check-routes.ts vérifie coordonnées et SVG de 500 parcours auto, 500 chemins distincts dont 102 Grand Prix. Distances entre points et raccord final dans controles.tsv (numéro, style, points, minimum, maximum, fermeture en mètres). Pas de contrôle de jouabilité, tours estimés, villes NON TESTÉES.

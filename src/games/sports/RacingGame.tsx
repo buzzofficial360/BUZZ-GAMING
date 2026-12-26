@@ -602,6 +602,7 @@ export function RacingGame({
     return Math.max(1, Math.min(TOTAL_CAR_CIRCUITS, level));
   });
   const [circuitFilter, setCircuitFilter] = useState<'all' | CircuitStyle>('all');
+  const [page,setPage]=useState(0)
   const [circuitQuery, setCircuitQuery] = useState('');
   const [hubCategory, setHubCategory] = useState<'cities' | 'circuit' | 'mountain' | 'country' | 'rally' | 'drift' | 'drag' | 'elimination'>('cities');
   const [selectedCityId, setSelectedCityId] = useState<string>('paris');
@@ -951,6 +952,7 @@ export function RacingGame({
       ;
   }, [allCircuits, circuitFilter, circuitQuery]);
 
+  useEffect(()=>setPage(0),[circuitFilter,circuitQuery,hubCategory,selectedCityId])
   const effectiveLevel = selectedLevel;
   const trackSpec = useMemo(
     () => raceTrackSpec(CAR_TRACK_ORDER[(Math.max(1, effectiveLevel) - 1) % CAR_TRACK_ORDER.length], effectiveLevel, 'car'),
@@ -2848,13 +2850,18 @@ export function RacingGame({
       isUrbanCategory(hubCategory) && !activeUrban ? {path:"",startX:50,startY:50} : isUrbanCategory(hubCategory)
         ? buildMinimapSvgPath(variedCityRoute(activeCity.id, Math.max(0, cityRoutes.findIndex(u=>u.id===activeUrban?.id)), hubCategory).map(p=>[p[0],p[2]] as [number,number]), true)
         : buildMinimapSvgPath(
-            Array.from({ length: 14 }, (_, i) => {
-              const a = (i / 14) * Math.PI * 2;
-              const r = 0.72 + Math.sin(a * 3 + effectiveLevel * 0.4) * 0.16;
-              return [Math.cos(a) * r, Math.sin(a) * r * 0.7] as [number, number];
-            }),
-            hubCategory !== 'drag',
-          );
+            trackSpec.points.map(([x,,z])=>[x,z]), true)
+    const matchingRoutes=cityRoutes.map((route,index)=>({route,index})).filter(({route})=>
+      route.name.toLowerCase().includes(circuitQuery.trim().toLowerCase()) || String(route.trackLevel)===circuitQuery.trim())
+    const count=isUrbanCategory(hubCategory)?matchingRoutes.length:filteredCircuits.length
+    const pages=Math.max(1,Math.ceil(count/12))
+    const current=Math.min(page,pages-1)
+    const start=current*12
+    const pagination=<nav aria-label="Pages des parcours" style={{display:'flex',justifyContent:'center',alignItems:'center',gap:8}}>
+      <button className="hub-chip" disabled={!current} onClick={()=>setPage(current-1)}>‹ Précédent</button>
+      <span>{current+1}/{pages}</span>
+      <button className="hub-chip" disabled={current+1>=pages} onClick={()=>setPage(current+1)}>Suivant ›</button>
+    </nav>
 
     const chooseMode = (cid: typeof hubCategory, free = false, training = false) => {
       setHubCategory(cid);
@@ -3021,20 +3028,29 @@ export function RacingGame({
                     <span>{activeCity.name} — {cityRoutes.length} parcours disponibles</span>
                     <span>{activeCity.landmarkName}</span>
                   </div>
-                  <div className="hub-circuit-list">
+                  <input type="search" aria-label="Rechercher un parcours" placeholder="Nom ou numéro" value={circuitQuery} onChange={e=>setCircuitQuery(e.target.value)} style={{width:'100%',padding:10,color:'#fff',background:'#152339'}}/>
+                  {pagination}
+                  <div key={current} className="hub-circuit-list">
                     {!cityRoutes.length && <p role="status">{cityMapStatus === "loading" ? "Chargement des parcours…" : cityMapStatus === "error" ? "Carte indisponible. Choisissez une autre ville." : "Aucun parcours disponible pour ce mode."}</p>}
-                    {cityRoutes.map((u) => (
+                    {matchingRoutes.slice(start,start+12).map(({route:u,index}) => {
+                      const route=variedCityRoute(activeCity.id,index,hubCategory)
+                      const mini=buildMinimapSvgPath(route.map(([x,,z])=>[x,z]),true)
+                      return (
                       <button
                         key={u.id}
                         type="button"
                         className={`ws-car-card${activeUrban?.id === u.id ? ' active' : ''}`}
-                        style={{ padding: '8px 11px' }}
+                        style={{ padding: '8px 11px',flexShrink:0 }}
                         onClick={() => {
                           setSelectedUrbanId(u.id);
                           setSelectedLevel(u.trackLevel);
                         }}
 
                       >
+                        <svg width="64" height="64" viewBox="0 0 100 100" style={{background:'#10151f',flexShrink:0,borderRadius:8}}>
+                          <path d={mini.path} fill="none" stroke="#00d9ff" strokeWidth="4"/>
+                          <circle cx={mini.startX} cy={mini.startY} r="5" fill="#ff576d"/>
+                        </svg>
                         <div style={{ textAlign: 'left' }}>
                           <div style={{ fontSize: 11, fontWeight: 900, color: '#0f172a' }}>{u.name}</div>
                           <div style={{ fontSize: 10, fontWeight: 700, color: '#475569' }}>
@@ -3043,7 +3059,7 @@ export function RacingGame({
                         </div>
                         <div className="ws-car-hp">#{u.trackLevel}</div>
                       </button>
-                    ))}
+                    )})}
                   </div>
                 </section>
               </>
@@ -3092,9 +3108,10 @@ export function RacingGame({
                     <option value="touge">Montagne ({circuitCounts.touge})</option>
                   </select>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 10, padding: '4px 10px 12px', maxHeight: '58vh', overflowY: 'auto' }}>
-                  {filteredCircuits.slice(0, 60).map((c) => {
-                    const specC = raceTrackSpec(c.theme, c.index, 'car');
+                {pagination}
+                <div key={current} style={{ display: 'grid', gridAutoRows:'minmax(152px,auto)', gridTemplateColumns: 'repeat(auto-fill, minmax(min(230px,100%), 1fr))', gap: 10, padding: '4px 10px 12px', maxHeight: '58vh', overflowY: 'auto' }}>
+                  {filteredCircuits.slice(start,start+12).map((c) => {
+                    const specC = raceTrackSpec(CAR_TRACK_ORDER[(c.index-1)%CAR_TRACK_ORDER.length], c.index, 'car');
                     const miniC = buildMinimapSvgPath(specC.points.map(p => [p[0], p[2]] as [number, number]), true);
                     const estLaps = c.approxLengthM >= 2600 ? 1 : c.approxLengthM >= 1500 ? 2 : 3;
                     const estSec = Math.round((c.approxLengthM * estLaps) / (c.style === 'speed' ? 42 : c.style === 'drift' ? 24 : 33));
