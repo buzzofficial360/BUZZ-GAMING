@@ -60,6 +60,7 @@ export function GameShell({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (isRacing && document.querySelector('.race-min-hud-tl')) return;
       if (e.key === 'Escape' || e.key.toLowerCase() === 'p') {
         if (showTutorial) {
           setShowTutorial(false);
@@ -72,7 +73,7 @@ export function GameShell({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onTogglePause, result, showLevels, showTutorial]);
+  }, [isRacing, onTogglePause, result, showLevels, showTutorial]);
 
   const formatTimer = (sec: number) => {
     const s = Math.max(0, Math.ceil(sec));
@@ -131,7 +132,7 @@ export function GameShell({
       </div>
 
       {/* Top-Right compact utility icons */}
-      <div style={isRacing ? {top:"auto",bottom:12,right:"50%",transform:"translateX(50%)"} : undefined} className="absolute top-2 right-2 sm:top-2.5 sm:right-3 z-20 flex items-center gap-1">
+      <div className="absolute top-2 right-2 sm:top-2.5 sm:right-3 z-30 flex items-center gap-1">
         <button
           type="button"
           onClick={() => {
@@ -171,7 +172,9 @@ export function GameShell({
           type="button"
           onClick={() => {
             buzzAudio.click();
-            onTogglePause();
+            if (isRacing && document.querySelector('.race-min-hud-tl')) {
+              window.dispatchEvent(new Event('you-racing-pause'));
+            } else onTogglePause();
           }}
           title="Pause (P ou Échap)"
           className="w-8 h-8 rounded-lg bg-[#08101d]/68 hover:bg-[#13223b]/90 border border-white/12 text-white flex items-center justify-center transition-colors cursor-pointer"
@@ -256,10 +259,17 @@ export function GameShell({
               </button>
               <button
                 type="button"
-                onClick={onExit}
+                onClick={() => {
+                  if (game.id === 'racing') {
+                    onTogglePause();
+                    window.dispatchEvent(new CustomEvent('buzz-racing-go-garage'));
+                  } else {
+                    onExit();
+                  }
+                }}
                 className="w-full h-10 rounded-xl border border-white/15 hover:bg-white/10 text-xs font-medium text-slate-300 cursor-pointer"
               >
-                Quitter vers le catalogue
+                {game.id === 'racing' ? 'Quitter vers le garage' : 'Quitter vers le catalogue'}
               </button>
             </div>
           </div>
@@ -414,10 +424,16 @@ export function GameShell({
               </button>
               <button
                 type="button"
-                onClick={onExit}
+                onClick={() => {
+                  if (game.id === 'racing') {
+                    window.dispatchEvent(new CustomEvent('buzz-racing-go-garage'));
+                  } else {
+                    onExit();
+                  }
+                }}
                 className="w-full h-10 rounded-xl border border-white/15 hover:bg-white/10 text-xs font-medium text-slate-300 cursor-pointer"
               >
-                Retour au catalogue
+                {game.id === 'racing' ? 'Retour au garage' : 'Retour au catalogue'}
               </button>
             </div>
           </div>

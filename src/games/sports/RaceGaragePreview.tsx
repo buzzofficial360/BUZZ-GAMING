@@ -1,4 +1,4 @@
-import { applyCustomWheels, applyVinyl, applyCustomParts, updateCustomPaint, updateUnderGlow, type CustomParts } from './CustomParts';
+import { applyCustomWheels, applyVinyl, applyCustomParts, applyMechanicalParts, getEngineLayout, updateCustomPaint, updateUnderGlow, type CustomParts } from './CustomParts';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -388,6 +388,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const propsRef = useRef(props);
   propsRef.current = props;
+  const deckYawRef = useRef(0);
 
   const sceneStateRef = useRef<{
     carAnchor: THREE.Group | null;
@@ -447,16 +448,16 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     const camera = new THREE.PerspectiveCamera(58, width / height, 0.1, 180);
 
     const renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: !isSoftwareGl,
       powerPreference: 'high-performance',
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.16;
-    renderer.setPixelRatio(Math.min(1.25, window.devicePixelRatio || 1));
+    renderer.setPixelRatio(isSoftwareGl ? 0.5 : Math.min(1.25, window.devicePixelRatio || 1));
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
     renderer.domElement.style.display = 'block';
@@ -965,7 +966,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     let alive = true;
     // Keep a single consistent studio; never swap the building during entry.
     let carReady = false;
-    void prepareSuppliedCar(propsRef.current.modelKey).then(ok => { if (alive && ok) { rebuildCar('none'); carReady = true; } });
+    void prepareSuppliedCar(propsRef.current.modelKey).then(ok => { if (alive && ok) { rebuildCar('none'); carReady = true; } }).catch(() => {});
     propsRef.current.onReady?.();
     let carYaw = -0.62;
     let lastPartFocus=0;
@@ -1069,8 +1070,6 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
 
     addEquipment('buzz17-diagnostic.glb',4.2,11,0.9,1.5,0.8);
     addEquipment('buzz17-crane.glb',-5.3,13,1.4,2,1.8);
-    addEquipment('buzz17-jack.glb',3.5,7,0.8,0.55,1.5);
-    addEquipment('buzz17-jack.glb',-5.8,3,0.8,0.55,1.5);
     // Extract individual original workshop objects, never the enclosing building.
     pendingAssets++;
     equipmentLoader.load('/assets/models/refresh/auto-repair-garage.glb',gltf=>{
@@ -1085,8 +1084,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     },undefined,()=>{pendingAssets--;});
     for(const side of [-1,1]){
 
-      buildToolCabinet(scene,side*4.5,-7.7,0);
-      buildWallCabinet(scene,side*1.35,-7.7);
+
 
       const name=side<0?'cars/front-engine-track-supercar.glb':'cars/wedge-supercar.glb';
       addEquipment(name,side*5.0,side<0?-1.5:1.5,2.0,1.15,4.4,root=>{if(root.parent)root.parent.rotation.y=side<0?0:Math.PI;});
@@ -1127,11 +1125,11 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     for(const [i,name] of ['front-bumper(1).glb','front-bumper(1).glb','ultimate_car_spoiler_pack__game-ready.glb'].entries()){
       addEquipment(name,i===1?5.8:-5.8,10.5+i*2.2,2.0,.48,.65,root=>{root.traverse(n=>{if(n instanceof THREE.Mesh){const tint=[0x00b8ff,0xff315f,0x9cff22][i];n.material=Array.isArray(n.material)?n.material.map(m=>{const c=m.clone();if(c instanceof THREE.MeshStandardMaterial)c.color.setHex(tint);return c;}):n.material.clone();if(n.material instanceof THREE.MeshStandardMaterial)n.material.color.setHex(tint);}});});
     }
-    let cinematicTime = propsRef.current.skipEntry ? 13 : 0;
+    let cinematicTime = 13;
     let entrySent = false;
     let workshopTime = 0;
     let workshopSent = false;
-    let departureTime = -1;
+    let departureTime = -1, lastDepartureFrame = performance.now()/1000;
     let departureSent = false;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const skip = document.createElement('button');
@@ -1139,14 +1137,12 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     skip.style.cssText = 'position:absolute;bottom:65px;right:12px;z-index:60;padding:10px 16px;border:1px solid #ffffff66;border-radius:12px;background:#142133;color:white;cursor:pointer';
     container.appendChild(skip);
     const loading=document.createElement("div"); loading.style.cssText="position:absolute;inset:0;z-index:90;background:#101722;color:white;display:grid;place-items:center;font:700 20px sans-serif;pointer-events:auto"; container.appendChild(loading); let countdown=propsRef.current.skipEntry ? 3 : 0;
-    let catalogReady=false; let failedCars=0; let warmed=false;
-    void (async()=>{catalogReady=true;})();
+    let warmed=false;
+
     loading.style.position='fixed'; loading.style.zIndex='1000'; loading.style.background='linear-gradient(180deg,#07101c55,#07101cee),url(/assets/aistudio/gt-race-supercar_c77dd79c.webp) center/cover no-repeat';
     loading.style.fontSize='clamp(28px,6vw,72px)'; loading.style.textShadow='0 3px 12px #000';
     skip.onclick = () => { if (propsRef.current.departing) { departureTime = 5; } else { cinematicTime = 13; } };
     const counter=document.createElement('div');loading.appendChild(counter);
-    const choices=document.createElement('div');choices.style.cssText='display:flex;gap:8px;position:absolute;bottom:15%;left:50%;transform:translateX(-50%);font:600 15px sans-serif;pointer-events:auto';loading.appendChild(choices);
-    for(const value of ['720','1080','ultra']){const b=document.createElement('button');b.textContent=value==='ultra'?'Ultra HD':value+'p';b.style.cssText='padding:10px 16px;border-radius:20px;background:#142133;color:white;border:1px solid #67e8f9;cursor:pointer';b.onclick=()=>propsRef.current.onResolution?.(value);choices.appendChild(b);}
     let lastResolution='';
     let rafId = 0;
     let prevTime = performance.now();
@@ -1159,20 +1155,28 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       prevTime = now;
 
       const resolution=propsRef.current.resolution||'ultra';
-      if(resolution!==lastResolution){lastResolution=resolution;renderer.setPixelRatio(resolution==='ultra'?Math.min(1.5,window.devicePixelRatio||1):Math.min(2,(resolution==='720'?720:1080)/Math.max(1,container.clientHeight)));}
+      if(resolution!==lastResolution){lastResolution=resolution;renderer.setPixelRatio(isSoftwareGl ? 0.5 : resolution==='ultra'?Math.min(1.5,window.devicePixelRatio||1):Math.min(2,(resolution==='720'?720:1080)/Math.max(1,container.clientHeight)));}
       if(propsRef.current.paused)return;
       const elapsed = now * 0.001;
 
       const st = sceneStateRef.current;
 
-      if(propsRef.current.workshop && propsRef.current.partFocus && propsRef.current.partFocus.seq!==lastPartFocus){lastPartFocus=propsRef.current.partFocus.seq;st.targetYaw=propsRef.current.partFocus.angle+deckYaw;focusActive=true;focusUntil=Infinity;focusDistance= Math.abs(propsRef.current.partFocus.angle-1.48)<0.3?3.5:4.5;}
+      if(propsRef.current.workshop && propsRef.current.partFocus && propsRef.current.partFocus.seq!==lastPartFocus){
+        lastPartFocus=propsRef.current.partFocus.seq;
+        st.targetYaw=propsRef.current.partFocus.angle+deckYaw;
+        focusActive=true;
+        focusUntil=Infinity;
+        const a=propsRef.current.partFocus.angle;
+        const isWheelSide=Math.abs(a-1.57)<0.18 || Math.abs(a-1.48)<0.12;
+        focusDistance=isWheelSide ? 3.25 : 4.25;
+      }
       if(focusActive && !propsRef.current.partFocus){focusActive=false;focusUntil=0;st.targetYaw=-0.62;lastPartFocus=-1;}
       if (st.targetYaw !== null && !dragging) {
         let diff = st.targetYaw - carYaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        carYaw += diff * Math.min(1, dt * 2.2);
-        if (Math.abs(diff) < 0.02) st.targetYaw = null;
+        carYaw += diff * Math.min(1, dt * 3.4);
+        if (Math.abs(diff) < 0.015) st.targetYaw = null;
       } else if (!dragging && !propsRef.current.workshop && cinematicTime>=4.8 && elapsed - lastUserTouch > 2.2) {
         carYaw -= dt * 0.22;
       }
@@ -1232,15 +1236,21 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
         impactRing.visible = false;
       }
 
-      if (propsRef.current.departing && departureTime < 0 && warmed && carReady && catalogReady && pendingAssets===0) departureTime = 0;
-      if (departureTime >= 0) departureTime += dt;
-      else if (warmed && carReady && catalogReady && pendingAssets===0 && countdown>=3) cinematicTime += dt;
-      const loaded=carReady && catalogReady && pendingAssets===0;
-      if(loaded && !warmed){renderer.compile(scene,camera);renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);warmed=true;prevTime=performance.now();}
+      if (propsRef.current.departing && departureTime < 0 && warmed && carReady) departureTime = 0;
+      if (departureTime >= 0) departureTime += Math.min(0.5, Math.max(dt, now * 0.001 - lastDepartureFrame));
+      else if (warmed && carReady && countdown>=3) cinematicTime += dt;
+      lastDepartureFrame = now * 0.001;
+      const loaded=carReady;
+      if (!loaded) return;
+      if (!warmed) {
+        renderer.shadowMap.needsUpdate=true;
+        warmed=true;
+        prevTime=performance.now();
+      }
       const assetsReady=loaded && warmed; if(assetsReady) countdown=3;
       loading.style.display=assetsReady?"none":"grid"; counter.textContent="Chargement…";
       if (reducedMotion && countdown>=3) { cinematicTime = 13; if (departureTime >= 0) departureTime = 5; }
-      const entering = !propsRef.current.skipEntry && !propsRef.current.workshop && departureTime < 0 && cinematicTime < 13;
+      const entering = false;
       if (countdown>=3 && !entering && !entrySent) { entrySent = true; propsRef.current.onEntryComplete?.(); }
       if (carReady && countdown>=3 && !entering && propsRef.current.workshop && departureTime < 0) workshopTime = 2.8;
       if (countdown>=3 && reducedMotion && propsRef.current.workshop) workshopTime = 2.8;
@@ -1251,7 +1261,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       shutterGroup.position.y += (targetDoorY - shutterGroup.position.y) * Math.min(1, dt * 7.5);
       exitDoor.position.y += ((leaving ? 4.5 : 0)-exitDoor.position.y)*Math.min(1,dt*7.5);
 
-      // Front hood ("Capot") lifts cleanly to reveal front luggage / cooling bay ONLY when opened!
+      // Front hood / engine bay reveal ONLY when opened!
       if (st.hoodPivot) {
         if (st.currentCar) st.currentCar.userData.__hoodManualOpen = propsRef.current.hoodOpen;
         const damageTilt = (propsRef.current.damagePct ?? 0) > 45 ? -((propsRef.current.damagePct ?? 0) - 45) * 0.004 : 0;
@@ -1262,7 +1272,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
         }
       }
 
-      // Rear trunk / engine deck ("Coffre") lifts cleanly to reveal REAL sculpted engine bay ONLY when opened!
+      // Rear trunk / engine deck reveal ONLY when opened!
       if (st.trunkPivot) {
         const targetTrunk = propsRef.current.trunkOpen ? 1.05 : 0;
         st.trunkPivot.rotation.x += (targetTrunk - st.trunkPivot.rotation.x) * Math.min(1, dt * 9.5);
@@ -1278,7 +1288,6 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       camera.lookAt(0,1.05,0);
       if (st.carAnchor && entering) {
         const t=cinematicTime;
-        // Fast approach, progressive braking, stationary wait, then slow entry.
         const q=THREE.MathUtils.clamp(t/1.65,0,1);
         const approach=1-Math.pow(1-q,2);
         const u=THREE.MathUtils.smoothstep(t,2.35,4.6);
@@ -1289,7 +1298,6 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
         for(const wheel of st.carObj?.wheels ?? []) wheel.pivot.rotation.x+=dt*spin;
         for(const light of approachLights) light.position.z=Math.min(-16,z);
         const outside=1-THREE.MathUtils.smoothstep(t,2.35,4.6);
-        // Front three-quarter -> side -> rear three-quarter, before the door opens.
         const orbit=THREE.MathUtils.smoothstep(t,0.1,1.6);
         const angle=0.28+(Math.PI-0.60)*orbit;
         const radius=7.4-1.0*(1-outside);
@@ -1298,19 +1306,32 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       } else if(st.carAnchor && leaving) {
         const down=THREE.MathUtils.smoothstep(departureTime,0,0.8);
         const u=THREE.MathUtils.smoothstep(departureTime,0.8,2.8);
-        
         liftDeck.rotation.y=deckYaw*(1-down);
-
         const z=36*u;
         st.carAnchor.position.set(0,0.045*(1-THREE.MathUtils.smoothstep(u,0.18,0.35)),z);st.carAnchor.rotation.y=carYaw*(1-down);
         if(u>0) for(const wheel of st.carObj?.wheels ?? []) wheel.pivot.rotation.x+=dt*9;
         camera.position.set(3.6,2.5,z-5);camera.lookAt(0,1,z);
       } else if(st.carAnchor && propsRef.current.workshop) {
         st.carAnchor.position.set(0,0.045,0);
-        if(elapsed>focusUntil && !dragging && st.targetYaw===null) deckYaw+=dt*.15;
+        // FREEZE turntable whenever focusing a part/wheels/tires, dragging, opening engine bay, or moving camera!
+        const bayOpen = propsRef.current.hoodOpen || propsRef.current.trunkOpen;
+        if(!focusActive && !bayOpen && elapsed>focusUntil && !dragging && st.targetYaw===null && elapsed - lastUserTouch > 1.8) {
+          deckYaw+=dt*.14;
+        }
+        deckYawRef.current = deckYaw;
         st.carAnchor.rotation.y=deckYaw;
         plinth.rotation.y=deckYaw;ledRing.rotation.set(Math.PI/2,0,0);
-        const close=focusActive && !dragging; const wheelClose=close && focusDistance===3.5; const blend=1-Math.exp(-dt*3.5); smoothRadius=THREE.MathUtils.lerp(smoothRadius,Math.min(distance,close?focusDistance:5.5),blend); smoothLook=THREE.MathUtils.lerp(smoothLook,wheelClose?0.48:close?0.75:1.05,blend); smoothHeight=THREE.MathUtils.lerp(smoothHeight,wheelClose?0.95:1.6,blend); orbitTarget.set(Math.sin(carYaw)*smoothRadius,smoothHeight+Math.sin(pitch)*smoothRadius,Math.cos(carYaw)*smoothRadius); camera.position.copy(orbitTarget); lookTarget.set(0,smoothLook,0); camera.lookAt(lookTarget);
+        const close=focusActive && !dragging;
+        const wheelClose=close && focusDistance<=3.4;
+        const blend=1-Math.exp(-dt*4.2);
+        const targetDist=close ? focusDistance : Math.min(distance, 5.6);
+        smoothRadius=THREE.MathUtils.lerp(smoothRadius,targetDist,blend);
+        smoothLook=THREE.MathUtils.lerp(smoothLook,wheelClose?0.42:close?0.80:1.02,blend);
+        smoothHeight=THREE.MathUtils.lerp(smoothHeight,wheelClose?0.52:close?1.22:1.58,blend);
+        orbitTarget.set(Math.sin(carYaw)*smoothRadius,smoothHeight+Math.sin(pitch)*smoothRadius*(wheelClose?0.22:0.55),Math.cos(carYaw)*smoothRadius);
+        camera.position.copy(orbitTarget);
+        lookTarget.set(0,smoothLook,0);
+        camera.lookAt(lookTarget);
       } else if(st.carAnchor) {st.carAnchor.position.set(0,0.045,0);}
       if (st.carObj) st.carObj.bodyGroup.position.y = propsRef.current.rideHeight ?? 0;
       renderer.render(scene, camera);
@@ -1340,7 +1361,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     };
   }, []);
 
-  // Geometry-only rebuild with physical drop onto the turntable plateau
+  // Geometry rebuild ONLY when modelKey actually changes (no slow full rebuild on part/wheel/spoiler switches!)
   const hasMountedRef = useRef(false);
   useEffect(() => {
     const st = sceneStateRef.current;
@@ -1350,30 +1371,61 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       hasMountedRef.current = true;
       return;
     }
+    if (!isModelChange) return;
     if(isSuppliedCarReady(props.modelKey)){st.rebuildCar('none');return;}
-    let cancelled=false; void prepareSuppliedCar(props.modelKey).then(ok=>{if(!cancelled && ok) st.rebuildCar('none');}); return ()=>{cancelled=true;};
-  }, [
-    props.modelKey,
-    props.rimStyle,
-    props.kit,
-    props.spoiler,
-    props.engineBlock,
-    props.turbo,
-    props.airFilter,
-    props.livery,
-    props.wheelScale,
-    props.tireWidthScale,
-    props.frontBumper,
-    props.rearBumper,
-    props.mirrorStyle,
-  ]);
+    let cancelled=false; void prepareSuppliedCar(props.modelKey).then(ok=>{if(!cancelled && ok) st.rebuildCar('none');}).catch(() => {}); return ()=>{cancelled=true;};
+  }, [props.modelKey]);
+
+  // Fast IN-PLACE wheel diameter & tire width adjustment (zero rebuild!)
+  useEffect(() => {
+    const car = sceneStateRef.current.carObj;
+    if (!car) return;
+    const ws = THREE.MathUtils.clamp(props.wheelScale ?? 1, 0.84, 1.24);
+    const tw = THREE.MathUtils.clamp(props.tireWidthScale ?? 1, 0.78, 1.42);
+    for (const w of car.wheels) {
+      w.pivot.scale.set(tw, ws, ws);
+    }
+  }, [props.wheelScale, props.tireWidthScale]);
+
+  // Fast IN-PLACE spoiler toggle (zero rebuild!)
+  useEffect(() => {
+    const car = sceneStateRef.current.carObj;
+    if (!car) return;
+    const old = car.bodyGroup.getObjectByName('buzz-inline-spoiler');
+    if (old) car.bodyGroup.remove(old);
+    if (props.spoiler && props.spoiler !== 'none') {
+      const grp = new THREE.Group();
+      grp.name = 'buzz-inline-spoiler';
+      addCarSpoiler(grp, props.modelKey, props.spoiler, props.paintHex);
+      car.bodyGroup.add(grp);
+    }
+  }, [props.spoiler, props.modelKey, props.paintHex]);
+
+  // Swap real GLB engine block (v6-engine-block(1).glb), turbo, and air filter IN-PLACE inside the open bay
+  useEffect(() => {
+    const st = sceneStateRef.current;
+    const layout = getEngineLayout(props.modelKey);
+    const activeBay = layout === 'front' ? st.frunkBay : st.engineBay;
+    const inactiveBay = layout === 'front' ? st.engineBay : st.frunkBay;
+    if (inactiveBay) {
+      const stale = inactiveBay.getObjectByName('buzz-mechanical-glb');
+      if (stale) inactiveBay.remove(stale);
+    }
+    applyMechanicalParts(
+      activeBay,
+      props.engineBlock || 'i4_turbo',
+      props.turbo || 'none',
+      props.airFilter || 'stock',
+      layout,
+    );
+  }, [props.modelKey, props.engineBlock, props.turbo, props.airFilter, props.hoodOpen, props.trunkOpen]);
 
   useEffect(() => { const car=sceneStateRef.current.carObj; if(car){applyCustomParts(car.bodyGroup,props.customParts,props.paintHex);} }, [props.customParts]);
 
   useEffect(() => { const car=sceneStateRef.current.carObj; if(car) applyCustomWheels(car.wheels,props.customParts?.rim); }, [props.customParts?.rim]);
   useEffect(() => { const car=sceneStateRef.current.carObj; if(car) applyVinyl(car.bodyGroup,props.vinylId); }, [props.vinylId]);
 
-  // Ultra-fast <1ms in-place material mutation (ZERO geometry rebuild lag!) + subtle bounce feedback
+  // Ultra-fast <1ms in-place material mutation (ZERO geometry rebuild lag!)
   useEffect(() => {
     sceneStateRef.current.updateMaterials();
   }, [props.paintHex, props.rimHex, props.finish, props.glassTint, props.neonHex]);
@@ -1383,13 +1435,13 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     sceneStateRef.current.updateDamage();
   }, [props.damagePct]);
 
-  // Smoothly rotate the turntable to show off the rear engine bay when opening Coffre or front hood when opening Capot
+  // Smoothly align camera to FRONT (+Z) when opening front engine bay, or REAR (-Z) when opening rear engine bay
   useEffect(() => {
-    if (props.trunkOpen) sceneStateRef.current.targetYaw = Math.PI + 0.52;
+    if (props.trunkOpen) sceneStateRef.current.targetYaw = Math.PI - 0.42 + deckYawRef.current;
   }, [props.trunkOpen]);
 
   useEffect(() => {
-    if (props.hoodOpen) sceneStateRef.current.targetYaw = -0.56;
+    if (props.hoodOpen) sceneStateRef.current.targetYaw = 0.42 + deckYawRef.current;
   }, [props.hoodOpen]);
 
   return <div ref={containerRef} className="w-full h-full" />;

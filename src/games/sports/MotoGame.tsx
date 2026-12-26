@@ -4,7 +4,6 @@ import { buzzAudio } from '../../core/audio';
 import { getLevelCurve } from '../../core/levelConfig';
 import { GameComponentProps } from '../../core/types';
 import { cloneModelMaterials, loadModelClone } from '../../three/assetLoader';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createContactShadow, createManagedThree, isSoftwareGl } from '../../three/coreEngine';
 import { createParticleSystem } from '../../three/fxHelpers';
 import {
@@ -345,44 +344,14 @@ export default function MotoGame({
       });
     }
 
-    // Load Kenney bike plus local Vinish/BUZZ motorcycle GLBs and clone per rider
-    const bikeUrls = [
-      '/assets/models/motorcycle.glb',
-      '/assets/models/BUZZ-GLB-FINAL/09%20-%20Motos%20et%20velos/sport-motorcycle.glb',
-      '/assets/models/BUZZ-GLB-FINAL/09%20-%20Motos%20et%20velos/race-sport-bike%20(1).glb',
-      '/assets/models/BUZZ-GLB-FINAL/09%20-%20Motos%20et%20velos/enduro-motorcycle.glb',
-    ];
-    const bikeLoader = new GLTFLoader();
-    void Promise.allSettled(bikeUrls.map((url) => bikeLoader.loadAsync(url))).then((results) => {
+    // Load real Kenney motorcycle GLB once and clone per rider
+    void loadModelClone('motorcycle', { targetLength: 2.85, castShadow: !isSoftwareGl }).then(({ root }) => {
       if (!alive) return;
-      const bikes = results.flatMap((result) => (result.status === 'fulfilled' ? [result.value.scene] : []));
-      if (!bikes.length) {
-        void loadModelClone('motorcycle', { targetLength: 2.85, castShadow: !isSoftwareGl }).then(({ root }) => {
-          if (!alive) return;
-          riders.forEach((r) => {
-            const cl = root.clone(true);
-            tintBikeFairing(cl, r.livery.bike);
-            r.bikePivot.add(cl);
-            ['wheel-front', 'wheel-back', 'Wheel_Front', 'Wheel_Rear'].forEach((n) => {
-              const w = cl.getObjectByName(n);
-              if (w) r.wheels.push(w);
-            });
-          });
-        });
-        return;
-      }
-      riders.forEach((r, idx) => {
-        const src = bikes[idx % bikes.length];
-        const cl = src.clone(true);
-        cl.updateMatrixWorld(true);
-        const box = new THREE.Box3().setFromObject(cl);
-        const size = box.getSize(new THREE.Vector3());
-        const scale = 2.85 / Math.max(size.x, size.z, 0.001);
-        cl.scale.setScalar(scale);
-        cl.position.y -= box.min.y * scale;
+      riders.forEach((r) => {
+        const cl = root.clone(true);
         tintBikeFairing(cl, r.livery.bike);
         r.bikePivot.add(cl);
-        ['wheel-front', 'wheel-back', 'Wheel_Front', 'Wheel_Rear'].forEach((n) => {
+        ['wheel-front', 'wheel-back'].forEach((n) => {
           const w = cl.getObjectByName(n);
           if (w) r.wheels.push(w);
         });

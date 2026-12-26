@@ -26,7 +26,7 @@ export interface ManagedThreeContext {
   keyLight: THREE.DirectionalLight;
   hemiLight: THREE.HemisphereLight;
   rimLight: THREE.DirectionalLight;
-  startLoop: (tick: (dt: number, elapsed: number) => void) => void;
+  startLoop: (tick: (dt: number, elapsed: number) => void, canDraw?:()=>boolean) => void;
   setBackground: (hex: number, fogNear?: number, fogFar?: number) => void;
   setHdri: (key: HdriKey, asBackground?: boolean, blur?: number, envIntensity?: number) => void;
   dispose: () => void;
@@ -78,7 +78,7 @@ export function createManagedThree(
   renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(width, height);
   renderer.shadowMap.enabled = !isSoftwareGl;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.domElement.style.display = 'block';
   renderer.domElement.style.width = '100%';
   renderer.domElement.style.height = '100%';
@@ -196,7 +196,7 @@ export function createManagedThree(
     frameId = window.setTimeout(poll, 6);
   };
 
-  const startLoop = (tick: (dt: number, elapsed: number) => void) => {
+  const startLoop = (tick: (dt: number, elapsed: number) => void, canDraw?:()=>boolean) => {
     lastTime = performance.now();
     startTime = lastTime;
     const loop = () => {
@@ -206,6 +206,10 @@ export function createManagedThree(
       const elapsed = (now - startTime) / 1000;
       lastTime = now;
       tick(dt, elapsed);
+      if (canDraw && !canDraw()) {
+        frameId = window.requestAnimationFrame(loop);
+        return;
+      }
       renderer.render(scene, camera);
       if (isSoftwareGl) {
         afterDraw(loop);

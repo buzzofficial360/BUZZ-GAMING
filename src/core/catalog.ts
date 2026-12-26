@@ -41,7 +41,7 @@ export const GAMES_CATALOG: GameDefinition[] = [
   {
     id: 'racing',
     index: 1,
-    name: 'BUZZ Racing',
+    name: 'YOU RACING',
     category: 'sport',
     categoryLabel: 'Sport & Simulation',
     shortDescription: 'Courses automobiles 3D avec dérapages, nitro, adversaires et circuits variés.',

@@ -24,5 +24,5 @@
     "allowImportingTsExtensions": true,
     "noEmit": true
   },
-  "exclude": ["dist", "public", "src/games/sports/RacingGame (1).tsx", "src/games/sports/RacingGame (2).tsx", "src/games/sports/RacingGame (3).tsx", "src/games/sports/RacingGame (4).tsx", "src/games/sports/RacingGame (5).tsx", "src/games/sports/BUZZ44B3-RacingGame.tsx", "src/three/openCityWorld (2).ts"]
+  "exclude": ["dist", "public"]
 }

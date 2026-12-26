@@ -1,15 +1,25 @@
 import * as THREE from 'three';
+import { fetchCityMapJson } from './mapCache';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import type { CityDefinition, LandmarkStyle } from './raceCities';
 import type { TrackObstacle } from './trackBuilder';
 import { applyPbrToMaterial, loadModelGltf, type ModelKey } from './assetLoader';
+import { isSoftwareGl } from './coreEngine';
 import {
   createArchitecturalFacadeMaterials,
   createConcretePbrMaterial,
   createSidewalkPavingMaterial,
 } from './buildingMaterials';
-import { buildTrafficGlbCar, prepareDetailedCar, prepareSuppliedCar } from './raceVehicles';
+import { buildTrafficGlbCar, prepareDetailedCar } from './raceVehicles';
+import {
+  CITY_GLB_PROFILES,
+  assignStreetName,
+  buildCityRoadGraph,
+  isFeaturedCity,
+  type CityRoadGraph,
+  type FeaturedCityId,
+} from './cityStreetsAndRoutes';
 
 const BLOCK_SIZE = 96; // Distance between avenue centerlines
 const ROAD_WIDTH = 18; // Wide 2-way avenue with generous drift space
@@ -38,15 +48,29 @@ export function buildingContact(b: BuildingBox, x: number, z: number, radius: nu
   return inside;
 }
 
+export interface CityCollider {
+  x: number;
+  z: number;
+  r: number;
+  kind: 'vehicle' | 'furniture' | 'cyclist' | 'pedestrian';
+}
+
 export interface OpenCityWorld {
   group: THREE.Group;
   ready?: boolean;
+  loadingProgress?: number;
+  loadingLabel?: string;
   osmSpawn?: {x:number;z:number;heading:number};
   obstacles: TrackObstacle[];
   buildingBoxes: BuildingBox[];
+  queryNearbyBuildings?: (x: number, z: number, radius: number) => BuildingBox[];
+  queryNearbyColliders?: (x: number, z: number, radius: number) => CityCollider[];
+  nearestRoadPoint?: (x: number, z: number) => { x: number; z: number; dist: number } | null;
   landmarkPos: THREE.Vector3;
   heightAt: (x: number, z: number) => number;
   isOnRoad: (x: number, z: number) => boolean;
+  roadGraph?: CityRoadGraph;
+  currentStreet?: string;
   update: (dt: number, elapsed: number, playerPos: THREE.Vector3, playerSpeed: number, hornActive?: boolean) => void;
   dispose: () => void;
 }
@@ -325,7 +349,7 @@ function buildProceduralCityWorld(city: CityDefinition, isNight: boolean): OpenC
 
   // Shared PBR materials & textures (using real local Poly Haven 1K PBR sets + paving photo with bump relief!)
   const roadMat = new THREE.MeshStandardMaterial({ color: city.palette.road, roughness: 0.85, metalness: 0.06 });
-  void applyPbrToMaterial(roadMat, 'asphalt', { repeatX: 6, repeatY: 2, tint: 0xffffff, roughness: 0.92, anisotropy: 8, isAlive: () => !disposed });
+  void applyPbrToMaterial(roadMat, 'asphalt', { repeatX: 6, repeatY: 2, tint: 0xffffff, roughness: 0.92, anisotropy: 8, isAlive: () => !disposed }).catch(() => {});
   const walkMat = createSidewalkPavingMaterial(32, 32, disposables, 8);
   const curbMat = createConcretePbrMaterial(10, 1, 0xcbd5e1, () => !disposed);
 
@@ -352,7 +376,7 @@ function buildProceduralCityWorld(city: CityDefinition, isNight: boolean): OpenC
   const bollardGeo = new THREE.CylinderGeometry(0.08, 0.09, 0.82, 8);
 
   // Determine city vegetation species (real GLB models!)
-  const isPalmCity = ['barcelone', 'miami', 'lisbonne', 'marseille', 'dubrovnik'].includes(city.id);
+  const isPalmCity = ['barcelona', 'miami', 'lisbon', 'marseille', 'dubrovnik'].includes(city.id);
   const treeKeys: ModelKey[] = isPalmCity
     ? ['palm_tree_1', 'birch_tree_1']
     : ['birch_tree_1', 'pine_tree_1', 'pine_tree_3'];
@@ -431,7 +455,7 @@ function buildProceduralCityWorld(city: CityDefinition, isNight: boolean): OpenC
   group.add(landmark);
   // Preserve the existing road grid and collision footprint. The original district
   // is a decorative landmark, not a replacement for the navigable street network.
-  const districtNames: Record<string, string> = { paris: 'paris-montmartre-hill', san_francisco: 'san-francisco-hill-district', dubrovnik: 'dubrovnik-walled-town' };
+  const districtNames: Record<string, string> = { paris: 'paris-montmartre-hill', san_francisco: 'san-francisco-hill-district', dubrovnik: 'dubrovnik-walled-town', barcelone: 'barcelona-gothic-quarter', berlin: 'berlin-gate-boulevard', londres: 'london-westminster-riverside' };
   const districtName = districtNames[city.id];
   if (districtName) {
     void new GLTFLoader().loadAsync(`/assets/models/refresh/${districtName}.glb`).then(gltf => {
@@ -708,15 +732,29 @@ function buildProceduralCityWorld(city: CityDefinition, isNight: boolean): OpenC
     }
   }
 
+  const evictedChunkCache = new Map<string, { entry: ChunkEntry; evictedAt: number }>();
+  const MAX_EVICTED_CHUNKS = 8;
+  const CHUNK_CACHE_TTL_MS = 45000;
+
+  function disposeChunkEntry(entry: ChunkEntry) {
+    entry.group.traverse((o) => {
+      if (o instanceof THREE.Mesh && !o.userData?.__sharedGeo) {
+        o.geometry.dispose();
+      }
+    });
+  }
+
   function ensureChunksAround(px: number, pz: number) {
     const pcx = Math.round(px / BLOCK_SIZE);
     const pcz = Math.round(pz / BLOCK_SIZE);
+    const now = performance.now();
     let changed = false;
 
     for (const [key, entry] of chunks.entries()) {
       if (Math.abs(entry.cx - pcx) > STREAM_RADIUS || Math.abs(entry.cz - pcz) > STREAM_RADIUS) {
         group.remove(entry.group);
         chunks.delete(key);
+        evictedChunkCache.set(key, { entry, evictedAt: now });
         changed = true;
       }
     }
@@ -724,10 +762,31 @@ function buildProceduralCityWorld(city: CityDefinition, isNight: boolean): OpenC
       for (let cz = pcz - STREAM_RADIUS; cz <= pcz + STREAM_RADIUS; cz++) {
         const key = `${cx},${cz}`;
         if (!chunks.has(key)) {
-          chunks.set(key, buildChunk(cx, cz));
+          const cached = evictedChunkCache.get(key);
+          if (cached) {
+            evictedChunkCache.delete(key);
+            group.add(cached.entry.group);
+            chunks.set(key, cached.entry);
+          } else {
+            chunks.set(key, buildChunk(cx, cz));
+          }
           changed = true;
         }
       }
+    }
+    // Prune expired or overflow LRU evicted chunks and free GPU buffers
+    for (const [key, rec] of evictedChunkCache.entries()) {
+      if (now - rec.evictedAt > CHUNK_CACHE_TTL_MS) {
+        disposeChunkEntry(rec.entry);
+        evictedChunkCache.delete(key);
+      }
+    }
+    while (evictedChunkCache.size > MAX_EVICTED_CHUNKS) {
+      const oldestKey = evictedChunkCache.keys().next().value;
+      if (oldestKey === undefined) break;
+      const rec = evictedChunkCache.get(oldestKey);
+      if (rec) disposeChunkEntry(rec.entry);
+      evictedChunkCache.delete(oldestKey);
     }
     if (changed) rebuildObstaclesList();
   }
@@ -767,14 +826,11 @@ function buildProceduralCityWorld(city: CityDefinition, isNight: boolean): OpenC
       }
     });
   }
-  void Promise.all(
-    ['berline_elan', 'coupe_stuttgart', 'citadine_gt', 'corsa_monza', 'muscle_500', 'rs_turbo_v8', 'metro_compact_s', 'copper_apex'].map((id) => prepareSuppliedCar(id)),
-  ).then(() => hydrateTrafficCars());
 
   // Real skeletal animated human pedestrians (athlete.glb — ZERO cubic BoxGeometry!)
   const pedCount = 18;
   const peds: CityPed[] = [];
-  const shirtCols = [0xef4444, 0x2563eb, 0x10b981, 0xf59e0b, 0x7c3aed, 0xf1f5f9, 0xec4899, 0x0d9488];
+  const shirtCols = [0xef4444, 0x2563eb, 0x10b981, 0xd97706, 0x7c3aed, 0xe2e8f0, 0x334155, 0x0d9488];
   const pantsCols = [0x1e293b, 0x334155, 0x3f3f46, 0x1e3a5f, 0x292524];
 
   for (let i = 0; i < pedCount; i++) {
@@ -819,27 +875,21 @@ function buildProceduralCityWorld(city: CityDefinition, isNight: boolean): OpenC
       const root = new THREE.Group();
       root.add(cloned);
       root.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(cloned);
-      const sz = new THREE.Vector3();
-      box.getSize(sz);
       const height = 1.72 + (i % 5) * 0.04;
-      const scale = sz.y > 0.2 ? height / sz.y : 0.96;
-      cloned.scale.multiplyScalar(scale);
+      cloned.scale.setScalar(height / 1.8093);
       cloned.position.y += 0.14; // Stand cleanly on sidewalk curb
 
       const bodyMat = new THREE.MeshStandardMaterial({ color: pd.shirtHex, roughness: 0.62, metalness: 0.08 });
       const jointMat = new THREE.MeshStandardMaterial({ color: pd.pantsHex, roughness: 0.68, metalness: 0.12 });
       disposables.push(bodyMat, jointMat);
 
-      let meshIdx = 0;
       cloned.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
           const m = obj as THREE.Mesh;
           m.userData.__sharedGeo = true;
-          m.material = meshIdx === 0 ? bodyMat : jointMat;
+          m.material = /joint/i.test(m.name) || m.name === 'Mesh' ? jointMat : bodyMat;
           m.castShadow = false;
           m.receiveShadow = true;
-          meshIdx++;
         }
       });
 
@@ -865,9 +915,9 @@ function buildProceduralCityWorld(city: CityDefinition, isNight: boolean): OpenC
     });
   }
 
-  // Stream ALL real GLB assets asynchronously (buildings, trees, bush, lamp, cone, athlete, traffic cars)
+  // Stream ALL real lightweight GLB assets asynchronously (buildings, trees, bush, lamp, cone, athlete, traffic cars)
   const urbanLoader = new GLTFLoader();
-  const commonBuildings = ['apartment-block-01', 'apartment-block-02', 'corner-block', 'tower-block'];
+  const commonBuildings = ['brick-terrace-houses', 'mansard-house', 'turret-corner-house', 'portland-stone-row', 'apartment-block-01', 'bakery'];
   const localBuildings = city.id === 'paris' ? ['paris-house-a', 'paris-house-b'] : city.id === 'dubrovnik' ? ['dubrovnik-house-a', 'dubrovnik-house-b'] : [];
   const urbanNames = [...localBuildings, ...commonBuildings];
   void Promise.allSettled(urbanNames.map(name => urbanLoader.loadAsync(`/assets/models/refresh/${name}.glb`))).then(results => {
@@ -1041,351 +1091,2172 @@ function buildProceduralCityWorld(city: CityDefinition, isNight: boolean): OpenC
   };
 }
 
-// OSM stage 1: real road network, with procedural fallback on download failure.
-export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapError?: () => void): OpenCityWorld {
-  const world = buildProceduralCityWorld(city, isNight);
-  const detailed: {slot: {x:number;z:number;fallback:THREE.Group}; obj?:THREE.Object3D; create:()=>THREE.Object3D; active:boolean; shadow?:boolean}[]=[];
-  let lodTick=0; const lastPos=new THREE.Vector3(); let hasLast=false;
-  const root = new THREE.Group(); if(!onMapError) root.add(world.group);
-  const real = new THREE.Group();
-  let ready = false, disposed = false;
-  let osmSpawn: OpenCityWorld["osmSpawn"];
-  type Segment = { ax:number; az:number; bx:number; bz:number; w:number; name?:string };
-  const segments: Segment[] = [];
-  const realBoxes: BuildingBox[] = [];
-  const realObstacles: TrackObstacle[] = [];
-  // Shared city-specific facade atlas: four variations, no per-building draw calls.
-  const palettes: Record<string,string[]> = {paris:['#cbb99c','#ded0b5','#b6a48b','#d5c6ae'],bruxelles:['#a36b50','#c2ad92','#8f5140','#d3c4aa'],bruges:['#914b39','#b36c4c','#d4b69a','#a45a43'],berlin:['#b8a58d','#d4c6a9','#a59d90','#b88970'],new_york:['#8e6655','#b49c83','#8d9297','#c0b9ab'],tokyo:['#c6c6bf','#969da2','#b6a99b','#d6d3ca'],miami:['#e4d8c6','#b9d8d5','#e2bdb2','#d7d9c4'],dubrovnik:['#d4c4a4','#c9b797','#e0d1b4','#b9a98c'],barcelone:['#c7a687','#d8bc98','#b99578','#e1cbb0'],lisbonne:['#d8c8a9','#b6c8cb','#e2d2b4','#cba18e'],londres:['#98614b','#b88b71','#d0c3ad','#a57b65'],marseille:['#d2bba1','#e0c9a9','#bfa88f','#d8c5ac'],istanbul:['#c4a28a','#d2c4ae','#b98b78','#b8b2a1'],rotterdam:['#9e6450','#b3a79a','#939da3','#c3b8a9'],san_francisco:['#d5c9b5','#b9c9c4','#d6b7a4','#b6b9c8']};
-  const belgian=city.id==='bruxelles'||city.id==='brussels';
-  const tileCount=belgian?12:4;
-  const atlas=document.createElement('canvas');atlas.width=tileCount*256;atlas.height=256;
-  const ctx=atlas.getContext('2d')!;
-  const colors=palettes[city.id]||(belgian?palettes.bruxelles:palettes.paris);
-  for(let k=0;k<tileCount;k++){
-    const x=k*256;ctx.fillStyle=colors[k%4];ctx.fillRect(x,0,256,256);
-    for(let y=0;y<256;y+=16){ctx.fillStyle='rgba(40,30,20,.10)';ctx.fillRect(x,y,256,1);for(let j=0;j<256;j+=48)ctx.fillRect(x+j+(y%32?12:0),y,1,16);}
-    ctx.fillStyle='rgba(255,255,255,.25)';ctx.fillRect(x,0,256,9);ctx.fillRect(x,246,256,10);
-    for(let j=0;j<3;j++){const wx=x+19+j*80;ctx.fillStyle='#50483e';ctx.fillRect(wx,39,58,170);ctx.fillStyle='#d5c8b3';ctx.fillRect(wx+3,42,52,164);const grad=ctx.createLinearGradient(wx,45,wx+50,190);grad.addColorStop(0,isNight?'#b59a61':'#7795a4');grad.addColorStop(.55,'#354650');grad.addColorStop(1,'#202d36');ctx.fillStyle=grad;ctx.fillRect(wx+8,48,42,150);ctx.fillStyle='#c2b9a8';ctx.fillRect(wx+27,48,3,150);ctx.fillRect(wx+8,113,42,4);ctx.fillStyle='#817568';ctx.fillRect(wx-3,209,64,7);if(['paris','bruxelles','barcelone','lisbonne'].includes(city.id)){ctx.fillStyle='#35383b';ctx.fillRect(wx-5,222,68,4);for(let b=0;b<7;b++)ctx.fillRect(wx-3+b*10,188,2,36);}}
+// Shared session-wide cache for /assets/models/refresh/*.glb so re-entering a city is instant
+const refreshGlbCache = new Map<string, Promise<THREE.Object3D | null>>();
+const sharedRefreshLoader = new GLTFLoader();
+const loadQueue: Array<()=>void> = [];
+let loadingModels=0;
+function pumpModels() {
+  const capacity=isSoftwareGl || /Android|iPhone|Mobile/i.test(navigator.userAgent) ? 2 : 4;
+  while (loadingModels<capacity && loadQueue.length) {
+    loadingModels++;
+    loadQueue.shift()!();
   }
-  if(belgian){
-    const tones=['#9d5946','#b88a69','#d5c7ac','#eee2cc','#7f483b','#b8b2a5','#c6a37c','#a87c66','#d9d4c8','#9b9e9d','#c4b8a0','#81574b'];
-    for(let k=0;k<12;k++){
-      const x=k*256;ctx.save();ctx.translate(x,0);ctx.fillStyle=tones[k];ctx.fillRect(0,0,256,256);
-      for(let y=0;y<256;y+=9){ctx.fillStyle='#00000020';ctx.fillRect(0,y,256,1);if(k%3!==2)for(let j=-20;j<256;j+=24)ctx.fillRect(j+(y%18?12:0),y,1,9);}
-      for(let i=0;i<1800;i++){const a=(Math.sin(i*71+k)*43758)%1,b=(Math.sin(i*31+k)*12345)%1;ctx.fillStyle=i%2?'#ffffff0d':'#0000000d';ctx.fillRect(Math.abs(a)*256,Math.abs(b)*256,2,2);}
-      const count=k%3+2, step=256/count;
-      for(let j=0;j<count;j++){const w=step*(k%2?.62:.72),a=step*(j+.5)-w/2,top=32+(k%3)*8,bot=213;
-        ctx.fillStyle=k%2?'#e1d3b9':'#71665a';ctx.fillRect(a-5,top-5,w+10,bot-top+10);
-        if(k%4===0){ctx.beginPath();ctx.ellipse(a+w/2,top, w/2+5,18,0,Math.PI,0);ctx.fill();}
-        const g=ctx.createLinearGradient(a,top,a+w,bot);g.addColorStop(0,'#a4b9c3');g.addColorStop(.4,'#506b7c');g.addColorStop(1,'#24343d');ctx.fillStyle=g;ctx.fillRect(a,top,w,bot-top);
-        ctx.fillStyle='#e2d9c8';ctx.fillRect(a+w/2-2,top,4,bot-top);ctx.fillRect(a,top+55,w,4);ctx.fillStyle='#62584b';ctx.fillRect(a-7,bot+3,w+14,6);
-        if(k%3===0){ctx.fillStyle='#30383a';ctx.fillRect(a-7,230,w+14,4);for(let t=0;t<w+14;t+=8)ctx.fillRect(a-7+t,201,2,29);}
-      }
-      ctx.fillStyle='#ffffff35';ctx.fillRect(0,5,256,7);ctx.fillRect(0,246,256,5);ctx.restore();
-    }
-  }
-  // Ground-floor storefront atlas, with photographic material overlays.
-  const shops=document.createElement('canvas');shops.width=atlas.width;shops.height=256;
-  const sc=shops.getContext('2d')!;
-  const shopNames=['SNACK','BOULANGERIE','NAILS','ÉPICERIE','CAFÉ','COIFFURE','RESTAURANT','MODE'];
-  for(let k=0;k<tileCount;k++){
-    const x=k*256;sc.drawImage(atlas,x,0,256,256,x,0,256,256);
-    sc.fillStyle=['#243c32','#733e32','#51415d','#283c50'][k%4];sc.fillRect(x+5,18,246,43);
-    sc.fillStyle='#fff4df';sc.font='bold 20px sans-serif';sc.textAlign='center';sc.fillText(shopNames[k%shopNames.length],x+128,46,232);
-    for(let j=0;j<3;j++){const a=x+12+j*80;const g=sc.createLinearGradient(a,70,a+70,238);g.addColorStop(0,'#a5bac4');g.addColorStop(.4,'#40535b');g.addColorStop(1,'#202d32');sc.fillStyle=g;sc.fillRect(a,70,72,168);sc.strokeStyle='#c2b9a5';sc.lineWidth=4;sc.strokeRect(a,70,72,168);sc.fillStyle='#ffffff25';sc.fillRect(a+8,78,8,145);}
-  }
-  const shopTex=new THREE.CanvasTexture(shops);shopTex.colorSpace=THREE.SRGBColorSpace;shopTex.anisotropy=8;
-  const shopMat=new THREE.MeshStandardMaterial({map:shopTex,roughness:.65,side:THREE.DoubleSide});
-  const facadeTex=new THREE.CanvasTexture(atlas);facadeTex.colorSpace=THREE.SRGBColorSpace;facadeTex.anisotropy=8;
-  const facade = new THREE.MeshStandardMaterial({map:facadeTex,bumpMap:facadeTex,bumpScale:.035,roughness:.88});
-  // V53B-C1: reuse the existing local photographic masonry textures.
-  const photoImages = ['brick','concrete','marble'].map(key => new Promise<HTMLImageElement | null>(resolve => {
-    const img = new Image(); img.onload=()=>resolve(img); img.onerror=()=>resolve(null);
-    img.src=`/assets/textures/${key}/diff.jpg`;
-  }));
-  void Promise.all(photoImages).then(images=>{
-    if(disposed)return;
-    for(let k=0;k<tileCount;k++){
-      const img=images[k%images.length]; if(!img)continue;
-      ctx.save();ctx.beginPath();ctx.rect(k*256,0,256,256);ctx.clip();
-      ctx.globalCompositeOperation='multiply';ctx.globalAlpha=.38;
-      ctx.drawImage(img,k*256,0,256,256);ctx.restore();
-    }
-    facadeTex.needsUpdate=true;
-    for(let k=0;k<tileCount;k++){const img=images[k%images.length];if(!img)continue;sc.save();sc.globalAlpha=.45;sc.globalCompositeOperation='multiply';sc.drawImage(img,k*256,0,256,18);sc.drawImage(img,k*256,239,256,17);sc.restore();}shopTex.needsUpdate=true;
+}
+
+function loadRefreshGlb(name: string, maxAnisotropy = 4, timeoutMs = 14000): Promise<THREE.Object3D | null> {
+  const existing = refreshGlbCache.get(name);
+  if (existing) return existing;
+  const load = () => new Promise<THREE.Object3D | null>((resolve) => {
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (!settled) { settled = true; resolve(null); }
+    }, timeoutMs);
+    sharedRefreshLoader.load(
+      '/assets/models/' + (name.startsWith('BUZZ-GLB-FINAL/') ? name : 'refresh/'+name) + '.glb',
+      (gltf) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        const src = gltf.scene;
+        src.animations = gltf.animations;
+        src.traverse((n) => {
+          if (n instanceof THREE.Mesh) {
+            n.userData.__sharedGeo = true;
+            const mats = Array.isArray(n.material) ? n.material : [n.material];
+            for (const m of mats) {
+              if (m instanceof THREE.MeshStandardMaterial) {
+                for (const tex of [m.map, m.normalMap, m.roughnessMap, m.metalnessMap, m.bumpMap, m.emissiveMap]) {
+                  if (tex && !(tex instanceof THREE.CompressedTexture)) {
+                    tex.userData.__sharedTex = true;
+                    tex.generateMipmaps = true;
+                    tex.minFilter = THREE.LinearMipmapLinearFilter;
+                    tex.anisotropy = maxAnisotropy;
+                    tex.needsUpdate = true;
+                  }
+                }
+                if (m.map) m.map.colorSpace = THREE.SRGBColorSpace;
+                if (m.emissiveMap) m.emissiveMap.colorSpace = THREE.SRGBColorSpace;
+                if (m.roughness < 0.08 && !m.roughnessMap) m.roughness = 0.25;
+              }
+            }
+          }
+        });
+        src.updateMatrixWorld(true);
+        resolve(src);
+      },
+      undefined,
+      () => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        resolve(null);
+      },
+    );
   });
-  const roof = new THREE.MeshStandardMaterial({color:0x66615d,roughness:.95});
-  const cells = new Map<string, Segment[]>();
-  const mat = new THREE.MeshStandardMaterial({color:city.palette.road, roughness:0.92, side:THREE.DoubleSide});
-  // World-space UVs keep asphalt scale consistent across every OSM segment.
-  const asphaltCanvas=document.createElement('canvas'); asphaltCanvas.width=asphaltCanvas.height=256;
-  const ac=asphaltCanvas.getContext('2d')!;
-  const pixels=ac.createImageData(256,256); let seed=127;
-  for(let i=0;i<pixels.data.length;i+=4){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const v=48+(seed>>>24)%39;pixels.data[i]=v;pixels.data[i+1]=v;pixels.data[i+2]=v+2;pixels.data[i+3]=255;}
-  ac.putImageData(pixels,0,0);
-  const asphalt=new THREE.CanvasTexture(asphaltCanvas);asphalt.wrapS=asphalt.wrapT=THREE.RepeatWrapping;asphalt.colorSpace=THREE.SRGBColorSpace;asphalt.anisotropy=8;
-  mat.map=asphalt;mat.color.set(0xffffff);mat.bumpMap=asphalt;mat.bumpScale=.035;
-  const groundMat = new THREE.MeshStandardMaterial({color:0x77766b, roughness:1});
-  const walkMat = new THREE.MeshStandardMaterial({color:0xaaa79e,roughness:.95,side:THREE.DoubleSide});
-  const pavingCanvas=document.createElement('canvas');pavingCanvas.width=pavingCanvas.height=256;
-  const pc=pavingCanvas.getContext('2d')!;
-  const historic=['bruges','dubrovnik','lisbonne','paris','bruxelles'].includes(city.id);
-  pc.fillStyle='#77736b';pc.fillRect(0,0,256,256);
-  for(let y=0;y<8;y++)for(let x=-1;x<8;x++){
-    const shade=135+Math.floor(25*(1+Math.sin(x*17+y*31))/2);
-    pc.fillStyle=`rgb(${shade},${shade-3},${shade-8})`;
-    pc.fillRect(x*32+(historic&&y%2?16:0)+1,y*32+1,30,30);
-  }
-  const paving=new THREE.CanvasTexture(pavingCanvas);paving.wrapS=paving.wrapT=THREE.RepeatWrapping;paving.colorSpace=THREE.SRGBColorSpace;paving.anisotropy=8;
-  walkMat.map=paving;walkMat.color.set(0xffffff);walkMat.bumpMap=paving;walkMat.bumpScale=.018;
-  const lineMat = new THREE.MeshStandardMaterial({color:0xe8e5d7,roughness:.8,side:THREE.DoubleSide});
-  const props=new THREE.Group();
-  const reliefDispose=(group:THREE.Group)=>group.traverse(o=>{if(o instanceof THREE.InstancedMesh && o.parent?.name==='osm-relief'){(o.material as THREE.Material).dispose();}});
-  const controller = new AbortController();
-  const key = city.name.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'_');
-  const aliases: Record<string,string> = {barcelona:'barcelone',brussels:'bruxelles',brugge:'bruges',lisbon:'lisbonne',london:'londres'};
-  const nearest = (x:number,z:number) => {
-    let best = Infinity; const cx=Math.floor(x/32), cz=Math.floor(z/32);
-    for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++) for(const s of cells.get(`${cx+i},${cz+j}`) || []) {
-      const dx=s.bx-s.ax,dz=s.bz-s.az; const t=Math.max(0,Math.min(1,((x-s.ax)*dx+(z-s.az)*dz)/(dx*dx+dz*dz)));
-      best=Math.min(best,Math.hypot(x-s.ax-t*dx,z-s.az-t*dz)-s.w/2);
-    } return best;
+  const p = new Promise<THREE.Object3D|null>(resolve=>{
+    loadQueue.push(()=>{
+      load().catch(()=>null).then(result=>{
+        if(!result && refreshGlbCache.get(name)===p) refreshGlbCache.delete(name);
+        resolve(result);
+      }).finally(()=>{loadingModels--;pumpModels();});
+    });
+  });
+  if (refreshGlbCache.size >= 48) refreshGlbCache.delete(refreshGlbCache.keys().next().value!);
+  refreshGlbCache.set(name, p);
+  pumpModels();
+  return p;
+}
+
+// Helper: measure a normalized GLB model respecting natural aspect ratio (never warps height)
+function fitGlbToSlot(
+  src: THREE.Object3D,
+  targetH: number,
+  maxW: number,
+  maxD: number,
+  baseRotY: number,
+  extraRotY: number,
+  groundY = 0,
+  castShadow = true,
+): THREE.Group {
+  const obj = cloneNormalized(src, targetH, groundY, castShadow);
+  obj.rotation.y = baseRotY + extraRotY;
+  const rawSize = new THREE.Box3().setFromObject(src).getSize(new THREE.Vector3());
+  const swap = Math.abs(Math.sin(extraRotY)) > 0.5;
+  const bw = swap ? rawSize.z : rawSize.x;
+  const bd = swap ? rawSize.x : rawSize.z;
+  const baseScale = targetH / Math.max(0.001, rawSize.y);
+  const wFit = maxW / Math.max(0.001, bw * baseScale);
+  const dFit = maxD / Math.max(0.001, bd * baseScale);
+  const fitRatio = Math.min(wFit, dFit, 1.0);
+  obj.scale.multiplyScalar(fitRatio);
+  return obj;
+}
+
+// Real OpenStreetMap city world with PBR asphalt/paving/facades, real GLB monuments & architecture,
+// staged preloading before race start, progressive LOD streaming, spatial collision grid, and dense street life.
+export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapError?: () => void): OpenCityWorld {
+  const isMobileDevice = isSoftwareGl || typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  const maxAniso = isMobileDevice ? 4 : 8;
+  const root = new THREE.Group();
+  const real = new THREE.Group();
+  const props = new THREE.Group();
+  let fallbackWorld: OpenCityWorld | null = null;
+  let ready = false;
+  let disposed = false;
+  let loadingProgress = 5;
+  let loadingLabel = `Chargement de la carte de ${city.name}…`;
+  let osmSpawn: OpenCityWorld['osmSpawn'];
+
+  const featuredId: FeaturedCityId | null = isFeaturedCity(city.id) ? (city.id as FeaturedCityId) : null;
+  const featuredProfile = featuredId ? CITY_GLB_PROFILES[featuredId] : null;
+  let roadGraph: CityRoadGraph | undefined;
+  let currentStreetName = '';
+  const landmarkPos = new THREE.Vector3(0, 0, 0);
+
+  const detailed: Array<{
+    slot: { x: number; z: number; fallback: THREE.Group };
+    obj?: THREE.Object3D;
+    create: () => THREE.Object3D;
+    active: boolean;
+    tier?: 0 | 1 | 2 | 3;
+    shadow?: boolean;
+  }> = [];
+  const lodCache = new Map<number, { obj: THREE.Object3D; lastUsed: number }>();
+  const MAX_LOD_CACHE = isMobileDevice ? 18 : 36;
+  let avgDt = 1 / 60;
+  let lodTick = 0;
+  const lastPos = new THREE.Vector3();
+  let hasLast = false;
+  const _lodDelta = new THREE.Vector3();
+
+  const streetProps:THREE.Object3D[]=[];
+  const liveCleanups: Array<() => void> = [];
+  const liveUpdaters: Array<(dt: number, t: number, p: THREE.Vector3, speed: number) => void> = [];
+  const liveDisposables: Array<{ dispose: () => void }> = [];
+  const liveMixers: THREE.AnimationMixer[] = [];
+  const nearbyScratch: BuildingBox[] = [];
+  const staticColliders: CityCollider[] = [];
+  const staticColliderCells = new Map<string, CityCollider[]>();
+  const dynamicColliders: CityCollider[] = [];
+  const colliderScratch: CityCollider[] = [];
+
+  const addStaticCollider = (x: number, z: number, r: number, kind: CityCollider['kind']) => {
+    const c: CityCollider = { x, z, r, kind };
+    staticColliders.push(c);
+    const k = `${Math.floor(x / 24)},${Math.floor(z / 24)}`;
+    let arr = staticColliderCells.get(k);
+    if (!arr) { arr = []; staticColliderCells.set(k, arr); }
+    arr.push(c);
   };
-  void fetch(`/assets/maps/${city.id || aliases[key] || key}.json`,{signal:controller.signal}).then(r=>{if(!r.ok)throw Error(`OSM ${r.status}`);return r.json();}).then(data=>{
-    if(disposed)return;
-    const vertices:number[]=[];
-    const walks:number[]=[], markings:number[]=[];
-    const streetSlots: {x:number;z:number;tree:boolean}[]=[];
-    const slotCells=new Set<string>();
-    const strip=(out:number[],ax:number,az:number,bx:number,bz:number,lo:number,hi:number,y:number)=>{
-      const l=Math.hypot(bx-ax,bz-az);if(l<.01)return;
-      const nx=-(bz-az)/l,nz=(bx-ax)/l;
-      out.push(ax+nx*lo,y,az+nz*lo,ax+nx*hi,y,az+nz*hi,bx+nx*lo,y,bz+nz*lo,bx+nx*lo,y,bz+nz*lo,ax+nx*hi,y,az+nz*hi,bx+nx*hi,y,bz+nz*hi);
-    };
-    const widths:Record<string,number>={motorway:14,trunk:12,primary:10,secondary:9,tertiary:8,residential:6,service:4,unclassified:6,living_street:5};
-    for(const [kind,points,metadata] of data.roads as [string,number[][],(string|Record<string,string>)?][]) {
-      const name=typeof metadata==='string'?metadata:metadata?.['name:fr']||metadata?.name;
-      const w=widths[kind] || 5;
-      for(let i=1;i<points.length;i++) {
-        const [ax,az]=points[i-1], [bx,bz]=points[i]; const dx=bx-ax,dz=bz-az,len=Math.hypot(dx,dz); if(len<0.01)continue;
-        const nx=-dz/len*w/2,nz=dx/len*w/2;
-        // Round joins close visible gaps between adjacent road segments.
-        for(const [x,z] of [[ax,az],[bx,bz]]) for(let k=0;k<12;k++){
-          const a=k*Math.PI/6,b=(k+1)*Math.PI/6;
-          vertices.push(x,.035,z,x+Math.cos(a)*w/2,.035,z+Math.sin(a)*w/2,x+Math.cos(b)*w/2,.035,z+Math.sin(b)*w/2);
+
+  const queryNearbyColliders = (x: number, z: number, radius: number): CityCollider[] => {
+    colliderScratch.length = 0;
+    const cx = Math.floor(x / 24);
+    const cz = Math.floor(z / 24);
+    for (let i = -1; i <= 1; i++) {
+      for (let j = -1; j <= 1; j++) {
+        const arr = staticColliderCells.get(`${cx + i},${cz + j}`);
+        if (!arr) continue;
+        for (const c of arr) {
+          if (Math.hypot(c.x - x, c.z - z) <= radius + c.r) colliderScratch.push(c);
         }
-        vertices.push(ax+nx,.035,az+nz,ax-nx,.035,az-nz,bx+nx,.035,bz+nz,bx+nx,.035,bz+nz,ax-nx,.035,az-nz,bx-nx,.035,bz-nz);
-        if(!['motorway','trunk','service'].includes(kind)){
-          strip(walks,ax,az,bx,bz,w/2,w/2+1.6,.12);
-          strip(walks,ax,az,bx,bz,-w/2-1.6,-w/2,.12);
-          if(w>=6)for(let d=2;d+3<len;d+=9)strip(markings,ax+dx*d/len,az+dz*d/len,ax+dx*(d+3)/len,az+dz*(d+3)/len,-.065,.065,.05);
-          if(len>12 && streetSlots.length<240)for(const side of [-1,1]){
-            const x=(ax+bx)/2-side*dz/len*(w/2+1.15),z=(az+bz)/2+side*dx/len*(w/2+1.15);
-            const k=`${Math.floor(x/18)},${Math.floor(z/18)}`;
-            if(!slotCells.has(k)){slotCells.add(k);streetSlots.push({x,z,tree:streetSlots.length%3!==0});}
+      }
+    }
+    for (const c of dynamicColliders) {
+      if (Math.hypot(c.x - x, c.z - z) <= radius + c.r) colliderScratch.push(c);
+    }
+    return colliderScratch;
+  };
+
+  type Segment = { ax: number; az: number; bx: number; bz: number; w: number; name?: string; kind?: string; direction?: 1|-1; limit?:number };
+  const segments: Segment[] = [];
+  const cells = new Map<string, Segment[]>();
+  const realBoxes: BuildingBox[] = [];
+  const boxCells = new Map<string, BuildingBox[]>();
+  const realObstacles: TrackObstacle[] = [];
+
+  const registerBox = (b: BuildingBox) => {
+    realBoxes.push(b);
+    const x0 = Math.floor((b.minX - 2) / 32);
+    const x1 = Math.floor((b.maxX + 2) / 32);
+    const z0 = Math.floor((b.minZ - 2) / 32);
+    const z1 = Math.floor((b.maxZ + 2) / 32);
+    for (let cx = x0; cx <= x1; cx++) {
+      for (let cz = z0; cz <= z1; cz++) {
+        const k = `${cx},${cz}`;
+        let arr = boxCells.get(k);
+        if (!arr) { arr = []; boxCells.set(k, arr); }
+        arr.push(b);
+      }
+    }
+  };
+
+  const queryNearbyBuildings = (x: number, z: number, radius: number): BuildingBox[] => {
+    nearbyScratch.length = 0;
+    const seen = new Set<BuildingBox>();
+    const x0 = Math.floor((x - radius) / 32);
+    const x1 = Math.floor((x + radius) / 32);
+    const z0 = Math.floor((z - radius) / 32);
+    const z1 = Math.floor((z + radius) / 32);
+    for (let cx = x0; cx <= x1; cx++) {
+      for (let cz = z0; cz <= z1; cz++) {
+        const arr = boxCells.get(`${cx},${cz}`);
+        if (!arr) continue;
+        for (const b of arr) {
+          if (!seen.has(b) && b.maxX >= x - radius && b.minX <= x + radius && b.maxZ >= z - radius && b.minZ <= z + radius) {
+            seen.add(b);
+            nearbyScratch.push(b);
           }
         }
-        const s={ax,az,bx,bz,w,name};segments.push(s);
-        for(let x=Math.floor((Math.min(ax,bx)-w)/32);x<=Math.floor((Math.max(ax,bx)+w)/32);x++)for(let z=Math.floor((Math.min(az,bz)-w)/32);z<=Math.floor((Math.max(az,bz)+w)/32);z++){const k=`${x},${z}`;const a=cells.get(k)||[];a.push(s);cells.set(k,a);}
       }
     }
-    if(!segments.length)throw Error('OSM empty');
-    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));const uv:number[]=[];for(let i=0;i<vertices.length;i+=3)uv.push(vertices[i]/4,vertices[i+2]/4);geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.computeVertexNormals();real.add(new THREE.Mesh(geo,mat));
-    const ground=new THREE.Mesh(new THREE.PlaneGeometry(2000,2000),groundMat);ground.rotation.x=-Math.PI/2;real.add(ground);
-    // Extrude actual OSM footprints. Heights are estimates, not OSM measurements.
-    const walls:number[] = [], roofs:number[] = [], wallUV:number[]=[];
-    const relief = new THREE.Group(); relief.name="osm-relief"; real.add(relief);
-    const detailSlots: {x:number;z:number;y:number;angle:number;w:number;depth:number;height:number;type:number}[]=[];
-    const shopPositions:number[]=[];const shopUV:number[]=[];
-    const modelSlots: {x:number;z:number;w:number;d:number;h:number;fallback:THREE.Group}[]=[];
-    const inside=(x:number,z:number,pts:number[][])=>{let hit=false;for(let i=0,j=pts.length-1;i<pts.length;j=i++){const a=pts[i],b=pts[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])hit=!hit;}return hit;};
-    for (const raw of data.buildings as number[][][]) {
-      const pts = raw.filter(p=>p.length>=2 && Number.isFinite(p[0]) && Number.isFinite(p[1]));
-      if(pts.length>3 && pts[0][0]===pts[pts.length-1][0] && pts[0][1]===pts[pts.length-1][1])pts.pop();
-      if(pts.length<3)continue;
-      const minX=Math.min(...pts.map(p=>p[0])),maxX=Math.max(...pts.map(p=>p[0]));
-      const minZ=Math.min(...pts.map(p=>p[1])),maxZ=Math.max(...pts.map(p=>p[1]));
-      if(maxX-minX<1 || maxZ-minZ<1)continue;
-      const h=6+Math.abs(Math.sin(minX*12.9898+minZ*78.233))*12;
-      const contour=pts.map(p=>new THREE.Vector2(p[0],p[1]));
-      const triangles=THREE.ShapeUtils.triangulateShape(contour,[]);
-      if(!triangles.length)continue;
-      const ws=walls.length,rs=roofs.length,us=wallUV.length; const detailStart=detailSlots.length;
-      for(const tri of triangles)for(const i of tri){const p=pts[i];roofs.push(p[0],h,p[1]);}
-      for(let i=0;i<pts.length;i++){
-        const [a,b]=pts[i], [c,d]=pts[(i+1)%pts.length];
-        const n=Math.max(1,Math.round(Math.hypot(c-a,d-b)/7));const floors=Math.max(1,Math.round(h/3.2));
-        const variant=Math.abs(Math.floor(minX*13+minZ*17))%tileCount;const u0=(variant*256+1)/atlas.width,u1=(variant*256+255)/atlas.width;
-        for(let j=0;j<n;j++)for(let f=0;f<floors;f++){
-          const x0=a+(c-a)*j/n,z0=b+(d-b)*j/n,x1=a+(c-a)*(j+1)/n,z1=b+(d-b)*(j+1)/n,y0=h*f/floors,y1=h*(f+1)/floors;
-          walls.push(x0,y0,z0,x1,y0,z1,x0,y1,z0,x0,y1,z0,x1,y0,z1,x1,y1,z1);wallUV.push(u0,0,u1,0,u0,1,u0,1,u1,0,u1,1);
-          const length=Math.hypot(x1-x0,z1-z0), mx=(x0+x1)/2,mz=(z0+z1)/2;
-          if(detailSlots.length<18000 && Math.hypot(mx,mz)<550 && length>2.5 && nearest(mx,mz)>0.8){
-            let nx=-(z1-z0)/length,nz=(x1-x0)/length;
-            if(inside(mx+nx*.15,mz+nz*.15,pts)){nx=-nx;nz=-nz;}
-            const angle=Math.atan2(-(z1-z0),x1-x0);
-            if(f===0 && belgian && variant%4!==2 && nearest(mx,mz)<18){
-              const ax=x0+nx*.035,az=z0+nz*.035,bx=x1+nx*.035,bz=z1+nz*.035;
-              shopPositions.push(ax,y0,az,bx,y0,bz,ax,y1,az,ax,y1,az,bx,y0,bz,bx,y1,bz);shopUV.push(u0,0,u1,0,u0,1,u0,1,u1,0,u1,1);
+    return nearbyScratch;
+  };
+
+  const nearest = (x: number, z: number) => {
+    let best = Infinity;
+    const cx = Math.floor(x / 32);
+    const cz = Math.floor(z / 32);
+    for (let i = -1; i <= 1; i++) {
+      for (let j = -1; j <= 1; j++) {
+        const arr = cells.get(`${cx + i},${cz + j}`);
+        if (!arr) continue;
+        for (const s of arr) {
+          const dx = s.bx - s.ax, dz = s.bz - s.az;
+          const l2 = dx * dx + dz * dz || 1;
+          const t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / l2));
+          best = Math.min(best, Math.hypot(x - s.ax - t * dx, z - s.az - t * dz) - s.w / 2);
+        }
+      }
+    }
+    return best;
+  };
+
+  // Distance to nearest OTHER road edge (used to prevent sidewalks/curbs from ever crossing intersections!)
+  const nearestOther = (x: number, z: number, skip: Segment) => {
+    let best = Infinity;
+    const cx = Math.floor(x / 32);
+    const cz = Math.floor(z / 32);
+    for (let i = -1; i <= 1; i++) {
+      for (let j = -1; j <= 1; j++) {
+        const arr = cells.get(`${cx + i},${cz + j}`);
+        if (!arr) continue;
+        for (const s of arr) {
+          if (s === skip) continue;
+          const dx = s.bx - s.ax, dz = s.bz - s.az;
+          const l2 = dx * dx + dz * dz || 1;
+          const t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / l2));
+          best = Math.min(best, Math.hypot(x - s.ax - t * dx, z - s.az - t * dz) - s.w / 2);
+        }
+      }
+    }
+    return best;
+  };
+
+  const nearestRoadPoint = (x: number, z: number): { x: number; z: number; dist: number } | null => {
+    let best = Infinity;
+    let bx = x, bz = z;
+    const cx = Math.floor(x / 32);
+    const cz = Math.floor(z / 32);
+    for (let i = -2; i <= 2; i++) {
+      for (let j = -2; j <= 2; j++) {
+        const arr = cells.get(`${cx + i},${cz + j}`);
+        if (!arr) continue;
+        for (const s of arr) {
+          const dx = s.bx - s.ax, dz = s.bz - s.az;
+          const l2 = dx * dx + dz * dz || 1;
+          const t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / l2));
+          const px = s.ax + t * dx, pz = s.az + t * dz;
+          const d = Math.hypot(x - px, z - pz);
+          if (d < best) { best = d; bx = px; bz = pz; }
+        }
+      }
+    }
+    return Number.isFinite(best) ? { x: bx, z: bz, dist: best } : null;
+  };
+
+  const hitsAnyBuilding = (x: number, z: number, pad: number): boolean => {
+    const boxes = queryNearbyBuildings(x, z, pad + 2);
+    for (const b of boxes) {
+      if (buildingContact(b, x, z, pad)) return true;
+    }
+    return false;
+  };
+
+  // --- HIGH-RESOLUTION REALISTIC FACADE + STOREFRONT PBR ATLASES (512x512 per tile) ---
+  const palettes: Record<string, string[]> = {
+    barcelone: ['#d7a676', '#e3c8a4', '#c17d5b', '#e8d7bd', '#cc9872', '#d4b898'],
+    londres: ['#8f4d3b', '#cfc3ad', '#6b5349', '#b8a992', '#9d624d', '#dfd5c3'],
+    berlin: ['#cab99e', '#d9ceb8', '#9b604e', '#a9a296', '#bf9b77', '#d1c7b2'],
+    paris: ['#d6c7ad', '#e3d6be', '#bfb097', '#d9ccb5'],
+    bruxelles: ['#a36b50', '#c2ad92', '#8f5140', '#d3c4aa'],
+    bruges: ['#914b39', '#b36c4c', '#d4b69a', '#a45a43'],
+    new_york: ['#8e6655', '#b49c83', '#8d9297', '#c0b9ab'],
+    tokyo: ['#c6c6bf', '#969da2', '#b6a99b', '#d6d3ca'],
+    miami: ['#e4d8c6', '#b9d8d5', '#e2bdb2', '#d7d9c4'],
+    dubrovnik: ['#d4c4a4', '#c9b797', '#e0d1b4', '#b9a98c'],
+    lisbonne: ['#d8c8a9', '#b6c8cb', '#e2d2b4', '#cba18e'],
+    marseille: ['#d2bba1', '#e0c9a9', '#bfa88f', '#d8c5ac'],
+    istanbul: ['#c4a28a', '#d2c4ae', '#b98b78', '#b8b2a1'],
+    rotterdam: ['#9e6450', '#b3a79a', '#939da3', '#c3b8a9'],
+    san_francisco: ['#d5c9b5', '#b9c9c4', '#d6b7a4', '#b6b9c8'],
+  };
+  const belgian = city.id === 'bruxelles' || city.id === 'brussels';
+  const tileW = featuredId ? 512 : 256;
+  const tileH = featuredId ? 512 : 256;
+  const colors = palettes[city.id] || (belgian ? palettes.bruxelles : palettes.paris);
+  const tileCount = belgian ? 12 : colors.length;
+
+  const atlas = document.createElement('canvas');
+  atlas.width = tileCount * tileW;
+  atlas.height = tileH;
+  const ctx = atlas.getContext('2d')!;
+
+  const roughCanvas = document.createElement('canvas');
+  roughCanvas.width = atlas.width;
+  roughCanvas.height = tileH;
+  const rctx = roughCanvas.getContext('2d')!;
+  rctx.fillStyle = '#e0e0e0';
+  rctx.fillRect(0, 0, roughCanvas.width, tileH);
+
+  const emitCanvas = document.createElement('canvas');
+  emitCanvas.width = atlas.width;
+  emitCanvas.height = tileH;
+  const ectx = emitCanvas.getContext('2d')!;
+  ectx.fillStyle = '#000000';
+  ectx.fillRect(0, 0, emitCanvas.width, tileH);
+
+  const drawFacadeAtlas = (images?: Array<HTMLImageElement | null>) => {
+    const s = tileW / 256;
+    const isBcn = city.id === 'barcelone';
+    const isLon = city.id === 'londres';
+    const isBer = city.id === 'berlin';
+    const shutterCols = isBcn ? ['#2d5a43', '#3b5249', '#6e4c36', '#3e4c59'] : isBer ? ['#3f474e', '#4f463c'] : ['#1f2937', '#2e3b4e'];
+
+    for (let k = 0; k < tileCount; k++) {
+      const ox = k * tileW;
+      ctx.save();
+      ctx.translate(ox, 0);
+      ctx.fillStyle = colors[k % colors.length];
+      ctx.fillRect(0, 0, tileW, tileH);
+
+      // Blend real Poly Haven 1K brick / marble / concrete texture underneath windows
+      const photo = images?.[k % (images?.length || 1)];
+      if (photo) {
+        ctx.save();
+        ctx.globalAlpha = isLon && k % 2 === 0 ? 0.62 : 0.44;
+        ctx.globalCompositeOperation = 'multiply';
+        ctx.drawImage(photo, 0, 0, tileW, tileH);
+        ctx.restore();
+      }
+
+      // Fine masonry mortar lines & subtle weathering grain
+      ctx.fillStyle = 'rgba(28, 20, 14, 0.14)';
+      const rowStep = Math.round(11 * s);
+      for (let y = 0; y < tileH; y += rowStep) {
+        ctx.fillRect(0, y, tileW, Math.max(1, s * 0.7));
+        if (isLon || isBer || k % 3 === 1) {
+          const brickStep = Math.round(28 * s);
+          for (let j = (y % (rowStep * 2) ? brickStep / 2 : 0); j < tileW; j += brickStep) {
+            ctx.fillRect(j, y, 1, rowStep);
+          }
+        }
+      }
+      // Subtle top/bottom ambient occlusion
+      const ao = ctx.createLinearGradient(0, 0, 0, tileH);
+      ao.addColorStop(0, 'rgba(0,0,0,0.22)');
+      ao.addColorStop(0.14, 'rgba(0,0,0,0.0)');
+      ao.addColorStop(0.84, 'rgba(0,0,0,0.04)');
+      ao.addColorStop(1, 'rgba(0,0,0,0.34)');
+      ctx.fillStyle = ao;
+      ctx.fillRect(0, 0, tileW, tileH);
+
+      // Carved stone cornice bands
+      ctx.fillStyle = 'rgba(250, 244, 232, 0.55)';
+      ctx.fillRect(0, 0, tileW, 10 * s);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+      ctx.fillRect(0, 10 * s, tileW, 4 * s);
+      ctx.fillStyle = 'rgba(245, 238, 224, 0.42)';
+      ctx.fillRect(0, tileH - 16 * s, tileW, 7 * s);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.30)';
+      ctx.fillRect(0, tileH - 9 * s, tileW, 9 * s);
+
+      // Ornate architectural windows (3 wide bays per tile)
+      const bays = isLon && k % 3 === 1 ? 4 : 3;
+      const bayW = tileW / bays;
+      for (let j = 0; j < bays; j++) {
+        const w = bayW * (isLon ? 0.54 : 0.52);
+        const h = 158 * s;
+        const wx = j * bayW + (bayW - w) * 0.5;
+        const wy = 40 * s;
+        const lit = isNight && (((k * 7 + j * 13) % 5) < 2);
+
+        // Louvered Mediterranean shutters (Barcelona / Paris / Lisbon)
+        if (isBcn || city.id === 'paris' || city.id === 'lisbonne') {
+          const shW = 11 * s;
+          ctx.fillStyle = shutterCols[(k + j) % shutterCols.length];
+          ctx.fillRect(wx - shW - 1, wy, shW, h);
+          ctx.fillRect(wx + w + 1, wy, shW, h);
+          ctx.fillStyle = 'rgba(0,0,0,0.22)';
+          for (let ly = wy + 4 * s; ly < wy + h - 4 * s; ly += 6 * s) {
+            ctx.fillRect(wx - shW, ly, shW - 2, 1.5 * s);
+            ctx.fillRect(wx + w + 2, ly, shW - 2, 1.5 * s);
+          }
+        }
+
+        // Recessed shadow surround & stone architrave
+        ctx.fillStyle = 'rgba(0,0,0,0.42)';
+        ctx.fillRect(wx - 4 * s, wy - 4 * s, w + 8 * s, h + 6 * s);
+        ctx.fillStyle = isLon ? '#e7e0d2' : isBcn ? '#e8dcc8' : '#d6cab6';
+        ctx.fillRect(wx - 2 * s, wy - 2 * s, w + 4 * s, h + 4 * s);
+
+        // Window glass gradient with realistic sky reflection
+        const gx = wx + 3 * s, gy = wy + 3 * s, gw = w - 6 * s, gh = h - 6 * s;
+        const grad = ctx.createLinearGradient(gx, gy, gx + gw, gy + gh);
+        if (lit) {
+          grad.addColorStop(0, '#fef08a');
+          grad.addColorStop(0.55, '#d98a36');
+          grad.addColorStop(1, '#7c4514');
+        } else {
+          grad.addColorStop(0, isBcn ? '#9ec0d4' : '#7b99ab');
+          grad.addColorStop(0.45, '#304657');
+          grad.addColorStop(1, '#121c26');
+        }
+        ctx.fillStyle = grad;
+        ctx.fillRect(gx, gy, gw, gh);
+
+        // Crisp diagonal sky reflection sheen
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.beginPath();
+        ctx.moveTo(gx, gy);
+        ctx.lineTo(gx + gw * 0.62, gy);
+        ctx.lineTo(gx, gy + gh * 0.56);
+        ctx.closePath();
+        ctx.fill();
+
+        // Mullion frame crossbars (white sash in London)
+        ctx.fillStyle = isLon ? '#f1ede4' : isBcn ? '#5c4b3c' : '#3a3733';
+        ctx.fillRect(gx + gw * 0.5 - 1.5 * s, gy, 3 * s, gh);
+        ctx.fillRect(gx, gy + gh * 0.48 - 1.5 * s, gw, 3 * s);
+        if (isLon) ctx.fillRect(gx, gy + gh * 0.24 - s, gw, 2 * s);
+
+        // Glossy glass roughness mask (dark = smooth mirror reflection)
+        rctx.fillStyle = '#181818';
+        rctx.fillRect(ox + gx, gy, gw, gh);
+
+        // Warm lit interior emissive mask at night
+        if (lit) {
+          const eg = ectx.createLinearGradient(ox + gx, gy, ox + gx, gy + gh);
+          eg.addColorStop(0, '#fde68a');
+          eg.addColorStop(1, '#92400e');
+          ectx.fillStyle = eg;
+          ectx.fillRect(ox + gx, gy, gw, gh);
+        }
+
+        // Stone window sill
+        ctx.fillStyle = '#c4b8a4';
+        ctx.fillRect(wx - 5 * s, wy + h + 1 * s, w + 10 * s, 6 * s);
+
+        // Wrought-iron Juliette / Barcelona / Haussmann balcony
+        if (isBcn || city.id === 'paris' || city.id === 'lisbonne' || (isBer && k % 2 === 0)) {
+          const balY = wy + h - 34 * s;
+          ctx.fillStyle = '#1f2328';
+          ctx.fillRect(wx - 8 * s, wy + h + 5 * s, w + 16 * s, 4 * s);
+          ctx.fillRect(wx - 8 * s, balY, w + 16 * s, 3 * s);
+          for (let bx = wx - 6 * s; bx <= wx + w + 6 * s; bx += 7 * s) {
+            ctx.fillRect(bx, balY, 2 * s, 39 * s);
+          }
+        }
+      }
+      ctx.restore();
+    }
+  };
+  drawFacadeAtlas();
+
+  // Ground-floor European storefront / café / restaurant atlas
+  const shops = document.createElement('canvas');
+  shops.width = atlas.width;
+  shops.height = tileH;
+  const sc = shops.getContext('2d')!;
+  const shopLabels = city.id === 'barcelone'
+    ? ['CAFÈ', 'TAPAS', 'FORN', 'GELATS', 'RESTAURANT', 'MODA']
+    : city.id === 'londres'
+      ? ['PUB', 'BAKERY', 'COFFEE', 'BOOKS', 'BISTRO', 'TAILOR']
+      : city.id === 'berlin'
+        ? ['CAFÉ', 'BÄCKEREI', 'KÜCHE', 'BAR', 'KUNST', 'MODE']
+        : ['CAFÉ', 'BOULANGERIE', 'BISTRO', 'ÉPICERIE', 'LIBRAIRIE', 'MODE'];
+  const awningCols = city.id === 'barcelone'
+    ? ['#b91c1c', '#15803d', '#c2410c', '#1e40af']
+    : city.id === 'londres'
+      ? ['#7f1d1d', '#14532d', '#1e3a8a', '#3f3f46']
+      : ['#1e3a5f', '#7c2d12', '#1f2937', '#365314'];
+  const drawShopsAtlas = () => {
+    const s = tileW / 256;
+    for (let k = 0; k < tileCount; k++) {
+      const ox = k * tileW;
+      sc.fillStyle = '#262220';
+      sc.fillRect(ox, 0, tileW, tileH);
+      // Fascia sign board
+      sc.fillStyle = awningCols[k % awningCols.length];
+      sc.fillRect(ox + 6 * s, 14 * s, tileW - 12 * s, 44 * s);
+      sc.fillStyle = '#fff7e6';
+      sc.font = `700 ${Math.round(22 * s)}px system-ui, sans-serif`;
+      sc.textAlign = 'center';
+      sc.fillText(shopLabels[k % shopLabels.length], ox + tileW * 0.5, 44 * s, tileW - 36 * s);
+      // Striped café awning
+      for (let ax = 0; ax < tileW; ax += 18 * s) {
+        sc.fillStyle = Math.floor(ax / (18 * s)) % 2 === 0 ? awningCols[k % awningCols.length] : '#f8f4ec';
+        sc.fillRect(ox + ax, 58 * s, 18 * s, 18 * s);
+      }
+      // Illuminated shop display windows
+      for (let j = 0; j < 3; j++) {
+        const ax = ox + 12 * s + j * 80 * s;
+        const g = sc.createLinearGradient(ax, 84 * s, ax, 240 * s);
+        if (isNight) {
+          g.addColorStop(0, '#fef08a');
+          g.addColorStop(0.6, '#d97706');
+          g.addColorStop(1, '#78350f');
+        } else {
+          g.addColorStop(0, '#bdd3df');
+          g.addColorStop(0.45, '#465d6b');
+          g.addColorStop(1, '#1d2830');
+        }
+        sc.fillStyle = g;
+        sc.fillRect(ax, 84 * s, 70 * s, 154 * s);
+        sc.strokeStyle = '#d6cbb6';
+        sc.lineWidth = 4 * s;
+        sc.strokeRect(ax, 84 * s, 70 * s, 154 * s);
+        sc.fillStyle = 'rgba(255,255,255,0.22)';
+        sc.fillRect(ax + 8 * s, 92 * s, 9 * s, 134 * s);
+      }
+    }
+  };
+  drawShopsAtlas();
+
+  const facadeTex = new THREE.CanvasTexture(atlas);
+  facadeTex.colorSpace = THREE.SRGBColorSpace;
+  facadeTex.anisotropy = maxAniso;
+  const facadeRoughTex = new THREE.CanvasTexture(roughCanvas);
+  facadeRoughTex.colorSpace = THREE.NoColorSpace;
+  const facadeEmitTex = new THREE.CanvasTexture(emitCanvas);
+  facadeEmitTex.colorSpace = THREE.SRGBColorSpace;
+  const shopTex = new THREE.CanvasTexture(shops);
+  shopTex.colorSpace = THREE.SRGBColorSpace;
+  shopTex.anisotropy = maxAniso;
+
+  const facade = new THREE.MeshStandardMaterial({
+    map: facadeTex,
+    roughnessMap: facadeRoughTex,
+    bumpMap: facadeTex,
+    bumpScale: 0.16,
+    roughness: 0.96,
+    metalness: 0.08,
+    emissive: isNight ? new THREE.Color(0xffffff) : new THREE.Color(0x000000),
+    emissiveMap: isNight ? facadeEmitTex : null,
+    emissiveIntensity: isNight ? 0.95 : 0,
+    side: THREE.DoubleSide,
+  });
+  const shopMat = new THREE.MeshStandardMaterial({
+    map: shopTex,
+    roughness: 0.42,
+    metalness: 0.16,
+    emissive: isNight ? new THREE.Color(0xfde68a) : new THREE.Color(0x000000),
+    emissiveMap: isNight ? shopTex : null,
+    emissiveIntensity: isNight ? 0.48 : 0,
+    side: THREE.DoubleSide,
+  });
+  const roof = new THREE.MeshStandardMaterial({ color: 0x6f675f, roughness: 0.94, side: THREE.DoubleSide });
+  // Lush grass PBR ground (no more flat grey empty wasteland!)
+  const groundMat = new THREE.MeshStandardMaterial({ color: 0x667c52, roughness: 0.98, metalness: 0.0 });
+  // Warm park gravel plaza material
+  const gravelMat = new THREE.MeshStandardMaterial({ color: 0xcabfa6, roughness: 0.96, metalness: 0.0, side: THREE.DoubleSide });
+
+  // REAL 1K Poly Haven PBR asphalt / dark macadam material
+  const roadMat = new THREE.MeshStandardMaterial({
+    color: 0x2d3238,
+    roughness: 0.92,
+    metalness: 0.05,
+    side: THREE.DoubleSide,
+  });
+  // REAL photographic stone paving sidewalk material
+  const walkMat = new THREE.MeshStandardMaterial({
+    color: 0xd0cbc0,
+    roughness: 0.88,
+    metalness: 0.04,
+    side: THREE.DoubleSide,
+  });
+  const curbMat = new THREE.MeshStandardMaterial({ color: 0xbcb7aa, roughness: 0.9, metalness: 0.04 });
+  const lineMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9, side: THREE.DoubleSide });
+  const texLoader = new THREE.TextureLoader();
+
+  const loadTexSafe = (url: string, isSRGB: boolean) =>
+    new Promise<THREE.Texture | null>((resolve) => {
+      texLoader.load(
+        url,
+        (t) => {
+          t.colorSpace = isSRGB ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+          t.wrapS = t.wrapT = THREE.RepeatWrapping;
+          t.anisotropy = maxAniso;
+          t.needsUpdate = true;
+          resolve(t);
+        },
+        undefined,
+        () => resolve(null),
+      );
+    });
+
+  // Preload all real PBR maps (asphalt, paving, grass, gravel/sand, concrete, brick, marble) in parallel
+  const pbrReadyPromise = Promise.all([
+    loadTexSafe('/assets/textures/asphalt/diff.jpg', true),
+    loadTexSafe('/assets/textures/asphalt/nor.jpg', false),
+    loadTexSafe('/assets/textures/asphalt/rough.jpg', false),
+    loadTexSafe('/assets/aistudio/paving-buzz_224a6af2.jpg', true),
+    loadTexSafe('/assets/textures/grass/diff.jpg', true),
+    loadTexSafe('/assets/textures/grass/nor.jpg', false),
+    loadTexSafe('/assets/textures/sand/diff.jpg', true),
+    loadTexSafe('/assets/textures/sand/nor.jpg', false),
+    loadTexSafe('/assets/textures/concrete/diff.jpg', true),
+    loadTexSafe('/assets/textures/concrete/nor.jpg', false),
+    loadTexSafe('/assets/textures/brick/diff.jpg', true),
+    loadTexSafe('/assets/textures/marble/diff.jpg', true),
+  ]).then(([aspDiff, aspNor, aspRough, pavDiff, grassDiff, grassNor, sandDiff, sandNor, concDiff, concNor, brickDiff, marbleDiff]) => {
+    if (disposed) return;
+    if (aspDiff) {
+      roadMat.map = aspDiff;
+      roadMat.color.setHex(0x6d747d);
+      if (aspNor) {
+        roadMat.normalMap = aspNor;
+        roadMat.normalScale = new THREE.Vector2(1.45, 1.45);
+      }
+      if (aspRough) {
+        roadMat.roughnessMap = aspRough;
+        roadMat.roughness = 0.96;
+      }
+      roadMat.needsUpdate = true;
+      liveDisposables.push(aspDiff);
+      if (aspNor) liveDisposables.push(aspNor);
+      if (aspRough) liveDisposables.push(aspRough);
+    }
+    if (pavDiff) {
+      const pavBump = pavDiff.clone();
+      pavBump.colorSpace = THREE.NoColorSpace;
+      pavBump.needsUpdate = true;
+      walkMat.map = pavDiff;
+      walkMat.bumpMap = pavBump;
+      walkMat.bumpScale = 0.085;
+      walkMat.color.setHex(0xe3ded3);
+      walkMat.needsUpdate = true;
+      liveDisposables.push(pavDiff, pavBump);
+    }
+    if (grassDiff) {
+      grassDiff.repeat.set(160, 160);
+      groundMat.map = grassDiff;
+      groundMat.color.setHex(0xa8be91);
+      if (grassNor) {
+        grassNor.repeat.set(160, 160);
+        groundMat.normalMap = grassNor;
+        groundMat.normalScale = new THREE.Vector2(1.0, 1.0);
+        liveDisposables.push(grassNor);
+      }
+      groundMat.needsUpdate = true;
+      liveDisposables.push(grassDiff);
+    }
+    if (sandDiff) {
+      sandDiff.repeat.set(6, 6);
+      gravelMat.map = sandDiff;
+      gravelMat.color.setHex(0xd8cfb8);
+      if (sandNor) {
+        sandNor.repeat.set(6, 6);
+        gravelMat.normalMap = sandNor;
+        gravelMat.normalScale = new THREE.Vector2(1.1, 1.1);
+        liveDisposables.push(sandNor);
+      }
+      gravelMat.needsUpdate = true;
+      liveDisposables.push(sandDiff);
+    }
+    if (concDiff) {
+      curbMat.map = concDiff;
+      if (concNor) {
+        curbMat.normalMap = concNor;
+        curbMat.normalScale = new THREE.Vector2(0.85, 0.85);
+      }
+      curbMat.needsUpdate = true;
+      roof.map = concDiff;
+      roof.color.setHex(0x887f76);
+      roof.needsUpdate = true;
+      liveDisposables.push(concDiff);
+      if (concNor) liveDisposables.push(concNor);
+    }
+    // Re-draw building facade atlas WITH real Poly Haven brick / marble / concrete images baked in!
+    const imgs = [brickDiff, marbleDiff, concDiff].map((t) => (t?.image as HTMLImageElement) || null);
+    drawFacadeAtlas(imgs);
+    facadeTex.needsUpdate = true;
+    facadeRoughTex.needsUpdate = true;
+    facadeEmitTex.needsUpdate = true;
+    if (brickDiff) liveDisposables.push(brickDiff);
+    if (marbleDiff) liveDisposables.push(marbleDiff);
+  });
+
+  const controller = new AbortController();
+  const key = city.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_');
+  const aliases: Record<string, string> = { barcelona: 'barcelone', brussels: 'bruxelles', brugge: 'bruges', lisbon: 'lisbonne', london: 'londres' };
+
+  const enableCityShadows = (object: THREE.Object3D, cast = true) =>
+    object.traverse((o) => {
+      if (o instanceof THREE.Mesh) {
+        o.receiveShadow = true;
+        o.castShadow = cast && o.material !== roadMat && o.material !== walkMat && o.material !== groundMat && o.material !== lineMat;
+      }
+    });
+
+  // Main staged preload pipeline (ensures ALL starting buildings, monuments, textures, trees & life are ready BEFORE start!)
+  void (async () => {
+    try {
+      loadingProgress = 10;
+      loadingLabel = `Téléchargement de la carte de ${city.name}…`;
+      const data = await fetchCityMapJson(city.id || aliases[key] || key);
+      if (disposed) return;
+
+      loadingProgress = 26;
+      loadingLabel = 'Construction des routes, trottoirs et textures PBR…';
+
+      const vertices: number[] = [];
+      const roadUVs: number[] = [];
+      const walks: number[] = [];
+      const curbs: number[] = [];
+      const markings: number[] = [];
+      const streetSlots: Array<{ x: number; z: number; tree: boolean; nx: number; nz: number }> = [];
+      const slotCells = new Set<string>();
+
+      const strip = (out: number[], ax: number, az: number, bx: number, bz: number, lo: number, hi: number, y: number) => {
+        const l = Math.hypot(bx - ax, bz - az);
+        if (l < 0.01) return;
+        const nx = -(bz - az) / l, nz = (bx - ax) / l;
+        out.push(
+          ax + nx * lo, y, az + nz * lo,
+          ax + nx * hi, y, az + nz * hi,
+          bx + nx * lo, y, bz + nz * lo,
+          bx + nx * lo, y, bz + nz * lo,
+          ax + nx * hi, y, az + nz * hi,
+          bx + nx * hi, y, bz + nz * hi,
+        );
+      };
+      const curbWall = (out: number[], ax: number, az: number, bx: number, bz: number, off: number, y0: number, y1: number) => {
+        const l = Math.hypot(bx - ax, bz - az);
+        if (l < 0.01) return;
+        const nx = -(bz - az) / l, nz = (bx - ax) / l;
+        out.push(
+          ax + nx * off, y0, az + nz * off,
+          bx + nx * off, y0, bz + nz * off,
+          ax + nx * off, y1, az + nz * off,
+          ax + nx * off, y1, az + nz * off,
+          bx + nx * off, y0, bz + nz * off,
+          bx + nx * off, y1, bz + nz * off,
+        );
+      };
+
+      const caps=new Set<string>();
+      const widths: Record<string, number> = {
+        motorway: 14, trunk: 12, primary: 11, secondary: 9.5, tertiary: 8.5,
+        residential: 6.5, service: 4.5, unclassified: 6.5, living_street: 5.5,
+      };
+      for (const [kind, points, metadata] of data.roads as Array<[string, number[][], (string | Record<string, string>)?]>) {
+        const rawName = typeof metadata === 'string' ? metadata : metadata?.name || metadata?.['name:fr'] || metadata?.ref;
+        const tags=typeof metadata==='object'?metadata:{};
+        const direction=Number(tags.direction);
+        const speed=/^(\d+)(?: (mph|km\/h))?$/.exec(tags.maxspeed||'');
+        const limit=speed? Number(speed[1])*(speed[2]==='mph'?0.44704:1/3.6):undefined;
+        const w = widths[kind] || 5.5;
+        for (let i = 1; i < points.length; i++) {
+          const [ax, az] = points[i - 1];
+          const [bx, bz] = points[i];
+          const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
+          if (len < 0.05) continue;
+          const name = rawName || (featuredId ? assignStreetName(featuredId, segments.length, kind, (ax + bx) * 0.5, (az + bz) * 0.5, metadata) : undefined);
+          const nx = -dz / len, nz = dx / len;
+          // Smooth rounded intersection caps
+          for (const [x, z] of [[ax, az], [bx, bz]]) {
+            const key=[x,z,w].join(',');
+            if(caps.has(key)) continue;
+            caps.add(key);
+            for (let k = 0; k < 10; k++) {
+              const a = (k * Math.PI) / 5, b = ((k + 1) * Math.PI) / 5;
+              vertices.push(x, 0.04, z, x + Math.cos(a) * w * 0.5, 0.04, z + Math.sin(a) * w * 0.5, x + Math.cos(b) * w * 0.5, 0.04, z + Math.sin(b) * w * 0.5);
             }
-            const add=(y:number,w:number,depth:number,height:number,type:number)=>detailSlots.push({x:mx+nx*depth*.35,z:mz+nz*depth*.35,y,angle,w,depth,height,type});
-            add(y1-.09,length,.18,.16,0);
-            for(let k=0;k<3;k++){
-              const t=(k+.5)/3, wx=x0+(x1-x0)*t,wz=z0+(z1-z0)*t;
-              detailSlots.push({x:wx+nx*.07,z:wz+nz*.07,y:y0+(y1-y0)*.82,angle,w:length*.23,depth:.19,height:.12,type:0});
-              if(f>0 && ['paris','bruxelles','barcelone','lisbonne','brussels'].includes(city.id) && (!belgian || variant%3===0) && nearest(wx,wz)>1.4){
-                detailSlots.push({x:wx+nx*.22,z:wz+nz*.22,y:y0+.42,angle,w:length*.26,depth:.48,height:.13,type:0});
-                detailSlots.push({x:wx+nx*.43,z:wz+nz*.43,y:y0+.88,angle,w:length*.26,depth:.045,height:.07,type:1});
+          }
+          vertices.push(
+            ax + nx * w * 0.5, 0.04, az + nz * w * 0.5,
+            ax - nx * w * 0.5, 0.04, az - nz * w * 0.5,
+            bx + nx * w * 0.5, 0.04, bz + nz * w * 0.5,
+            bx + nx * w * 0.5, 0.04, bz + nz * w * 0.5,
+            ax - nx * w * 0.5, 0.04, az - nz * w * 0.5,
+            bx - nx * w * 0.5, 0.04, bz - nz * w * 0.5,
+          );
+          if (!['motorway', 'trunk'].includes(kind)) {
+            // Crisp dashed center lane markings + subtle edge lines
+            if (w >= 6 && !direction) {
+              for (let d = 2; d + 3 < len; d += 8.5) {
+                strip(markings, ax + (dx * d) / len, az + (dz * d) / len, ax + (dx * (d + 3.2)) / len, az + (dz * (d + 3.2)) / len, -0.08, 0.08, 0.058);
+              }
+            }
+            if (w >= 8 && len > 8) {
+              strip(markings, ax, az, bx, bz, w * 0.5 - 0.25, w * 0.5 - 0.12, 0.055);
+              strip(markings, ax, az, bx, bz, -w * 0.5 + 0.12, -w * 0.5 + 0.25, 0.055);
+            }
+          }
+          const s: Segment = { ax, az, bx, bz, w, name, kind, limit, direction:direction===1||direction===-1?direction:undefined };
+          segments.push(s);
+          for (let cx = Math.floor((Math.min(ax, bx) - w) / 32); cx <= Math.floor((Math.max(ax, bx) + w) / 32); cx++) {
+            for (let cz = Math.floor((Math.min(az, bz) - w) / 32); cz <= Math.floor((Math.max(az, bz) + w) / 32); cz++) {
+              const k = `${cx},${cz}`;
+              let a = cells.get(k);
+              if (!a) { a = []; cells.set(k, a); }
+              a.push(s);
+            }
+          }
+        }
+      }
+      if (!segments.length) throw Error('OSM empty');
+
+      // SECOND PASS: Build sidewalks, curbs & prop slots CLIPPED around intersections so ZERO pavers ever cross a road!
+      for (const s of segments) {
+        if (!s.kind || ['motorway', 'trunk'].includes(s.kind)) continue;
+        const dx = s.bx - s.ax, dz = s.bz - s.az, len = Math.hypot(dx, dz);
+        if (len < 1.2) continue;
+        const ux = dx / len, uz = dz / len, nx = -uz, nz = ux;
+        const walkW = s.kind === 'service' ? 1.2 : 2.3;
+        const stepLen = 2.6;
+        const pieces = Math.max(1, Math.ceil(len / stepLen));
+        const ds = len / pieces;
+        for (const side of [-1, 1]) {
+          const inner = s.w * 0.5 * side;
+          const outer = (s.w * 0.5 + walkW) * side;
+          const midOff = (inner + outer) * 0.5;
+          const lo = Math.min(inner, outer);
+          const hi = Math.max(inner, outer);
+          for (let p = 0; p < pieces; p++) {
+            const d0 = p * ds, d1 = (p + 1) * ds;
+            const dm = (d0 + d1) * 0.5;
+            const ax = s.ax + ux * d0, az = s.az + uz * d0;
+            const bx = s.ax + ux * d1, bz = s.az + uz * d1;
+            const mx = s.ax + ux * dm, mz = s.az + uz * dm;
+            // Skip ANY chunk whose edge or middle enters another road (keeps intersections pure dark macadam!)
+            if (nearestOther(mx + nx * inner, mz + nz * inner, s) < 0.35) continue;
+            if (nearestOther(mx + nx * midOff, mz + nz * midOff, s) < 0.15) continue;
+            if (nearestOther(ax + nx * midOff, az + nz * midOff, s) < 0.1) continue;
+            if (nearestOther(bx + nx * midOff, bz + nz * midOff, s) < 0.1) continue;
+            strip(walks, ax, az, bx, bz, lo, hi, 0.14);
+            curbWall(curbs, ax, az, bx, bz, inner, 0.03, 0.14);
+          }
+        }
+        // Generate generous sidewalk prop slots along both sides outside intersections
+        if (len > 9) {
+          const steps = Math.max(1, Math.floor(len / 12));
+          for (let st = 0; st < steps; st++) {
+            const t = (st + 0.5) / steps;
+            for (const side of [-1, 1]) {
+              const off = s.w * 0.5 + (s.kind === 'service' ? 0.85 : 1.35);
+              const sx = s.ax + dx * t + nx * off * side;
+              const sz = s.az + dz * t + nz * off * side;
+              if (nearestOther(sx, sz, s) < 0.55) continue;
+              const sk = `${Math.floor(sx / 9)},${Math.floor(sz / 9)}`;
+              if (!slotCells.has(sk)) {
+                slotCells.add(sk);
+                streetSlots.push({ x: sx, z: sz, tree: streetSlots.length % 2 === 0, nx: nx * side, nz: nz * side });
               }
             }
           }
         }
       }
-      // Only replace compact footprints where a rectangular model fits entirely inside.
-      const cx=(minX+maxX)/2,cz=(minZ+maxZ)/2,w=(maxX-minX)*.90,d=(maxZ-minZ)*.90;
-      if(w>=4 && d>=4 && (city.id==='barcelone' || (w/d>.25 && w/d<4)) &&
-        (city.id==='barcelone' ? inside(cx,cz,pts) && [-.35,0,.35].every(a=>[-.35,0,.35].every(b=>inside(cx+a*w,cz+b*d,pts)&&nearest(cx+a*w,cz+b*d)>.35)) : [-.5,-.25,0,.25,.5].every(a=>[-.5,-.25,0,.25,.5].every(b=>inside(cx+a*w,cz+b*d,pts)&&nearest(cx+a*w,cz+b*d)>.35)))){
-        detailSlots.splice(detailStart);
-        const fallback=new THREE.Group();
-        for(const [positions,material,uvs] of [[walls.splice(ws),facade,wallUV.splice(us)],[roofs.splice(rs),roof,[]]] as [number[],THREE.Material,number[]][]){
-          const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));if(uvs.length)g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.computeVertexNormals();fallback.add(new THREE.Mesh(g,material));
-        }
-        real.add(fallback);modelSlots.push({x:cx,z:cz,w,d,h,fallback});
+
+      if (featuredId) {
+        roadGraph = buildCityRoadGraph(featuredId, data.roads as Array<[string, number[][], (string | Record<string, string>)?]>);
       }
-      // Conservative collision approximation, not exact polygon collision.
-      realBoxes.push({minX,maxX,minZ,maxZ,footprint:pts});
-    }
-    // Batched architectural relief: two draw calls, no individual mesh per window.
-    if(shopPositions.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(shopPositions,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(shopUV,2));g.computeVertexNormals();real.add(new THREE.Mesh(g,shopMat));}
-    const detailGeo=new THREE.BoxGeometry(1,1,1);
-    const detailMaterials=[new THREE.MeshStandardMaterial({color:0xb5aa98,roughness:.88}),new THREE.MeshStandardMaterial({color:0x343b40,roughness:.6})];
-    const dummy=new THREE.Object3D();
-    detailMaterials.forEach((material,type)=>{
-      const items=detailSlots.filter(s=>s.type===type);if(!items.length){material.dispose();return;}
-      const mesh=new THREE.InstancedMesh(detailGeo,material,items.length);
-      items.forEach((s,i)=>{dummy.position.set(s.x,s.y,s.z);dummy.rotation.set(0,s.angle,0);dummy.scale.set(s.w,s.height,s.depth);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
-      mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();relief.add(mesh);
-    });
-    facade.side=roof.side=THREE.DoubleSide;
-    for(const [positions,material] of [[walls,facade],[roofs,roof]] as [number[],THREE.Material][]){
-      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));if(material===facade)g.setAttribute('uv',new THREE.Float32BufferAttribute(wallUV,2));g.computeVertexNormals();real.add(new THREE.Mesh(g,material));
-    }
-    for(const [positions,material] of [[walks,walkMat],[markings,lineMat]] as [number[],THREE.Material][]){
-      const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));if(material===walkMat){const uv:number[]=[];for(let i=0;i<positions.length;i+=3)uv.push(positions[i]/2,positions[i+2]/2);g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));}g.computeVertexNormals();real.add(new THREE.Mesh(g,material));
-    }
-    real.add(props);
-    // Receive shadows on roads and cast from architectural geometry.
-    const enableCityShadows = (object: THREE.Object3D, cast = true) => object.traverse(o => {
-      if (o instanceof THREE.Mesh) { o.receiveShadow = true; o.castShadow = cast && o.material !== mat && o.material !== walkMat && o.material !== groundMat && o.material !== lineMat; }
-    });
-    enableCityShadows(real);
-    // Stream existing detailed GLBs; keep the OSM facade if a model fails to load.
-    const localNames:Record<string,string[]>={"berlin": ["brick-terrace-houses", "mansard-house", "turret-corner-house", "half-timbered-townhouse"], "paris": ["mansard-house", "turret-corner-house", "hill-town-houses", "bakery"], "londres": ["portland-stone-row", "brick-warehouse-row", "brick-terrace-houses"], "dubrovnik": ["greek-town-houses", "arcaded-palace", "hill-town-houses"], "bruxelles": ["mansard-house", "turret-corner-house", "bakery", "bell-gable-house"], "bruges": ["stepped-gable-house", "bell-gable-house", "half-timbered-townhouse"], "rotterdam": ["stepped-gable-house", "brick-warehouse-row"], "prague": ["pastel-burgher-houses", "archway-house"], "dublin": ["brick-terrace-houses", "painted-pub-fronts"], "vienne": ["grand-ring-facades", "mansard-house"], "athenes": ["greek-town-houses"], "norway": ["red-wooden-houses", "turf-roof-cabin"]};
-    const profiles:Record<string,string[]>={
-      londres:['portland-stone-row','brick-warehouse-row','brick-terrace-houses','mansard-house','turret-corner-house','bakery'],
-      berlin:['brick-terrace-houses','mansard-house','turret-corner-house','half-timbered-townhouse','grand-ring-facades','bakery'],
-      barcelone:['arcaded-square-range','arcade-house','archway-house','hill-town-houses','greek-town-houses','mansard-house','bakery'],
-      paris:['mansard-house','paris-house-a','paris-house-b','turret-corner-house','hill-town-houses','bakery'],
-      bruxelles:['mansard-house','turret-corner-house','bakery','bell-gable-house','grand-ring-facades'],
-      bruges:['stepped-gable-house','bell-gable-house','half-timbered-townhouse','bakery'],
-      lisbonne:['hill-town-houses','arcaded-square-range','mansard-house','bakery'],
-      tokyo:['tower-block','apartment-block-01','apartment-block-02','corner-block'],
-      new_york:['tower-block','apartment-block-01','apartment-block-02','corner-block'],
-      istanbul:['hill-town-houses','arcade-house','archway-house','bakery'],
-      marseille:['hill-town-houses','mansard-house','bakery','arcade-house'],
-      miami:['apartment-block-01','apartment-block-02','corner-block','bakery'],
-      san_francisco:['hill-town-houses','mansard-house','apartment-block-01','bakery'],
-      rotterdam:['stepped-gable-house','brick-warehouse-row','apartment-block-02','bakery'],
-      dubrovnik:['greek-town-houses','arcaded-palace','hill-town-houses','bakery']
-    };
-    const names=profiles[city.id]||localNames[city.id]||['apartment-block-01','apartment-block-02','corner-block','tower-block'];
-    const loader=new GLTFLoader();
-    const hash=(x:number,z:number)=>{const v=Math.sin(x*12.9898+z*78.233)*43758.5453;return v-Math.floor(v);};
-    void Promise.allSettled(names.map(n=>loader.loadAsync(`/assets/models/refresh/${n}.glb`))).then(results=>{
-      if(disposed)return;
-      const models=results.flatMap(r=>{if(r.status!=='fulfilled')return [];const src=r.value.scene;src.traverse(n=>{if(n instanceof THREE.Mesh)for(const m of Array.isArray(n.material)?n.material:[n.material]){if(m instanceof THREE.MeshStandardMaterial)for(const tex of [m.map,m.normalMap,m.roughnessMap,m.metalnessMap])if(tex&&!(tex instanceof THREE.CompressedTexture)){tex.generateMipmaps=true;tex.minFilter=THREE.LinearMipmapLinearFilter;tex.anisotropy=4;tex.needsUpdate=true;}}});src.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(src);const size=bounds.getSize(new THREE.Vector3());return Math.min(size.x,size.y,size.z)>.001?[{src,bounds,size}]:[];});
-      if(city.id==='barcelone')console.info('[BUZZ Barcelona] GLB chargés:',models.length,'emplacements:',modelSlots.length);
-      if(!models.length)return;
-      modelSlots.forEach(slot=>{
-        const candidates=models.flatMap(m=>[0,Math.PI/2].map(angle=>{const swap=angle!==0;const sx=slot.w/(swap?m.size.z:m.size.x),sz=slot.d/(swap?m.size.x:m.size.z),sy=slot.h/m.size.y;return {m,angle,sx,sy,sz,score:Math.max(sx,sy,sz)/Math.min(sx,sy,sz)};})).filter(c=>city.id==='barcelone' || c.score<2.1).sort((a,b)=>a.score-b.score);
-        if(!candidates.length)return;
-        const c=candidates[Math.floor(hash(slot.x,slot.z)*Math.min(4,candidates.length))];
-        const create=()=>{const obj=cloneNormalized(c.m.src,slot.h,0,true);obj.rotation.y=c.angle;
-          const box=new THREE.Box3().setFromObject(obj),size=box.getSize(new THREE.Vector3());
-          const fit=Math.min(slot.w/Math.max(.001,size.x),slot.d/Math.max(.001,size.z),1);
-          if(city.id==='barcelone'){obj.scale.set(slot.w*.70/Math.max(.001,size.x),1,slot.d*.70/Math.max(.001,size.z));obj.position.set(slot.x,0,slot.z);enableCityShadows(obj);return obj;}
-          obj.scale.multiplyScalar(fit);obj.position.set(slot.x,0,slot.z);enableCityShadows(obj);return obj;};
-        detailed.push({slot,create,active:false});
-      });
-    });
-    const treeKeys:ModelKey[]=city.id==='barcelone'?['palm_tree_1','birch_tree_1','pine_tree_1']:['birch_tree_1','pine_tree_1','pine_tree_3'];
-    const treePromises=[...treeKeys.map(k=>loadModelGltf(k)),loader.loadAsync('/assets/models/refresh/birch-tree.glb'),...(city.id==='barcelone'?[loader.loadAsync('/assets/models/refresh/olive-tree.glb')]:[])];
-    void Promise.allSettled(treePromises).then(results=>{if(disposed)return;const trees=results.flatMap(r=>r.status==='fulfilled'?[r.value.scene]:[]);if(!trees.length)return;
-      for(const slot of streetSlots){if(!slot.tree||nearest(slot.x,slot.z)<.85||realBoxes.some(b=>slot.x>b.minX-1&&slot.x<b.maxX+1&&slot.z>b.minZ-1&&slot.z<b.maxZ+1))continue;
-        const h=hash(slot.x,slot.z),obj=cloneNormalized(trees[Math.floor(h*trees.length)],4.5+h*3,.12,true);obj.position.x+=slot.x;obj.position.z+=slot.z;obj.rotation.y=h*6.283;props.add(obj);}
-    });
-    void loadModelGltf('streetlight').then(g=>{if(disposed)return;for(const slot of streetSlots){if(slot.tree||nearest(slot.x,slot.z)<.65||realBoxes.some(b=>slot.x>b.minX&&slot.x<b.maxX&&slot.z>b.minZ&&slot.z<b.maxZ))continue;const obj=cloneNormalized(g.scene,5,.12,false);obj.position.x+=slot.x;obj.position.z+=slot.z;props.add(obj);}}).catch(e=>console.warn('OSM streetlight',e));
-    const furniture:Record<string,[string,number][]>={londres:[['red-phone-box',2.4]],dublin:[['pub-flower-basket',0.65]],berlin:[['advertising-column',3]],vienne:[['advertising-column',3]],paris:[['advertising-column',3]],barcelone:[['terrace-fountain',1.2]]};
-    for(const [name,height] of furniture[city.id]||[]){
-      void loader.loadAsync(`/assets/models/refresh/${name}.glb`).then(g=>{
-        if(disposed)return;
-        streetSlots.filter(s=>!s.tree && nearest(s.x,s.z)>.85 && !realBoxes.some(b=>s.x>b.minX-1&&s.x<b.maxX+1&&s.z>b.minZ-1&&s.z<b.maxZ+1)).slice(0,12).forEach((slot,i)=>{
-          const obj=cloneNormalized(g.scene,height,.12,true);obj.position.x+=slot.x;obj.position.z+=slot.z;obj.rotation.y=i*Math.PI/2;props.add(obj);
-        });
-      }).catch(e=>console.warn('[BUZZ City] Furniture unavailable',name,e));
-    }
-    if(belgian){
-      const decorate=async(names:string[],height:number,kind:'tree'|'person'|'car')=>{
-        const results=await Promise.allSettled(names.map(n=>loader.loadAsync(`/assets/models/refresh/${n}.glb`)));
-        if(disposed)return;
-        const models=results.flatMap(r=>r.status==='fulfilled'?[r.value.scene]:[]);
-        if(!models.length)return;
-        const slots=streetSlots.filter(s=>s.tree && nearest(s.x,s.z)>.65 && !realBoxes.some(b=>s.x>b.minX&&s.x<b.maxX&&s.z>b.minZ&&s.z<b.maxZ));
-        slots.forEach((slot,i)=>{
-          if(kind==='tree' ? i%2!==0 : kind==='person' ? i%3!==1 : i%5!==2)return;
-          const obj=cloneNormalized(models[i%models.length],height*(kind==='tree'?(0.8+(i%5)*.12):1),.12,true);
-          obj.position.x+=slot.x;obj.position.z+=slot.z;obj.rotation.y=i*2.399;
-          if(kind==='car')return; // do not park on pedestrian sidewalks
-          props.add(obj);
-        });
+
+      // Compute clean road mesh with world-space asphalt UVs (~7m per tile)
+      for (let i = 0; i < vertices.length; i += 3) roadUVs.push(vertices[i] / 7, vertices[i + 2] / 7);
+      const roadGeo = new THREE.BufferGeometry();
+      roadGeo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+      roadGeo.setAttribute('uv', new THREE.Float32BufferAttribute(roadUVs, 2));
+      roadGeo.computeVertexNormals();
+      const roadMesh = new THREE.Mesh(roadGeo, roadMat);
+      roadMesh.receiveShadow = true;
+      real.add(roadMesh);
+
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), groundMat);
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -0.02;
+      ground.receiveShadow = true;
+      real.add(ground);
+
+      // Build extruded real OSM building parcels + store spatial hash grid for fast collision
+      const walls: number[] = [];
+      const roofs: number[] = [];
+      const wallUV: number[] = [];
+      const shopPositions: number[] = [];
+      const shopUV: number[] = [];
+      const relief = new THREE.Group();
+      relief.name = 'osm-relief';
+      real.add(relief);
+      const detailSlots: Array<{ x: number; z: number; y: number; angle: number; w: number; depth: number; height: number; type: number }> = [];
+      const modelSlots: Array<{ x: number; z: number; w: number; d: number; h: number; angle?: number; fallback: THREE.Group }> = [];
+
+      const inside = (x: number, z: number, pts: number[][]) => {
+        let hit = false;
+        for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+          const a = pts[i], b = pts[j];
+          if ((a[1] > z) !== (b[1] > z) && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) hit = !hit;
+        }
+        return hit;
       };
-      void decorate(['oak-tree','birch-tree','autumn-maple'],7,'tree');
-      void decorate(['man-in-hoodie','man-with-backpack','older-man-in-cardigan','man-in-polo-shirt'],1.75,'person');
+
+      const hash = (x: number, z: number) => {
+        const v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
+        return v - Math.floor(v);
+      };
+
+      for (const [buildingIndex,raw] of (data.buildings as number[][][]).entries()) {
+        const pts = raw.filter((p) => p.length >= 2 && Number.isFinite(p[0]) && Number.isFinite(p[1]));
+        if (pts.length > 3 && pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1]) pts.pop();
+        if (pts.length < 3) continue;
+        const minX = Math.min(...pts.map((p) => p[0]));
+        const maxX = Math.max(...pts.map((p) => p[0]));
+        const minZ = Math.min(...pts.map((p) => p[1]));
+        const maxZ = Math.max(...pts.map((p) => p[1]));
+        if (maxX - minX < 1.2 || maxZ - minZ < 1.2) continue;
+
+        const info=data.buildingInfo?.[buildingIndex];
+        const measured=Number(String(info?.height??'').replace(/\s*m$/,'').replace(',','.'));
+        const levels=Number(info?.['building:levels']);
+        const baseH=measured>0 && measured<1000 ? measured : levels>0 && levels<=180 ? levels*3.2 :
+          featuredId === 'barcelone' ? 11 + hash(minX, minZ) * 14 : 9 + hash(minX, minZ) * 16;
+        const contour = pts.map((p) => new THREE.Vector2(p[0], p[1]));
+        const triangles = THREE.ShapeUtils.triangulateShape(contour, []);
+        if (!triangles.length) continue;
+
+        const ws = walls.length, rs = roofs.length, us = wallUV.length;
+        const detailStart = detailSlots.length;
+        for (const tri of triangles) {
+          for (const i of tri) {
+            const p = pts[i];
+            roofs.push(p[0], baseH, p[1]);
+          }
+        }
+        const variant = Math.abs(Math.floor(minX * 13 + minZ * 17)) % tileCount;
+        const u0 = (variant * tileW + 2) / atlas.width;
+        const u1 = ((variant + 1) * tileW - 2) / atlas.width;
+        const floors = Math.max(2, Math.round(baseH / 3.4));
+        for (let i = 0; i < pts.length; i++) {
+          const [a, b] = pts[i];
+          const [c, d] = pts[(i + 1) % pts.length];
+          const segLen = Math.hypot(c - a, d - b);
+          const n = Math.max(1, Math.round(segLen / 8.5));
+          for (let j = 0; j < n; j++) {
+            for (let f = 0; f < floors; f++) {
+              const x0 = a + ((c - a) * j) / n, z0 = b + ((d - b) * j) / n;
+              const x1 = a + ((c - a) * (j + 1)) / n, z1 = b + ((d - b) * (j + 1)) / n;
+              const y0 = (baseH * f) / floors, y1 = (baseH * (f + 1)) / floors;
+              walls.push(x0, y0, z0, x1, y0, z1, x0, y1, z0, x0, y1, z0, x1, y0, z1, x1, y1, z1);
+              wallUV.push(u0, 0, u1, 0, u0, 1, u0, 1, u1, 0, u1, 1);
+
+              const length = Math.hypot(x1 - x0, z1 - z0);
+              const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5;
+              if (length > 2.4 && Math.hypot(mx, mz) < 520 && nearest(mx, mz) > 0.35) {
+                let nx = -(z1 - z0) / length, nz = (x1 - x0) / length;
+                if (inside(mx + nx * 0.15, mz + nz * 0.15, pts)) { nx = -nx; nz = -nz; }
+                const angle = Math.atan2(-(z1 - z0), x1 - x0);
+                // Vary storefronts naturally: only ~34% of street-facing ground floors host shops/cafés!
+                const bldHash = hash(minX * 1.37, minZ * 2.13);
+                if (f === 0 && nearest(mx, mz) < 15 && bldHash < 0.34) {
+                  const ax = x0 + nx * 0.04, az = z0 + nz * 0.04;
+                  const bx = x1 + nx * 0.04, bz = z1 + nz * 0.04;
+                  shopPositions.push(ax, y0, az, bx, y0, bz, ax, y1, az, ax, y1, az, bx, y0, bz, bx, y1, bz);
+                  shopUV.push(u0, 0, u1, 0, u0, 1, u0, 1, u1, 0, u1, 1);
+                }
+                if (detailSlots.length < (isMobileDevice ? 4500 : 11000)) {
+                  detailSlots.push({ x: mx + nx * 0.1, z: mz + nz * 0.1, y: y1 - 0.1, angle, w: length, depth: 0.2, height: 0.18, type: 0 });
+                  if (f > 0 && bldHash > 0.28 && ['barcelone', 'paris', 'bruxelles', 'lisbonne', 'londres', 'berlin'].includes(city.id) && nearest(mx, mz) > 1.0) {
+                    detailSlots.push({ x: mx + nx * 0.26, z: mz + nz * 0.26, y: y0 + 0.38, angle, w: length * 0.42, depth: 0.46, height: 0.13, type: 0 });
+                    detailSlots.push({ x: mx + nx * 0.46, z: mz + nz * 0.46, y: y0 + 0.85, angle, w: length * 0.42, depth: 0.06, height: 0.08, type: 1 });
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // Fit real GLB architectural buildings onto generous parcel footprints (safe inside roadbed!)
+        const cx = (minX + maxX) * 0.5, cz = (minZ + maxZ) * 0.5;
+        const w = (maxX - minX) * 0.9, d = (maxZ - minZ) * 0.9;
+        let canFit = false;
+        let fitX = cx, fitZ = cz, fitW = w, fitD = d, rotAngle = 0;
+
+        const strictFit = w >= 4.5 && d >= 4.5 && w / d > 0.24 && w / d < 4.2 &&
+          [-0.4, 0, 0.4].every((a) => [-0.4, 0, 0.4].every((b) => inside(cx + a * w, cz + b * d, pts) && nearest(cx + a * w, cz + b * d) > 0.25));
+        if (strictFit) {
+          canFit = true;
+        } else if (w >= 5 && d >= 5 && pts.length >= 4) {
+          let sx = 0, sz = 0;
+          for (const p of pts) { sx += p[0]; sz += p[1]; }
+          const pcx = sx / pts.length, pcz = sz / pts.length;
+          let longest = 0, ex = 1, ez = 0;
+          for (let i = 0; i < pts.length; i++) {
+            const [a, b] = pts[i], [c, e] = pts[(i + 1) % pts.length];
+            const l = Math.hypot(c - a, e - b);
+            if (l > longest) { longest = l; ex = (c - a) / l; ez = (e - b) / l; }
+          }
+          if (inside(pcx, pcz, pts) && nearest(pcx, pcz) > 1.6) {
+            let loU = Infinity, hiU = -Infinity, loV = Infinity, hiV = -Infinity;
+            for (const p of pts) {
+              const u = (p[0] - pcx) * ex + (p[1] - pcz) * ez;
+              const v = -(p[0] - pcx) * ez + (p[1] - pcz) * ex;
+              if (u < loU) loU = u; if (u > hiU) hiU = u;
+              if (v < loV) loV = v; if (v > hiV) hiV = v;
+            }
+            const spanU = Math.min(34, (hiU - loU) * 0.72);
+            const spanV = Math.min(26, (hiV - loV) * 0.72);
+            const cornersClear =
+              spanU >= 5.5 &&
+              spanV >= 5 &&
+              [-0.45, 0.45].every((su) =>
+                [-0.45, 0.45].every((sv) => {
+                  const qx = pcx + ex * spanU * su - ez * spanV * sv;
+                  const qz = pcz + ez * spanU * su + ex * spanV * sv;
+                  return inside(qx, qz, pts) && nearest(qx, qz) > 0.65;
+                }),
+              );
+            if (cornersClear) {
+              canFit = true;
+              fitX = pcx; fitZ = pcz; fitW = spanU; fitD = spanV;
+              rotAngle = Math.atan2(-ez, ex);
+            }
+          }
+        }
+
+        if (canFit) {
+          detailSlots.splice(detailStart);
+          const fallback = new THREE.Group();
+          for (const [positions, material, uvs] of [[walls.splice(ws), facade, wallUV.splice(us)], [roofs.splice(rs), roof, []]] as Array<[number[], THREE.Material, number[]]>) {
+            const g = new THREE.BufferGeometry();
+            g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+            if (uvs.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+            g.computeVertexNormals();
+            fallback.add(new THREE.Mesh(g, material));
+          }
+          real.add(fallback);
+          modelSlots.push({ x: fitX, z: fitZ, w: fitW, d: fitD, h: baseH, angle: rotAngle, fallback });
+        }
+
+        // Register real polygon box in spatial grid
+        registerBox({ minX, maxX, minZ, maxZ, footprint: pts });
+      }
+
+      if (shopPositions.length) {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(shopPositions, 3));
+        g.setAttribute('uv', new THREE.Float32BufferAttribute(shopUV, 2));
+        g.computeVertexNormals();
+        real.add(new THREE.Mesh(g, shopMat));
+      }
+      const detailGeo = new THREE.BoxGeometry(1, 1, 1);
+      const detailMaterials = [
+        new THREE.MeshStandardMaterial({ color: 0xc2b59f, roughness: 0.86 }),
+        new THREE.MeshStandardMaterial({ color: 0x262b30, roughness: 0.55, metalness: 0.45 }),
+      ];
+      const dummy = new THREE.Object3D();
+      detailMaterials.forEach((material, type) => {
+        const items = detailSlots.filter((s) => s.type === type);
+        if (!items.length) { material.dispose(); return; }
+        const mesh = new THREE.InstancedMesh(detailGeo, material, items.length);
+        items.forEach((s, i) => {
+          dummy.position.set(s.x, s.y, s.z);
+          dummy.rotation.set(0, s.angle, 0);
+          dummy.scale.set(s.w, s.height, s.depth);
+          dummy.updateMatrix();
+          mesh.setMatrixAt(i, dummy.matrix);
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.computeBoundingSphere();
+        relief.add(mesh);
+      });
+
+      for (const [positions, material] of [[walls, facade], [roofs, roof]] as Array<[number[], THREE.Material]>) {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        if (material === facade) g.setAttribute('uv', new THREE.Float32BufferAttribute(wallUV, 2));
+        g.computeVertexNormals();
+        real.add(new THREE.Mesh(g, material));
+      }
+      if (walks.length) {
+        const wg = new THREE.BufferGeometry();
+        wg.setAttribute('position', new THREE.Float32BufferAttribute(walks, 3));
+        const wuv: number[] = [];
+        for (let i = 0; i < walks.length; i += 3) wuv.push(walks[i] / 2.2, walks[i + 2] / 2.2);
+        wg.setAttribute('uv', new THREE.Float32BufferAttribute(wuv, 2));
+        wg.computeVertexNormals();
+        real.add(new THREE.Mesh(wg, walkMat));
+      }
+      if (curbs.length) {
+        const cg = new THREE.BufferGeometry();
+        cg.setAttribute('position', new THREE.Float32BufferAttribute(curbs, 3));
+        const cuv: number[] = [];
+        for (let i = 0; i < curbs.length; i += 3) cuv.push((curbs[i] + curbs[i + 2]) / 4, curbs[i + 1] * 2);
+        cg.setAttribute('uv', new THREE.Float32BufferAttribute(cuv, 2));
+        cg.computeVertexNormals();
+        real.add(new THREE.Mesh(cg, curbMat));
+      }
+      if (markings.length) {
+        const mg = new THREE.BufferGeometry();
+        mg.setAttribute('position', new THREE.Float32BufferAttribute(markings, 3));
+        mg.computeVertexNormals();
+        real.add(new THREE.Mesh(mg, lineMat));
+      }
+      real.add(props);
+
+      // Pick the widest, clearest boulevard near the center for spawn!
+      let bestScore = Infinity;
+      for (const seg of segments) {
+        const dx = seg.bx - seg.ax, dz = seg.bz - seg.az, len = Math.hypot(dx, dz);
+        if (len < 22 || seg.w < 8) continue;
+        const x = (seg.ax + seg.bx) * 0.5, z = (seg.az + seg.bz) * 0.5;
+        const centerDistance = Math.hypot(x,z);
+        if (centerDistance - seg.w*8 - 160 >= bestScore) continue;
+        let nearby = 0;
+        for (const slot of modelSlots) {
+          const ox=slot.x-x, oz=slot.z-z;
+          const forward=(ox*dx+oz*dz)/len;
+          const lateral=Math.abs(ox*dz-oz*dx)/len;
+          if (forward>5 && forward<82 && lateral<36 && ++nearby===5) break;
+        }
+        const distScore = centerDistance - seg.w*8 - nearby*32;
+        if (distScore >= bestScore) continue;
+        const clear = [-10, -5, 0, 5, 10].every((d) => !hitsAnyBuilding(x + (dx / len) * d, z + (dz / len) * d, 1.5));
+        if (clear) { bestScore = distScore; const dir=seg.direction??1; osmSpawn = { x, z, heading: Math.atan2(dx*dir,dz*dir) }; }
+      }
+      if (!osmSpawn) {
+        for (const seg of segments) {
+          const dx = seg.bx - seg.ax, dz = seg.bz - seg.az, len = Math.hypot(dx, dz);
+          if (len < 14 || seg.w < 6) continue;
+          const x = (seg.ax + seg.bx) * 0.5, z = (seg.az + seg.bz) * 0.5;
+          if (!hitsAnyBuilding(x, z, 1.2)) { const dir=seg.direction??1; osmSpawn = { x, z, heading: Math.atan2(dx*dir,dz*dir) }; break; }
+        }
+      }
+      if (!osmSpawn) throw Error('No safe OSM spawn');
+      landmarkPos.set(osmSpawn.x, 0, osmSpawn.z);
+
+      // Sort BOTH building modelSlots and sidewalk streetSlots by distance from spawn
+      // so the starting neighborhood is 100% dense and rich BEFORE the race begins!
+      modelSlots.sort((a, b) => Math.hypot(a.x - osmSpawn!.x, a.z - osmSpawn!.z) - Math.hypot(b.x - osmSpawn!.x, b.z - osmSpawn!.z));
+      streetSlots.sort((a, b) => Math.hypot(a.x - osmSpawn!.x, a.z - osmSpawn!.z) - Math.hypot(b.x - osmSpawn!.x, b.z - osmSpawn!.z));
+
+      loadingProgress = 42;
+      loadingLabel = 'Chargement des bâtiments et monuments historiques…';
+
+      // Wait for PBR textures so roads/sidewalks/facades look crisp from frame 1
+      // Allow model fetches to overlap texture decoding.
+      if (disposed) return;
+
+      // Load REAL lightweight GLB buildings (330KB–1.4MB) for ALL 15 OSM cities — zero heavy 5–8MB core stalls!
+      const localNames: Record<string, string[]> = {
+        paris: ['paris-house-a', 'paris-house-b', 'mansard-house', 'turret-corner-house', 'bakery', 'arcaded-palace', 'hill-town-houses'],
+        bruxelles: ['mansard-house', 'bell-gable-house', 'stepped-gable-house', 'turret-corner-house', 'bakery', 'grand-ring-facades'],
+        bruges: ['stepped-gable-house', 'bell-gable-house', 'half-timbered-townhouse', 'brick-terrace-houses', 'bakery'],
+        dubrovnik: ['dubrovnik-house-a', 'dubrovnik-house-b', 'greek-town-houses', 'arcaded-palace', 'hill-town-houses'],
+        marseille: ['hill-town-houses', 'greek-town-houses', 'arcaded-square-range', 'arcade-house', 'pastel-burgher-houses', 'bakery'],
+        lisbonne: ['hill-town-houses', 'pastel-burgher-houses', 'arcade-house', 'archway-house', 'bakery', 'red-wooden-houses'],
+        istanbul: ['red-wooden-houses', 'arcaded-palace', 'greek-town-houses', 'hill-town-houses', 'archway-house', 'bakery'],
+        rotterdam: ['stepped-gable-house', 'brick-warehouse-row', 'brick-terrace-houses', 'pastel-burgher-houses', 'portland-stone-row'],
+        miami: ['pastel-burgher-houses', 'arcade-house', 'portland-stone-row', 'apartment-block-01', 'painted-pub-fronts'],
+        san_francisco: ['pastel-burgher-houses', 'brick-terrace-houses', 'mansard-house', 'painted-pub-fronts', 'apartment-block-01'],
+        new_york: ['brick-terrace-houses', 'brick-warehouse-row', 'portland-stone-row', 'apartment-block-01', 'apartment-block-02'],
+        tokyo: ['apartment-block-01', 'apartment-block-02', 'tower-block', 'corner-block'],
+      };
+      const allBuildingNames = featuredProfile
+        ? featuredProfile.buildings
+        : localNames[city.id] || ['brick-terrace-houses', 'mansard-house', 'portland-stone-row', 'turret-corner-house', 'apartment-block-01', 'bakery'];
+      // Resolve the local selection before assigning any parcels.
+      const coreBuildingNames = [...new Set(allBuildingNames)].slice(0, isMobileDevice ? 5 : 10);
+
+      const coreTreeFiles = featuredProfile
+        ? featuredProfile.trees
+        : city.id === 'barcelone' ? ['olive-tree', 'birch-tree'] : ['birch-tree'];
+      const treeKeys: ModelKey[] = city.id === 'barcelone' ? ['palm_tree_1', 'birch_tree_1'] : ['birch_tree_1', 'pine_tree_1'];
+
+      const local = (folder:string, file:string) =>
+        loadRefreshGlb('BUZZ-GLB-FINAL/' + folder + '/' + file, maxAniso);
+      const [coreBuildingScenes, treeScenesA, treeScenesB, streetLightGltf, athleteGltf] = await Promise.all([
+        Promise.all(coreBuildingNames.map((n) => loadRefreshGlb(n, maxAniso, 10000))),
+        Promise.all(coreTreeFiles.map((f) => loadRefreshGlb(f, maxAniso, 10000))),
+        Promise.allSettled(treeKeys.map((k) => loadModelGltf(k))),
+        loadModelGltf('streetlight').catch(() => null),
+        loadModelGltf('athlete').catch(() => null),
+
+      ]);
+      if (disposed) return;
+
+      await pbrReadyPromise;
+      if (disposed) return;
+      loadingProgress = 72;
+      loadingLabel = 'Placement des bâtiments, parcs, terrasses et circulation…';
+
+      // Build usable GLB building model list
+      type LoadedModel = { src: THREE.Object3D; size: THREE.Vector3 };
+      const models: LoadedModel[] = [];
+      for (const src of coreBuildingScenes) {
+        if (!src) continue;
+        const size = new THREE.Box3().setFromObject(src).getSize(new THREE.Vector3());
+        if (Math.min(size.x, size.y, size.z) > 0.001) models.push({ src, size });
+      }
+      if (!models.length) console.warn('Aucun bâtiment GLB disponible', city.id);
+
+      // Reserve slots for Hero District Monument + Secondary Monuments + Grand Market Hall, then attach non-blocking!
+      const usedLandmarkSlots = new Set<number>();
+      let heroLandmarkIdx = -1;
+      if (featuredProfile) {
+        let bestRank = -Infinity;
+        for (let i = 0; i < Math.min(modelSlots.length, 260); i++) {
+          const sl = modelSlots[i];
+          const d = Math.hypot(sl.x - osmSpawn.x, sl.z - osmSpawn.z);
+          if (d < 42 || d > 210) continue;
+          const rank = Math.min(sl.w, sl.d) * 2.2 - Math.abs(d - 95) * 0.25;
+          if (rank > bestRank) { bestRank = rank; heroLandmarkIdx = i; }
+        }
+        if (heroLandmarkIdx >= 0) {
+          usedLandmarkSlots.add(heroLandmarkIdx);
+          const sl = modelSlots[heroLandmarkIdx];
+          landmarkPos.set(sl.x, 0, sl.z);
+          void loadRefreshGlb(featuredProfile.districtLandmark, maxAniso, 20000).then((landmarkScene) => {
+            if (disposed || !landmarkScene) return;
+            const mon = fitGlbToSlot(landmarkScene, 24, sl.w * 0.90, sl.d * 0.90, sl.angle ?? 0, 0, 0, true);
+            mon.position.set(sl.x, 0, sl.z);
+            sl.fallback.visible = false;
+            enableCityShadows(mon, true);
+            props.add(mon);
+          }).catch(() => {});
+        }
+        // Secondary historic monuments
+        featuredProfile.secondaryLandmarks.forEach((lm, idx) => {
+          let chosenIdx = -1;
+          const targetDist = 55 + idx * 42;
+          let bestDiff = Infinity;
+          for (let i = 0; i < Math.min(modelSlots.length, 420); i++) {
+            if (usedLandmarkSlots.has(i)) continue;
+            const sl = modelSlots[i];
+            if (Math.min(sl.w, sl.d) < 6.5) continue;
+            const d = Math.hypot(sl.x - osmSpawn!.x, sl.z - osmSpawn!.z);
+            const diff = Math.abs(d - targetDist);
+            if (diff < bestDiff) { bestDiff = diff; chosenIdx = i; }
+          }
+          if (chosenIdx >= 0) {
+            usedLandmarkSlots.add(chosenIdx);
+            const sl = modelSlots[chosenIdx];
+            void loadRefreshGlb(lm.file, maxAniso, 16000).then((src) => {
+              if (disposed || !src) return;
+              const mon = fitGlbToSlot(src, lm.height, sl.w * 0.90, sl.d * 0.90, sl.angle ?? 0, 0, 0, true);
+              mon.position.set(sl.x, 0, sl.z);
+              sl.fallback.visible = false;
+              enableCityShadows(mon, true);
+              props.add(mon);
+            }).catch(() => {});
+          }
+        });
+      }
+      // Grand department store / market hall near spawn (real market-hall.glb!)
+      {
+        let marketIdx = -1;
+        let bestDiff = Infinity;
+        for (let i = 0; i < Math.min(modelSlots.length, 240); i++) {
+          if (usedLandmarkSlots.has(i)) continue;
+          const sl = modelSlots[i];
+          if (Math.min(sl.w, sl.d) < 8) continue;
+          const d = Math.hypot(sl.x - osmSpawn.x, sl.z - osmSpawn.z);
+          const diff = Math.abs(d - 68);
+          if (diff < bestDiff) { bestDiff = diff; marketIdx = i; }
+        }
+        if (marketIdx >= 0) {
+          usedLandmarkSlots.add(marketIdx);
+          const sl = modelSlots[marketIdx];
+          void loadRefreshGlb('market-hall', maxAniso, 16000).then((src) => {
+            if (disposed || !src) return;
+            const mon = fitGlbToSlot(src, 14, sl.w * 0.92, sl.d * 0.92, sl.angle ?? 0, 0, 0, true);
+            mon.position.set(sl.x, 0, sl.z);
+            sl.fallback.visible = false;
+            enableCityShadows(mon, true);
+            props.add(mon);
+          }).catch(() => {});
+        }
+        // Secondary historic monuments for non-featured cities too (real GLB landmarks!)
+        if (!featuredProfile) {
+          const nonFeatLandmarks: Record<string, Array<{ file: string; height: number }>> = {
+            paris: [{ file: 'opera-style-hall', height: 21 }, { file: 'town-hall', height: 19 }],
+            bruxelles: [{ file: 'gothic-town-hall-with-clock-tower', height: 28 }, { file: 'town-hall', height: 19 }],
+            bruges: [{ file: 'gothic-clock-tower', height: 28 }, { file: 'gothic-riverside-palace', height: 20 }],
+            dubrovnik: [{ file: 'medieval-castle', height: 22 }, { file: 'arcaded-palace', height: 19 }],
+            lisbonne: [{ file: 'town-hall', height: 19 }, { file: 'arcaded-palace', height: 18 }],
+            marseille: [{ file: 'opera-style-hall', height: 20 }, { file: 'town-hall', height: 18 }],
+            rotterdam: [{ file: 'town-hall', height: 19 }, { file: 'gothic-clock-tower', height: 24 }],
+            istanbul: [{ file: 'domed-fountain', height: 10 }, { file: 'arcaded-palace', height: 20 }],
+          };
+          (nonFeatLandmarks[city.id] || [{ file: 'town-hall', height: 19 }]).forEach((lm, idx) => {
+            let chosenIdx = -1;
+            const targetDist = 62 + idx * 48;
+            let bestDiff = Infinity;
+            for (let i = 0; i < Math.min(modelSlots.length, 320); i++) {
+              if (usedLandmarkSlots.has(i)) continue;
+              const sl = modelSlots[i];
+              if (Math.min(sl.w, sl.d) < 7) continue;
+              const d = Math.hypot(sl.x - osmSpawn!.x, sl.z - osmSpawn!.z);
+              const diff = Math.abs(d - targetDist);
+              if (diff < bestDiff) { bestDiff = diff; chosenIdx = i; }
+            }
+            if (chosenIdx >= 0) {
+              usedLandmarkSlots.add(chosenIdx);
+              const sl = modelSlots[chosenIdx];
+              void loadRefreshGlb(lm.file, maxAniso, 16000).then((src) => {
+                if (disposed || !src) return;
+                const mon = fitGlbToSlot(src, lm.height, sl.w * 0.90, sl.d * 0.90, sl.angle ?? 0, 0, 0, true);
+                mon.position.set(sl.x, 0, sl.z);
+                sl.fallback.visible = false;
+                enableCityShadows(mon, true);
+                props.add(mon);
+              }).catch(() => {});
+            }
+          });
+        }
+      }
+
+      // --- 3) WIRE REAL GLB BUILDING REPLACEMENTS & PRE-INSTANTIATE ALL NEARBY BUILDINGS ---
+      if (models.length) {
+        const capSlots = isMobileDevice ? 320 : 640;
+        const assigned: {x:number; z:number; model:LoadedModel}[] = [];
+        for (let i = 0; i < Math.min(modelSlots.length, capSlots); i++) {
+          if (usedLandmarkSlots.has(i)) continue;
+          const slot = modelSlots[i];
+          const candidates = models
+            .flatMap((m) =>
+              [0, Math.PI / 2].map((angle) => {
+                const swap = angle !== 0;
+                const sx = slot.w / (swap ? m.size.z : m.size.x);
+                const sz = slot.d / (swap ? m.size.x : m.size.z);
+                const sy = slot.h / m.size.y;
+                return { m, angle, score: Math.max(sx, sy, sz) / Math.max(0.01, Math.min(sx, sy, sz)) };
+              }),
+            )
+            .sort((a, b) => a.score - b.score);
+          const neighbors = new Set(assigned.filter(p => Math.hypot(p.x-slot.x,p.z-slot.z)<32).map(p=>p.model));
+          const eligible = candidates.filter(c=>c.score <= candidates[0].score*1.6 && !neighbors.has(c.m));
+          const pick = eligible.length ? eligible[Math.floor(hash(slot.x,slot.z)*Math.min(3,eligible.length))] : candidates[0];
+          assigned.push({x:slot.x,z:slot.z,model:pick.m});
+          const create = () => {
+            const obj = fitGlbToSlot(pick.m.src, slot.h, slot.w * 0.96, slot.d * 0.96, slot.angle ?? 0, pick.angle, 0, false);
+            obj.name = "regional-building";
+            obj.position.set(slot.x, 0, slot.z);
+            enableCityShadows(obj, false);
+            return obj;
+          };
+          detailed.push({ slot, create, active: false });
+        }
+        // Fast boot: synchronously build ONLY the immediate starting block (distant buildings stream in via 4-tier LOD!)
+        const preloadRadius = isMobileDevice ? 85 : 115;
+        for (const entry of detailed) {
+          const d = Math.hypot(entry.slot.x - osmSpawn.x, entry.slot.z - osmSpawn.z);
+          if (d <= preloadRadius) {
+            entry.active = true;
+            entry.tier = d < 60 ? 0 : 1;
+            entry.obj = entry.create();
+            enableCityShadows(entry.obj, entry.tier === 0 && !isSoftwareGl);
+            entry.slot.fallback.visible = false;
+            props.add(entry.obj);
+          } else {
+            entry.tier = d < 350 ? 2 : 3;
+            entry.slot.fallback.visible = d < 650;
+          }
+        }
+      }
+
+      // --- 4) DENSE TREES, GREENERY & STREETLIGHTS (guaranteed visible right from the start line!) ---
+      const trees: THREE.Object3D[] = [
+        ...treeScenesA.filter((t): t is THREE.Object3D => Boolean(t)),
+        ...treeScenesB.flatMap((r) => (r.status === 'fulfilled' ? [r.value.scene] : [])),
+      ];
+      const usableSlots = streetSlots.filter((s) => nearest(s.x, s.z) > 0.35 && !hitsAnyBuilding(s.x, s.z, 0.22));
+      if (trees.length) {
+        const treeCap = isMobileDevice ? 95 : 185;
+        usableSlots.filter((_,i)=>i%5!==0)
+          .filter((s) => s.tree)
+          .slice(0, treeCap)
+          .forEach((slot, i) => {
+            const h = hash(slot.x, slot.z);
+            const obj = cloneNormalized(trees[i % trees.length], 4.8 + h * 3.4, 0.14, false);
+            obj.position.set(slot.x, 0, slot.z);
+            obj.rotation.y = h * Math.PI * 2;
+            streetProps.push(obj); props.add(obj);
+          });
+      }
+      if (streetLightGltf) {
+        const lampCap = isMobileDevice ? 55 : 105;
+        usableSlots.filter((s,i)=>!s.tree && i%5>1)
+          .slice(0, lampCap)
+          .forEach((slot) => {
+            const obj = cloneNormalized(streetLightGltf.scene, 5.2, 0.14, false);
+            obj.position.set(slot.x, 0, slot.z);
+            obj.rotation.y = Math.atan2(slot.nx, slot.nz);
+            streetProps.push(obj); props.add(obj);
+          });
+      }
+
+      // Load extra vegetation (ferns, grass tufts) & iconic furniture (fountains, red phone box, columns)
+      if (featuredProfile) {
+        void Promise.all(featuredProfile.vegetationProps.map((v) => loadRefreshGlb(v.file, maxAniso, 10000).then((s) => ({ v, s })))).then((list) => {
+          if (disposed) return;
+          for (const { v, s } of list) {
+            if (!s) continue;
+            usableSlots
+              .filter((sl) => sl.tree)
+              .slice(0, isMobileDevice ? 30 : 60)
+              .forEach((sl, i) => {
+                const ox = (hash(sl.x + i, sl.z) - 0.5) * 1.1;
+                const oz = (hash(sl.z, sl.x + i) - 0.5) * 1.1;
+                const obj = cloneNormalized(s, v.height * (0.85 + hash(i, sl.x) * 0.35), 0.14, false);
+                obj.position.set(sl.x + ox, 0, sl.z + oz);
+                obj.rotation.y = i * 1.7;
+                streetProps.push(obj); props.add(obj);
+              });
+          }
+        }).catch(() => {});
+        void Promise.all(featuredProfile.furniture.map((it) => loadRefreshGlb(it.file, maxAniso, 10000).then((s) => ({ it, s })))).then((list) => {
+          if (disposed) return;
+          const furnSpots = usableSlots.filter((sl,i) => !sl.tree && i%5===1);
+          list.forEach(({ it, s }, li) => {
+            if (!s) return;
+            for (let i = 0; i < it.count; i++) {
+              const sl = furnSpots[(li * 5 + i * 7) % Math.max(1, furnSpots.length)];
+              if (!sl) break;
+              const obj = cloneNormalized(s, it.height, 0.14, false);
+              obj.position.set(sl.x, 0, sl.z);
+              obj.rotation.y = Math.atan2(sl.nx, sl.nz);
+              streetProps.push(obj); props.add(obj);
+            }
+          });
+        }).catch(() => {});
+      }
+
+      loadingProgress = 86;
+      loadingLabel = 'Animation des piétons, terrasses et circulation…';
+
+      // --- 5) LIVING EUROPEAN CITY LAYER (crosswalks, traffic lights, benches, bins, café terraces, cars, buses, cyclists, humans, pets) ---
+      const driveSide = (featuredProfile?.driveLeft || city.id==="tokyo") ? -1 : 1; // Londres = LEFT (-1), Barcelone/Berlin = RIGHT (+1)
+
+      // 5a) Zebra crosswalks & working traffic lights
+      type Junction = { x: number; z: number; segs: Segment[] };
+      const jMap = new Map<string, Junction>();
+      for (const seg of segments) {
+        for (const [x, z] of [[seg.ax, seg.az], [seg.bx, seg.bz]] as const) {
+          const jk = `${Math.round(x / 6)},${Math.round(z / 6)}`;
+          let j = jMap.get(jk);
+          if (!j) { j = { x, z, segs: [] }; jMap.set(jk, j); }
+          j.segs.push(seg);
+        }
+      }
+      const junctions = Array.from(jMap.values())
+        .filter((j) => j.segs.length >= 3)
+        .sort((a, b) => Math.hypot(a.x - osmSpawn!.x, a.z - osmSpawn!.z) - Math.hypot(b.x - osmSpawn!.x, b.z - osmSpawn!.z));
+
+      const controls = (data.controls??[]) as [number,number,string,number][];
+      const signals=controls.filter(c=>c[2]==='traffic_signals');
+      const crossings=controls.filter(c=>c[2]==='crossing');
+      const zebraPos: number[] = [];
+      for (const j of junctions.slice(0, isMobileDevice ? 45 : 90)) {
+        for (const seg of j.segs.slice(0, 2)) {
+          const dx = seg.bx - seg.ax, dz = seg.bz - seg.az, l = Math.hypot(dx, dz);
+          if (l < 8) continue;
+          const dir = Math.hypot(seg.ax - j.x, seg.az - j.z) < 6 ? 1 : -1;
+          const ux = (dx / l) * dir, uz = (dz / l) * dir;
+          const nx = -uz, nz = ux;
+          const cx0 = j.x + ux * (seg.w * 0.55 + 1.6), cz0 = j.z + uz * (seg.w * 0.55 + 1.6);
+          if(data.osmSource && !crossings.some(c=>Math.hypot(c[0]-cx0,c[1]-cz0)<5)) continue;
+          const stripes = Math.max(3, Math.floor(seg.w / 1.1));
+          for (let s = 0; s < stripes; s++) {
+            const off = -seg.w * 0.42 + (s / Math.max(1, stripes - 1)) * seg.w * 0.84;
+            const px = cx0 + nx * off, pz = cz0 + nz * off;
+            zebraPos.push(
+              px - ux * 1.1 - nx * 0.22, 0.062, pz - uz * 1.1 - nz * 0.22,
+              px + ux * 1.1 - nx * 0.22, 0.062, pz + uz * 1.1 - nz * 0.22,
+              px - ux * 1.1 + nx * 0.22, 0.062, pz - uz * 1.1 + nz * 0.22,
+              px - ux * 1.1 + nx * 0.22, 0.062, pz - uz * 1.1 + nz * 0.22,
+              px + ux * 1.1 - nx * 0.22, 0.062, pz + uz * 1.1 - nz * 0.22,
+              px + ux * 1.1 + nx * 0.22, 0.062, pz + uz * 1.1 + nz * 0.22,
+            );
+          }
+        }
+      }
+      if (zebraPos.length) {
+        const zg = new THREE.BufferGeometry();
+        zg.setAttribute('position', new THREE.Float32BufferAttribute(zebraPos, 3));
+        zg.computeVertexNormals();
+        const zMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, side: THREE.DoubleSide });
+        liveDisposables.push(zg, zMat);
+        props.add(new THREE.Mesh(zg, zMat));
+      }
+
+      const poleMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.55, metalness: 0.65 });
+      const headMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.65 });
+      const tlRedMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
+      const tlAmberMat = new THREE.MeshBasicMaterial({ color: 0xffb703 });
+      const tlGreenMat = new THREE.MeshBasicMaterial({ color: 0x10b981 });
+      const tlOffMat = new THREE.MeshBasicMaterial({ color: 0x262626 });
+      const poleGeo = new THREE.CylinderGeometry(0.08, 0.1, 4.4, 6);
+      const boxGeo = new THREE.BoxGeometry(0.32, 0.85, 0.28);
+      const bulbGeo = new THREE.SphereGeometry(0.09, 6, 6);
+      liveDisposables.push(poleMat, headMat, tlRedMat, tlAmberMat, tlGreenMat, tlOffMat, poleGeo, boxGeo, bulbGeo);
+
+      const trafficLights: Array<{ x: number; z: number; phase: number; red: THREE.Mesh; amber: THREE.Mesh; green: THREE.Mesh; grp: THREE.Group }> = [];
+      const controlled = data.osmSource ? junctions.filter(j=>signals.some(c=>Math.hypot(c[0]-j.x,c[1]-j.z)<13)) : junctions;
+      for (const [ji, j] of controlled.slice(0, isMobileDevice ? 16 : 28).entries()) {
+        const s0 = j.segs[0];
+        const dx = s0.bx - s0.ax, dz = s0.bz - s0.az, l = Math.hypot(dx, dz) || 1;
+        // A junction endpoint can lie on the perpendicular carriageway.
+        // Search upstream of the zebra crossing and reject occupied corners.
+        const dir = Math.hypot(j.x-s0.ax,j.z-s0.az)<6 ? 1 : -1;
+        const ux=dir*dx/l, uz=dir*dz/l;
+        const offset=(s0.w/2+1.05)*driveSide;
+        const corner = [4,6,8].map(extra=>{
+          const along = s0.w*0.55 + extra;
+          return {x:j.x+ux*along+uz*offset,z:j.z+uz*along-ux*offset,along};
+        }).find(c=>c.along<l && nearest(c.x,c.z)>0.7 && !hitsAnyBuilding(c.x,c.z,0.5)
+            && !usableSlots.some(v=>Math.hypot(v.x-c.x,v.z-c.z)<1.4));
+        if(!corner) continue;
+        const {x:px,z:pz}=corner;
+        const g = new THREE.Group();
+        g.position.set(px, 0.14, pz);
+        g.rotation.y = Math.atan2(ux, uz);
+        g.name = "traffic-signal";
+        const pole = new THREE.Mesh(poleGeo, poleMat); pole.position.y = 2.2;
+        const head = new THREE.Mesh(boxGeo, headMat); head.position.set(0, 4.0, 0.14);
+        const red = new THREE.Mesh(bulbGeo, tlRedMat); red.position.set(0, 4.24, 0.29);
+        const amber = new THREE.Mesh(bulbGeo, tlAmberMat); amber.position.set(0, 4.0, 0.29);
+        const green = new THREE.Mesh(bulbGeo, tlGreenMat); green.position.set(0, 3.76, 0.29);
+        g.add(pole, head, red, amber, green);
+        props.add(g);
+        trafficLights.push({ x: px, z: pz, phase: (ji * 3.1) % 12, red, amber, green, grp: g });
+      }
+      liveUpdaters.push((_dt, t, p) => {
+        for (const tl of trafficLights) {
+          const d = Math.hypot(tl.x - p.x, tl.z - p.z);
+          tl.grp.visible = d < 240;
+          if (!tl.grp.visible) continue;
+          const c = (t + tl.phase) % 12;
+          tl.red.material = c < 5 ? tlRedMat : tlOffMat;
+          tl.green.material = c >= 5 && c < 10.2 ? tlGreenMat : tlOffMat;
+          tl.amber.material = c >= 10.2 ? tlAmberMat : tlOffMat;
+        }
+      });
+
+      // Reserve separate sidewalk positions for larger GLB props.
+      const amenities = [
+        ['11 - Terrasses et mobilier','cafe-terrace-set',2.5],
+        ['09 - Motos et velos','city-bicycles',1.25],
+        ['11 - Terrasses et mobilier','terrace-fountain',1.4],
+      ] as const;
+      const vacant = usableSlots.filter((_,i)=>i%5===0);
+      void (async () => {
+        for (const [folder,name,height] of amenities) {
+          if (disposed) return;
+          const source = await local(folder,name);
+          if (disposed) return;
+          if (!source) continue;
+          const model = cloneNormalized(source,height,0.14,false);
+          const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
+          const radius = Math.hypot(size.x,size.z)/2;
+          let count = 0;
+          for (const slot of vacant) {
+            const x = slot.x + slot.nx * radius, z = slot.z + slot.nz * radius;
+            if (nearest(x,z)<radius || hitsAnyBuilding(x,z,radius) || queryNearbyColliders(x,z,radius+1).length) continue;
+            const obj=model.clone();
+            obj.position.set(x,0,z);
+            obj.rotation.y=Math.atan2(slot.nx,slot.nz);
+            props.add(obj);
+            addStaticCollider(x,z,radius,'furniture');
+            if (++count >= (isMobileDevice ? 2 : 5)) break;
+          }
+        }
+      })();
+
+      // Sort driveable segments by distance from spawn so vehicles surround the player immediately!
+      const driveableSegs = segments
+        .filter((s) => Math.hypot(s.bx - s.ax, s.bz - s.az) > 18 && s.w >= 6.5)
+        .sort((a, b) => {
+          const da = Math.hypot((a.ax + a.bx) * 0.5 - osmSpawn!.x, (a.az + a.bz) * 0.5 - osmSpawn!.z);
+          const db = Math.hypot((b.ax + b.bx) * 0.5 - osmSpawn!.x, (b.az + b.bz) * 0.5 - osmSpawn!.z);
+          return da - db;
+        });
+
+      const pickSegNearPlayer = (px: number, pz: number, minD: number, maxD: number, fallbackIdx = 0): Segment => {
+        const pool = driveableSegs.filter((s) => {
+          const d = Math.hypot((s.ax + s.bx) * 0.5 - px, (s.az + s.bz) * 0.5 - pz);
+          return d >= minD && d <= maxD;
+        });
+        if (pool.length) return pool[Math.floor(Math.random() * pool.length)];
+        return driveableSegs[fallbackIdx % Math.max(1, driveableSegs.length)];
+      };
+
+
+      // Autonomous moving traffic (cars + police + fire trucks + motorcycles + buses/cabs/trams!)
+      type TrafficAgent = {
+        obj: THREE.Object3D;
+        seg: Segment;
+        dir: 1 | -1;
+        t: number;
+        speed: number;
+        maxSpeed: number;
+        curYaw: number;
+        radius: number;
+        isEmergency?: boolean;
+        col: CityCollider;
+      };
+      const trafficAgents: TrafficAgent[] = [];
+      const trafficCount = isSoftwareGl ? 5 : isMobileDevice ? 8 : 20;
+
+      const pickNextSeg = (x: number, z: number, exclude: Segment): { seg: Segment; dir: 1 | -1 } | null => {
+        const cx = Math.floor(x / 32), cz = Math.floor(z / 32);
+        const candidates: Array<{ seg: Segment; dir: 1 | -1 }> = [];
+        for (let i = -1; i <= 1; i++) {
+          for (let j = -1; j <= 1; j++) {
+            for (const s of cells.get(`${cx + i},${cz + j}`) || []) {
+              if (s === exclude || s.w < 6) continue;
+              if (s.direction!==-1 && Math.hypot(s.ax - x, s.az - z) < 0.3) candidates.push({ seg: s, dir: 1 });
+              else if (s.direction!==1 && Math.hypot(s.bx - x, s.bz - z) < 0.3) candidates.push({ seg: s, dir: -1 });
+            }
+          }
+        }
+        return candidates.length ? candidates[Math.floor(Math.random() * candidates.length)] : null;
+      };
+
+      const addTrafficAgent = (obj: THREE.Object3D, seg: Segment, idx: number, maxSpeed: number, radius = 1.42, isEmergency = false) => {
+        const dir: 1 | -1 = seg.direction??(idx % 2 === 0 ? 1 : -1);
+        const t = 0.2 + ((idx * 0.23) % 0.6);
+        const yaw = Math.atan2((seg.bx - seg.ax) * dir, (seg.bz - seg.az) * dir);
+        obj.rotation.y = yaw;
+        const x=seg.ax+(seg.bx-seg.ax)*t, z=seg.az+(seg.bz-seg.az)*t;
+        if(queryNearbyColliders(x,z,radius+2).length || Math.hypot(x-osmSpawn!.x,z-osmSpawn!.z)<10) return;
+        obj.position.set(x,0.04,z);
+        props.add(obj);
+        const col: CityCollider = { x,z, r: radius, kind: 'vehicle' };
+        dynamicColliders.push(col);
+        trafficAgents.push({ obj, seg, dir, t, speed: maxSpeed, maxSpeed, curYaw: yaw, radius, isEmergency, col });
+      };
+
+      // Stream one traffic template at a time after the first frame.
+      const spin = new WeakMap<THREE.Object3D, (meters:number) => void>();
+      const fleet = [
+        ['cars','hot-hatchback'], ['06 - Secours','ambulance'], ['cars','executive-sedan'],
+        ['cars','police-car'], ['06 - Secours','fire-engine'], ['cars','city-taxi'],
+        ['09 - Motos et velos','street-motorcycle'], ['09 - Motos et velos','city-scooter'],
+        ['cars','luxury-suv'], ['cars','desert-performance-pickup'], ['cars','vip-luxury-van'],
+        ['cars','grand-tourer'], ['cars','mid-engine-supercar'],
+      ];
+      void (async () => {
+        if (!driveableSegs.length) return;
+        for (const [index,[folder,name]] of fleet.entries()) {
+          if (trafficAgents.length>=trafficCount) break;
+          await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+          if (disposed) return;
+          const src = folder==='cars' ? await loadRefreshGlb('cars/'+name,maxAniso) : await local(folder,name);
+          if (disposed) return;
+          if (!src) continue;
+          const template = src.clone();
+          const excluded: THREE.Object3D[]=[];
+          template.traverse(n=>{if (/^COL_|_LOD[1-9]/i.test(n.name)) excluded.push(n);});
+          excluded.forEach(n=>n.removeFromParent());
+          const bounds=new THREE.Box3().setFromObject(template);
+          const center=bounds.getCenter(new THREE.Vector3());
+          template.position.sub(new THREE.Vector3(center.x,bounds.min.y,center.z));
+          const radius = Math.min(2.4,bounds.getSize(new THREE.Vector3()).z*0.34);
+          const emergency = folder==='06 - Secours' || name==='police-car';
+          const copies = !emergency && folder==='cars' && !isMobileDevice ? 2 : 1;
+          for(let j=0;j<copies;j++){
+            const i=index*2+j;
+            if(trafficAgents.length>=trafficCount) return;
+            const seg=driveableSegs[(i*3+1)%driveableSegs.length];
+            const obj=new THREE.Group();
+            obj.name=name;
+            obj.add(template.clone());
+            const wheels:{node:THREE.Object3D;radius:number}[]=[];
+            obj.traverse(n=>{
+              if(n instanceof THREE.Mesh) { n.castShadow=!isMobileDevice && !isSoftwareGl; n.receiveShadow=true; }
+              if(/^Wheel_(F|R|[0-9])/i.test(n.name)) {
+                const r=new THREE.Box3().setFromObject(n).getSize(new THREE.Vector3()).y/2;
+                if(r>0.1) wheels.push({node:n,radius:r});
+              }
+            });
+            spin.set(obj,(meters:number)=>{for(const w of wheels) w.node.rotateX(meters/w.radius);});
+            addTrafficAgent(obj,seg,i,emergency?10:7.2+i%4,radius,emergency);
+          }
+        }
+      })();
+
+
+      // London double-decker buses, black cabs & European trams loaded smoothly in background!
+      if (featuredProfile?.trafficVehicles.length && driveableSegs.length) {
+        void Promise.all(
+          featuredProfile.trafficVehicles.map((tv) => loadRefreshGlb(tv.file, maxAniso, 14000).then((s) => ({ tv, s }))),
+        ).then((tvLoaded) => {
+          if (disposed) return;
+          for (const { tv, s } of tvLoaded) {
+            if (!s) continue;
+            const n = Math.min(isMobileDevice ? 2 : 4, Math.max(2, Math.round(tv.weight * 8)));
+            for (let i = 0; i < n; i++) {
+              const seg = driveableSegs[(i * 3 + 2) % driveableSegs.length];
+              const isBig = tv.file.includes('bus') || tv.file.includes('tram');
+              const obj = cloneNormalized(s, isBig ? 4.25 : 1.72, 0.04, false);
+              const b = new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3());
+              if (b.x > b.z * 1.2) obj.rotation.y = Math.PI / 2;
+              const holder = new THREE.Group();
+              holder.add(obj);
+              addTrafficAgent(holder, seg, i + 5, isBig ? 6.2 : 8.8, isBig ? 2.25 : 1.45);
+            }
+          }
+        }).catch(() => {});
+      }
+
+      // Update traffic + emergency beacons + red-light braking + car-following!
+      liveUpdaters.push((dt, t, playerPos) => {
+
+        for (const ag of trafficAgents) {
+          const sx = ag.seg.ax, sz = ag.seg.az, ex = ag.seg.bx, ez = ag.seg.bz;
+          const segLen = Math.max(1, Math.hypot(ex - sx, ez - sz));
+          const ux = ((ex - sx) / segLen) * ag.dir;
+          const uz = ((ez - sz) / segLen) * ag.dir;
+          const laneOff = Math.max(1.2, Math.min(2.6, ag.seg.w * 0.25)) * driveSide;
+          const lx = -uz * laneOff, lz = ux * laneOff;
+          const px = sx + (ex - sx) * ag.t + lx;
+          const pz = sz + (ez - sz) * ag.t + lz;
+          const distP = Math.hypot(px - playerPos.x, pz - playerPos.z);
+
+          // Recycle distant traffic back near the player so streets stay busy!
+          if (distP > 195 && driveableSegs.length) {
+            ag.seg = pickSegNearPlayer(playerPos.x, playerPos.z, 52, 132);
+            ag.dir=ag.seg.direction??ag.dir;
+            ag.t = ag.dir === 1 ? 0.08 : 0.92;
+            ag.col.x = (ag.seg.ax + ag.seg.bx) * 0.5;
+            ag.col.z = (ag.seg.az + ag.seg.bz) * 0.5;
+            continue;
+          }
+
+          let targetSpd = Math.min(ag.maxSpeed,ag.seg.limit??Infinity);
+          // 1) Brake gently for player ahead
+          const toPx = playerPos.x - px, toPz = playerPos.z - pz;
+          const aheadDot = distP > 0.01 ? (toPx * ux + toPz * uz) / distP : 0;
+          if (distP < 10.5 && aheadDot > 0.45) targetSpd = 0;
+          else if (distP < 20 && aheadDot > 0.4) targetSpd = ag.maxSpeed * 0.35;
+
+          // 2) Brake for other vehicles ahead in the same direction (prevents ghosting!)
+          if (targetSpd > 0) {
+            for (const other of trafficAgents) {
+              if (other === ag) continue;
+              const ox = other.col.x - px, oz = other.col.z - pz;
+              const od = Math.hypot(ox, oz);
+              if (od < 11.5 && od > 0.1 && (ox * ux + oz * uz) / od > 0.72) {
+                targetSpd = od < 6.5 ? 0 : Math.min(targetSpd, other.speed * 0.85);
+              }
+            }
+          }
+
+          // 3) Stop at RED traffic lights (emergency vehicles may pass cautiously!)
+          if (targetSpd > 0 && !ag.isEmergency && (ag.t > 0.78 || ag.t < 0.22)) {
+            for (const tl of trafficLights) {
+              if (!tl.grp.visible) continue;
+              const c = (t + tl.phase) % 12;
+              if (c < 5 && Math.hypot(tl.x - px, tl.z - pz) < 12) {
+                const tdx = tl.x - px, tdz = tl.z - pz;
+                if ((tdx * ux + tdz * uz) > 1.5) { targetSpd = 0; break; }
+              }
+            }
+          }
+
+          ag.speed += (targetSpd - ag.speed) * Math.min(1, dt * 4.8);
+          spin.get(ag.obj)?.(ag.speed*dt);
+          ag.t += ((ag.speed * dt) / segLen) * ag.dir;
+          if (ag.t > 0.96 || ag.t < 0.04) {
+            const jx = ag.t > 0.96 ? ex : sx, jz = ag.t > 0.96 ? ez : sz;
+            const next = pickNextSeg(jx, jz, ag.seg);
+            if (next) { ag.seg = next.seg; ag.dir = next.dir; ag.t = next.dir === 1 ? 0.05 : 0.95; }
+            else if(ag.seg.direction) {
+              ag.speed=0;
+              ag.t=ag.dir===1?0.96:0.04;
+            }
+            else { ag.dir = ag.dir === 1 ? -1 : 1; ag.t = Math.max(0.05, Math.min(0.95, ag.t)); }
+          }
+          const nx = ag.seg.ax + (ag.seg.bx - ag.seg.ax) * ag.t + lx;
+          const nz = ag.seg.az + (ag.seg.bz - ag.seg.az) * ag.t + lz;
+          if(hitsAnyBuilding(nx,nz,Math.min(1,ag.radius))){
+            ag.speed=0;
+            ag.t=THREE.MathUtils.clamp(ag.t-ag.dir*0.02,0.04,0.96);
+            continue;
+          }
+          ag.obj.position.set(nx, 0.04, nz);
+          ag.col.x = nx;
+          ag.col.z = nz;
+          const targetYaw = Math.atan2(ux, uz);
+          let dy = targetYaw - ag.curYaw;
+          while (dy > Math.PI) dy -= Math.PI * 2;
+          while (dy < -Math.PI) dy += Math.PI * 2;
+          ag.curYaw += dy * Math.min(1, dt * 6);
+          ag.obj.rotation.y = ag.curYaw;
+        }
+      });
+
+
+      // 5e) Animated GLB Pedestrians (EXACT 1.74m human scale — NEVER giant SkinnedMesh!) + Crosswalk Walkers + Dogs + Cats
+      // athlete.glb real vertex height measured directly = 1.8093m (NEVER call Box3.setFromObject on cloned SkinnedMesh!)
+      const ATHLETE_SCALE = 1.74 / 1.8093;
+      type Walker = {
+        obj: THREE.Object3D;
+        seg: Segment;
+        dir: 1 | -1;
+        t: number;
+        speed: number;
+        side: 1 | -1;
+        phase: number;
+        avoidOffset: number;
+        isCrossing?: boolean;
+        crossPhase?: number;
+        col?: CityCollider;
+      };
+      const walkers: Walker[] = [];
+      const walkSegs = segments
+        .filter((s) => Math.hypot(s.bx - s.ax, s.bz - s.az) > 12 && s.kind !== 'motorway' && s.kind !== 'trunk')
+        .sort((a, b) => {
+          const da = Math.hypot((a.ax + a.bx) * 0.5 - osmSpawn!.x, (a.az + a.bz) * 0.5 - osmSpawn!.z);
+          const db = Math.hypot((b.ax + b.bx) * 0.5 - osmSpawn!.x, (b.az + b.bz) * 0.5 - osmSpawn!.z);
+          return da - db;
+        });
+
+      const addPet = async (parent:THREE.Group,name:string,h:number) => {
+        const source = await local('08 - Animaux',name);
+        if (!source || disposed) return;
+        const animal = SkeletonUtils.clone(source);
+        const box = new THREE.Box3().setFromObject(animal);
+        const scale = h / Math.max(0.01, box.max.y-box.min.y);
+        animal.scale.multiplyScalar(scale);
+        animal.position.y -= box.min.y * scale;
+        parent.add(animal);
+        const clip = source.animations.find(c=>c.name==='Walk');
+        if (clip) {
+          const mixer = new THREE.AnimationMixer(animal);
+          mixer.clipAction(clip).play();
+          liveMixers.push(mixer);
+        }
+      };
+      if (athleteGltf && walkSegs.length) {
+        const walkClip = athleteGltf.animations.find((a) => /walk/i.test(a.name)) || athleteGltf.animations[0];
+        const runClip = athleteGltf.animations.find((a) => /run/i.test(a.name)) || walkClip;
+        const count = Math.min(walkSegs.length,isMobileDevice ? 9 : 18);
+        const spreadStride = Math.max(1, Math.floor(walkSegs.length / Math.max(1, count)));
+        for (let i = 0; i < count; i++) {
+          const seg = walkSegs[(i * spreadStride) % walkSegs.length];
+          const person = SkeletonUtils.clone(athleteGltf.scene);
+          // STRICT fixed scale from real GLB vertex height (never giant!)
+          person.scale.setScalar(ATHLETE_SCALE * (0.94 + (i % 3) * 0.04));
+          person.position.set(0, 0, 0);
+          if (!walkClip) break;
+          person.traverse(o=>{if(o instanceof THREE.Mesh) o.userData.__sharedGeo=true;});
+          const holder = new THREE.Group();
+          holder.add(person);
+          if (i % 5 === 0) {
+            const dog = new THREE.Group();
+            void addPet(dog,'beagle',0.46);
+            dog.position.set(0.55, 0, 0.35);
+            holder.add(dog);
+          }
+          const isJogger = i % 7 === 0;
+          const activeClip = isJogger ? runClip : walkClip;
+          if (activeClip) {
+            const mx = new THREE.AnimationMixer(person);
+            const act = mx.clipAction(activeClip);
+            act.play();
+            act.time = (i * 0.31) % Math.max(0.2, activeClip.duration);
+            liveMixers.push(mx);
+          }
+          const isCrossing = i % 4 === 1;
+          const col: CityCollider = { x: (seg.ax + seg.bx) * 0.5, z: (seg.az + seg.bz) * 0.5, r: 0.42, kind: 'pedestrian' };
+          dynamicColliders.push(col);
+          props.add(holder);
+          walkers.push({
+            obj: holder,
+            seg,
+            dir: i % 2 === 0 ? 1 : -1,
+            t: isCrossing ? 0.14 : 0.15 + ((i * 0.19) % 0.7),
+            speed: isJogger ? 2.6 : 1.15 + (i % 4) * 0.18,
+            side: i % 2 === 0 ? 1 : -1,
+            phase: i,
+            avoidOffset: 0,
+            isCrossing,
+            crossPhase: i * 1.7,
+            col,
+          });
+        }
+      }
+      // Strolling cats along café terraces
+      for (let i = 0; i < (isMobileDevice ? 4 : 8) && walkSegs.length; i++) {
+        const seg = walkSegs[i % Math.min(20, walkSegs.length)];
+        const cat = new THREE.Group();
+        void addPet(cat,'black-cat',0.32);
+        props.add(cat);
+        walkers.push({ obj: cat, seg, dir: i % 2 === 0 ? 1 : -1, t: 0.28 + (i % 3) * 0.2, speed: 0.58, side: i % 2 === 0 ? -1 : 1, phase: i * 2.1, avoidOffset: 0 });
+      }
+
+      liveUpdaters.push((dt, t, playerPos) => {
+        for (const mx of liveMixers) mx.update(dt);
+        const occupied: THREE.Vector3[] = [];
+        const place = (wk:Walker,x:number,y:number,z:number) => {
+          const valid = !hitsAnyBuilding(x,z,0.32) && !occupied.some(p=>Math.hypot(p.x-x,p.z-z)<1.1);
+          wk.obj.visible=valid;
+          if(valid) {
+            wk.obj.position.set(x,y,z);
+            occupied.push(wk.obj.position);
+          }
+          if(wk.col){wk.col.x=valid?x:Infinity;wk.col.z=z;}
+        };
+        for (const wk of walkers) {
+          const sx = wk.seg.ax, sz = wk.seg.az, ex = wk.seg.bx, ez = wk.seg.bz;
+          const len = Math.max(1, Math.hypot(ex - sx, ez - sz));
+          const ux = (ex - sx) / len, uz = (ez - sz) / len;
+          const nx = -uz, nz = ux;
+          if (wk.isCrossing) {
+            const dPCheck = Math.hypot((sx + ex) * 0.5 - playerPos.x, (sz + ez) * 0.5 - playerPos.z);
+            if (dPCheck > 165 && walkSegs.length) {
+              const near = walkSegs.filter((s) => {
+                const sd = Math.hypot((s.ax + s.bx) * 0.5 - playerPos.x, (s.az + s.bz) * 0.5 - playerPos.z);
+                return sd >= 28 && sd <= 110;
+              });
+              if (near.length) wk.seg = near[Math.floor(Math.random() * near.length)];
+              continue;
+            }
+            // Wait naturally on the sidewalk if player car is close, otherwise cross zebra smoothly
+            const curCycle = Math.sin((wk.crossPhase ?? 0));
+            const curLat = curCycle * (wk.seg.w * 0.52 + 1.0);
+            const px = sx + (ex - sx) * wk.t + nx * curLat;
+            const pz = sz + (ez - sz) * wk.t + nz * curLat;
+            const dP = Math.hypot(px - playerPos.x, pz - playerPos.z);
+            const onRoad = Math.abs(curLat) < wk.seg.w * 0.5;
+            const shouldPause = dP < 10.5 && !onRoad;
+            const prevCycle = curCycle;
+            if (!shouldPause) {
+              wk.crossPhase = (wk.crossPhase ?? 0) + dt * (dP < 8 ? 0.68 : 0.34);
+            }
+            const nextLat = Math.sin(wk.crossPhase ?? 0) * (wk.seg.w * 0.52 + 1.0);
+            const nxPos = sx + (ex - sx) * wk.t + nx * nextLat;
+            const nzPos = sz + (ez - sz) * wk.t + nz * nextLat;
+            place(wk,nxPos, Math.abs(nextLat) < wk.seg.w * 0.5 ? 0.05 : 0.14, nzPos);
+            const crossDir = Math.sin(wk.crossPhase ?? 0) >= prevCycle ? 1 : -1;
+            wk.obj.rotation.y = Math.atan2(nx * crossDir, nz * crossDir);
+
+            continue;
+          }
+          const dirUx = ux * wk.dir, dirUz = uz * wk.dir;
+          const sideDist = wk.seg.w * 0.5 + 0.85 + wk.avoidOffset;
+          const px = sx + (ex - sx) * wk.t - uz * sideDist * wk.side;
+          const pz = sz + (ez - sz) * wk.t + ux * sideDist * wk.side;
+          const dP = Math.hypot(px - playerPos.x, pz - playerPos.z);
+          if (dP > 165 && walkSegs.length) {
+            const near = walkSegs.filter((s) => {
+              const sd = Math.hypot((s.ax + s.bx) * 0.5 - playerPos.x, (s.az + s.bz) * 0.5 - playerPos.z);
+              return sd >= 32 && sd <= 115;
+            });
+            if (near.length) { wk.seg = near[Math.floor(Math.random() * near.length)]; wk.t = 0.2; }
+            continue;
+          }
+          // Smooth step-aside away from approaching vehicle, pause if right beside, resume once passed
+          const targetAvoid = dP < 9.5 ? 0.78 : 0;
+          wk.avoidOffset += (targetAvoid - wk.avoidOffset) * Math.min(1, dt * 5.2);
+          const spd = dP < 5.0 ? 0 : wk.speed;
+          wk.t += ((spd * dt) / len) * wk.dir;
+          if (wk.t > 0.94 || wk.t < 0.06) wk.dir = wk.dir === 1 ? -1 : 1;
+          place(wk,px,0.14,pz);
+          wk.obj.rotation.y = Math.atan2(dirUx, dirUz);
+
+        }
+      });
+
+      // Attach finished city scene cleanly ONCE (zero flicker, zero procedural trash!)
+      root.add(real);
+      loadingProgress = 100;
+      loadingLabel = `${city.name} prête !`;
+      ready = true;
+    } catch (err) {
+      if (disposed) return;
+      console.warn('[BUZZ City] OSM map unavailable:', err);
+      if (onMapError) {
+        onMapError();
+      } else {
+        fallbackWorld = buildProceduralCityWorld(city, isNight);
+        root.add(fallbackWorld.group);
+        loadingProgress = 100;
+        ready = true;
+      }
     }
-    // Pick a clear straight road with room for both car and chase camera.
-    let best=Infinity;
-    for(const seg of segments){
-      const dx=seg.bx-seg.ax,dz=seg.bz-seg.az,len=Math.hypot(dx,dz);
-      if(len<18||seg.w<6)continue;
-      const x=(seg.ax+seg.bx)/2,z=(seg.az+seg.bz)/2;
-      const score=Math.hypot(x,z);if(score>=best)continue;
-      const clear=[-8,-4,0,4].every(d=>!realBoxes.some(b=>x+dx/len*d>b.minX-2&&x+dx/len*d<b.maxX+2&&z+dz/len*d>b.minZ-2&&z+dz/len*d<b.maxZ+2));
-      if(clear){best=score;osmSpawn={x,z,heading:Math.atan2(dx,dz)};}
+  })();
+
+  // Compute the street independently of the React overlay.
+  let streetTick = 0;
+  const updateStreet = (dt: number, x: number, z: number) => {
+    streetTick += dt;
+    if (streetTick < 0.2 && currentStreetName) return;
+    streetTick = 0;
+    let best = Infinity, name = '';
+    const cx = Math.floor(x / 32), cz = Math.floor(z / 32);
+    for (let i = -1; i <= 1; i++) {
+      for (let j = -1; j <= 1; j++) {
+        for (const seg of cells.get(`${cx + i},${cz + j}`) || []) {
+          const dx = seg.bx - seg.ax, dz = seg.bz - seg.az;
+          const l2 = dx * dx + dz * dz || 1;
+          const t = Math.max(0, Math.min(1, ((x - seg.ax) * dx + (z - seg.az) * dz) / l2));
+          const d = Math.hypot(x - seg.ax - t * dx, z - seg.az - t * dz);
+          if (d < best) { best = d; name = seg.name || ''; }
+        }
+      }
     }
-    if(!osmSpawn)throw Error('No safe OSM spawn');
-    root.remove(world.group);world.dispose();root.add(real);ready=true;
-  }).catch(e=>{if(!disposed){console.warn('OSM map unavailable',e);onMapError?.();}});
-  // V53B: street HUD, scoped to the active fullscreen race.
-  const streetHud=document.createElement('div');
-  streetHud.style.cssText='position:absolute;top: max(12px, env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:25;pointer-events:none;color:white;background:rgba(12,23,35,.78);border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:7px 18px;text-align:center;font:600 clamp(13px,2vw,21px) system-ui,sans-serif;letter-spacing:.04em;max-width:60%;opacity:0;transition:opacity .25s';
-  let streetTick=0;
-  const updateStreet=(dt:number,x:number,z:number)=>{
-    streetTick+=dt;if(streetTick<.2)return;streetTick=0;
-    const host=document.querySelector('.buzz-race-full');if(!host)return;
-    if(streetHud.parentElement!==host)host.appendChild(streetHud);
-    let best=Infinity,name='';const cx=Math.floor(x/32),cz=Math.floor(z/32);
-    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const seg of cells.get(`${cx+i},${cz+j}`)||[]){
-      const dx=seg.bx-seg.ax,dz=seg.bz-seg.az;const t=Math.max(0,Math.min(1,((x-seg.ax)*dx+(z-seg.az)*dz)/(dx*dx+dz*dz)));
-      const d=Math.hypot(x-seg.ax-t*dx,z-seg.az-t*dz);if(d<best){best=d;name=seg.name||'';}
-    }
-    streetHud.textContent=best<18?name:'';streetHud.style.opacity=streetHud.textContent?'1':'0';
+    currentStreetName = best < 24 ? name : '';
   };
-  return {group:root, get ready(){return ready;}, get osmSpawn(){return ready?osmSpawn:undefined;}, get obstacles(){return ready?realObstacles:world.obstacles;},get buildingBoxes(){return ready?realBoxes:world.buildingBoxes;},landmarkPos:world.landmarkPos,
-    heightAt:(x,z)=>ready?.04:world.heightAt(x,z),isOnRoad:(x,z)=>ready?nearest(x,z)<=.5:world.isOnRoad(x,z),
-    update(dt,t,p,s,h){if(!ready)world.update(dt,t,p,s,h);else {updateStreet(dt,p.x,p.z);lodTick+=dt;if(lodTick>.18){lodTick=0;const delta=hasLast?p.clone().sub(lastPos):new THREE.Vector3();if(delta.lengthSq()>0.01)delta.normalize().multiplyScalar(Math.min(100,Math.abs(s)*2));lastPos.copy(p);hasLast=true;let changes=0;for(const entry of (city.id==='barcelone' ? [...detailed].sort((a,b)=>Math.hypot(a.slot.x-p.x,a.slot.z-p.z)-Math.hypot(b.slot.x-p.x,b.slot.z-p.z)) : detailed)){const {slot}=entry;const d=Math.min(Math.hypot(slot.x-p.x,slot.z-p.z),Math.hypot(slot.x-p.x-delta.x,slot.z-p.z-delta.z));const want=d<(entry.active?230:180);if(want!==entry.active&&changes<4){changes++;entry.active=want;if(want){entry.obj=entry.create();props.add(entry.obj);}else if(entry.obj){props.remove(entry.obj);entry.obj=undefined;}slot.fallback.visible=!want;}const shadow=d<75;if(entry.active&&entry.shadow!==shadow){entry.shadow=shadow;entry.obj?.traverse(n=>{if(n instanceof THREE.Mesh)n.castShadow=shadow;});}}}}},dispose(){streetHud.remove();disposed=true;controller.abort();if(!ready)world.dispose();real.remove(props);props.clear();reliefDispose(real);real.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});asphalt.dispose();paving.dispose();walkMat.dispose();lineMat.dispose();mat.dispose();groundMat.dispose();shopTex.dispose();shopMat.dispose();facadeTex.dispose();facade.dispose();roof.dispose();root.clear();}};
+
+  return {
+    group: root,
+    get ready() { return ready; },
+    get loadingProgress() { return loadingProgress; },
+    get loadingLabel() { return loadingLabel; },
+    get osmSpawn() { return ready ? osmSpawn : undefined; },
+    get obstacles() { return fallbackWorld ? fallbackWorld.obstacles : realObstacles; },
+    get buildingBoxes() { return fallbackWorld ? fallbackWorld.buildingBoxes : realBoxes; },
+    queryNearbyBuildings: (x, z, r) => (fallbackWorld ? fallbackWorld.buildingBoxes : queryNearbyBuildings(x, z, r)),
+    queryNearbyColliders: (x, z, r) => (fallbackWorld ? [] : queryNearbyColliders(x, z, r)),
+    nearestRoadPoint: (x, z) => (fallbackWorld ? null : nearestRoadPoint(x, z)),
+    get roadGraph() { return ready ? roadGraph : undefined; },
+    get currentStreet() { return currentStreetName; },
+    landmarkPos,
+    heightAt: (x, z) => (fallbackWorld ? fallbackWorld.heightAt(x, z) : 0.04),
+    isOnRoad: (x, z) => (fallbackWorld ? fallbackWorld.isOnRoad(x, z) : nearest(x, z) <= 0.65),
+    update(dt, t, p, s, h) {
+      if (fallbackWorld) { fallbackWorld.update(dt, t, p, s, h); return; }
+      if (!ready) return;
+      updateStreet(dt, p.x, p.z);
+      for (const fn of liveUpdaters) fn(dt, t, p, s);
+      // True 4-tier adaptive LOD streaming with speed lookahead, FPS scaling & LRU object cache
+      avgDt = avgDt * 0.92 + Math.min(0.1, dt) * 0.08;
+      lodTick += dt;
+      if (lodTick > 0.14) {
+        lodTick = 0;
+        if (hasLast) _lodDelta.copy(p).sub(lastPos);
+        else _lodDelta.set(0, 0, 0);
+        if (_lodDelta.lengthSq() > 0.01) _lodDelta.normalize().multiplyScalar(Math.min(140, Math.abs(s) * 2.8));
+        lastPos.copy(p);
+        hasLast = true;
+        const fpsPerf = THREE.MathUtils.clamp((1 / Math.max(0.008, avgDt)) / 50, 0.65, 1.25);
+        const perfScale = (isMobileDevice ? 0.85 : 1.0) * fpsPerf;
+        const lod0Dist = 60 * perfScale;
+        const lod1Dist = 150 * perfScale;
+        const lod2Dist = 350 * perfScale;
+        const maxHorizon = 650 * perfScale;
+        // Static sidewalk objects share geometry. Skip whole subtrees outside
+        // the local district, with separate entry/exit thresholds.
+        for (const object of streetProps) {
+          const d2=(object.position.x-p.x)**2+(object.position.z-p.z)**2;
+          const range=(isMobileDevice ? 105 : 200)+(object.visible ? 28 : 0);
+          object.visible=d2<range*range;
+        }
+        const maxSwaps = isMobileDevice ? 4 : 6;
+        const now = performance.now();
+        let changes = 0;
+        for (let idx = 0; idx < detailed.length; idx++) {
+          const entry = detailed[idx];
+          const { slot } = entry;
+          const d = Math.min(Math.hypot(slot.x - p.x, slot.z - p.z), Math.hypot(slot.x - p.x - _lodDelta.x, slot.z - p.z - _lodDelta.z));
+          const threshold = (tier:number, distance:number) => distance + ((entry.tier ?? 3)<=tier ? 10 : -10);
+          const targetTier = d < threshold(0,lod0Dist) ? 0 : d < threshold(1,lod1Dist) ? 1 : d < threshold(2,lod2Dist) ? 2 : 3;
+          if (!entry.active) slot.fallback.visible = d < maxHorizon;
+          if (targetTier !== entry.tier && changes < maxSwaps) {
+            changes++;
+            entry.tier = targetTier;
+            if (targetTier === 0 || targetTier === 1) {
+              if (!entry.obj) {
+                const cached = lodCache.get(idx);
+                if (cached) {
+                  lodCache.delete(idx);
+                  entry.obj = cached.obj;
+                } else {
+                  entry.obj = entry.create();
+                }
+                props.add(entry.obj);
+              }
+              enableCityShadows(entry.obj, targetTier === 0 && !isSoftwareGl);
+              entry.active = true;
+              slot.fallback.visible = false;
+            } else {
+              if (entry.obj) {
+                props.remove(entry.obj);
+                lodCache.set(idx, { obj: entry.obj, lastUsed: now });
+                entry.obj = undefined;
+                while (lodCache.size > MAX_LOD_CACHE) {
+                  const oldestIdx = lodCache.keys().next().value;
+                  if (oldestIdx === undefined) break;
+                  const old = lodCache.get(oldestIdx);
+                  if (old) {
+                    old.obj.traverse((o) => {
+                      if (o instanceof THREE.Mesh && !o.userData?.__sharedGeo) o.geometry.dispose();
+                    });
+                  }
+                  lodCache.delete(oldestIdx);
+                }
+              }
+              entry.active = false;
+              slot.fallback.visible = d < maxHorizon;
+            }
+          }
+        }
+      }
+    },
+    dispose() {
+      disposed = true;
+      controller.abort();
+      for (const rec of lodCache.values()) {
+        rec.obj.traverse((o) => {
+          if (o instanceof THREE.Mesh && !o.userData?.__sharedGeo) o.geometry.dispose();
+        });
+      }
+      lodCache.clear();
+      for (const mx of liveMixers) mx.stopAllAction();
+      for (const fn of liveCleanups) fn();
+      liveDisposables.forEach((d) => d.dispose());
+      fallbackWorld?.dispose();
+      real.remove(props);
+      streetProps.length=0;
+      props.clear();
+      real.traverse((o) => {
+        if (o instanceof THREE.Mesh && !o.userData?.__sharedGeo) {
+          o.geometry.dispose();
+        }
+      });
+      roadMat.dispose();
+      walkMat.dispose();
+      curbMat.dispose();
+      lineMat.dispose();
+      groundMat.dispose();
+      gravelMat.dispose();
+      shopTex.dispose();
+      shopMat.dispose();
+      facadeTex.dispose();
+      facadeRoughTex.dispose();
+      facadeEmitTex.dispose();
+      facade.dispose();
+      roof.dispose();
+      root.clear();
+    },
+  };
 }
+
 export function buildOpenCityWorld(city: CityDefinition, isNight: boolean, onMapError?: () => void): OpenCityWorld {
-  const supported = new Set(['barcelone','berlin','bruges','bruxelles','dubrovnik','istanbul','lisbonne','londres','marseille','miami','new_york','paris','rotterdam','san_francisco','tokyo']);
-  if(onMapError || supported.has(city.id)) return buildOsmCityWorld(city,isNight,onMapError);
-  return buildProceduralCityWorld(city,isNight);
+  const supported = new Set(['barcelone', 'berlin', 'bruges', 'bruxelles', 'dubrovnik', 'istanbul', 'lisbonne', 'londres', 'marseille', 'miami', 'new_york', 'paris', 'rotterdam', 'san_francisco', 'tokyo']);
+  if (onMapError || supported.has(city.id)) return buildOsmCityWorld(city, isNight, onMapError);
+  return buildProceduralCityWorld(city, isNight);
 }

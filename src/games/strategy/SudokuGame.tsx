@@ -3,109 +3,37 @@ import { buzzAudio } from '../../core/audio';
 import { getLevelCurve, seededRand } from '../../core/levelConfig';
 import { GameComponentProps } from '../../core/types';
 
-function shuffleInPlace<T>(arr: T[], rand: () => number) {
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-}
-
-function cloneGrid(grid: number[][]) {
-  return grid.map((row) => [...row]);
-}
-
-function canPlace(grid: number[][], r: number, c: number, v: number, size: number, box: number) {
-  for (let i = 0; i < size; i++) {
-    if (grid[r][i] === v || grid[i][c] === v) return false;
-  }
-  const r0 = Math.floor(r / box) * box;
-  const c0 = Math.floor(c / box) * box;
-  for (let rr = r0; rr < r0 + box; rr++) {
-    for (let cc = c0; cc < c0 + box; cc++) {
-      if (grid[rr][cc] === v) return false;
-    }
-  }
-  return true;
-}
-
-function countSolutions(puzzle: number[][], size: number, box: number, limit = 2): number {
-  const grid = cloneGrid(puzzle);
-  let count = 0;
-  const walk = (): boolean => {
-    let br = -1;
-    let bc = -1;
-    for (let r = 0; r < size && br < 0; r++) {
-      for (let c = 0; c < size; c++) {
-        if (grid[r][c] === 0) {
-          br = r;
-          bc = c;
-          break;
-        }
-      }
-    }
-    if (br < 0) {
-      count++;
-      return count >= limit;
-    }
-    for (let v = 1; v <= size; v++) {
-      if (!canPlace(grid, br, bc, v, size, box)) continue;
-      grid[br][bc] = v;
-      if (walk()) return true;
-      grid[br][bc] = 0;
-    }
-    return false;
-  };
-  walk();
-  return count;
-}
-
 function generateValidSudoku(size: 4 | 9, holes: number, seed: number) {
   const rand = seededRand(seed);
+  // Base valid Latin pattern then shuffle rows/cols within bands & symbols
   const box = size === 4 ? 2 : 3;
   const base: number[][] = Array.from({ length: size }, (_, r) =>
     Array.from({ length: size }, (_, c) => ((r * box + Math.floor(r / box) + c) % size) + 1),
   );
+  // Permute digits
   const digits = Array.from({ length: size }, (_, i) => i + 1);
-  shuffleInPlace(digits, rand);
+  for (let i = digits.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [digits[i], digits[j]] = [digits[j], digits[i]];
+  }
   const solution = base.map((row) => row.map((v) => digits[v - 1]));
-  const bands = Array.from({ length: box }, (_, i) => i);
-  shuffleInPlace(bands, rand);
-  const rowOrder: number[] = [];
-  for (const band of bands) {
-    const rows = Array.from({ length: box }, (_, i) => band * box + i);
-    shuffleInPlace(rows, rand);
-    rowOrder.push(...rows);
-  }
-  const stacks = Array.from({ length: box }, (_, i) => i);
-  shuffleInPlace(stacks, rand);
-  const colOrder: number[] = [];
-  for (const stack of stacks) {
-    const cols = Array.from({ length: box }, (_, i) => stack * box + i);
-    shuffleInPlace(cols, rand);
-    colOrder.push(...cols);
-  }
-  const shuffled = rowOrder.map((r) => colOrder.map((c) => solution[r][c]));
-  const puzzle = cloneGrid(shuffled);
-  const given = shuffled.map((row) => row.map(() => true));
+  const puzzle = solution.map((row) => [...row]);
+  const given = solution.map((row) => row.map(() => true));
 
   const coords: Array<[number, number]> = [];
   for (let r = 0; r < size; r++) {
     for (let c = 0; c < size; c++) coords.push([r, c]);
   }
-  shuffleInPlace(coords, rand);
-  let removed = 0;
-  for (const [r, c] of coords) {
-    if (removed >= holes) break;
-    const backup = puzzle[r][c];
-    puzzle[r][c] = 0;
-    if (countSolutions(puzzle, size, box, 2) !== 1) {
-      puzzle[r][c] = backup;
-      continue;
-    }
-    given[r][c] = false;
-    removed++;
+  for (let i = coords.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [coords[i], coords[j]] = [coords[j], coords[i]];
   }
-  return { solution: shuffled, puzzle, given };
+  for (let k = 0; k < Math.min(holes, coords.length - size); k++) {
+    const [r, c] = coords[k];
+    puzzle[r][c] = 0;
+    given[r][c] = false;
+  }
+  return { solution, puzzle, given };
 }
 
 export default function SudokuGame({

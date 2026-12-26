@@ -182,8 +182,8 @@ export default function App() {
           className="flex items-center gap-2 shrink-0 whitespace-nowrap cursor-pointer focus:outline-none"
         >
           <BuzzBoltIcon className="w-6 h-7" />
-          <span className="font-display text-xl font-extrabold tracking-tight text-[#102116] buzz-gaming-title">
-            BUZZ Gaming
+          <span className="font-display text-xl font-extrabold tracking-tight text-[#102116]">
+            YOU GAMING
           </span>
         </button>
 
@@ -296,7 +296,7 @@ export default function App() {
           </div>
         ) : (
           <section
-            aria-label="Jeux BUZZ Gaming"
+            aria-label="Jeux YOU GAMING"
             className="mt-8 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-x-4 gap-y-8 sm:gap-x-6 sm:gap-y-10 justify-items-center"
           >
             {filteredGames.map((game) => (
@@ -314,7 +314,7 @@ export default function App() {
 
       {/* Quiet minimal footer */}
       <footer className="w-full max-w-[1380px] mx-auto px-5 sm:px-8 py-6 border-t border-[#102116]/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#3f5d47]">
-        <span>BUZZ Gaming — {ACTIVE_GAMES_CATALOG.length} jeux phares · {TOTAL_PLATFORM_LEVELS.toLocaleString('fr-FR')} niveaux progressifs</span>
+        <span>YOU GAMING — {ACTIVE_GAMES_CATALOG.length} jeux phares · {TOTAL_PLATFORM_LEVELS.toLocaleString('fr-FR')} niveaux progressifs</span>
         <button
           type="button"
           onClick={() => setModalTab('progress')}

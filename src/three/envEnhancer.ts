@@ -73,7 +73,7 @@ export function enhanceOutdoorVenue(
       t.rotation.y = i * 1.7;
       scene.add(t);
     }
-  });
+  }).catch(() => {});
 
   if (opts.withBuildings) {
     void Promise.all([
@@ -88,7 +88,7 @@ export function enhanceOutdoorVenue(
         b.rotation.y = -a + Math.PI / 2;
         scene.add(b);
       }
-    });
+    }).catch(() => {});
   }
 
   const mixers: THREE.AnimationMixer[] = [];
@@ -107,7 +107,7 @@ export function enhanceOutdoorVenue(
           mixers.push(m);
         }
       }
-    });
+    }).catch(() => {});
   }
 
   return {
@@ -176,7 +176,7 @@ export function enhanceTabletopOrArena(
         b.position.set(bx, opts.y ?? -0.52, bz);
         scene.add(b);
       }
-    });
+    }).catch(() => {});
   }
 
   if (opts.withRocks) {
@@ -188,6 +188,6 @@ export function enhanceTabletopOrArena(
         r.rotation.y = rx * 0.7;
         scene.add(r);
       }
-    });
+    }).catch(() => {});
   }
 }

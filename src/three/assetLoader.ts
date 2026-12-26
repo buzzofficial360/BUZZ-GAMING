@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 export type HdriKey = 'day_sky' | 'sunset' | 'night_city' | 'studio';
@@ -104,7 +104,7 @@ export interface PbrTextureSet {
 }
 
 const gltfLoader = new GLTFLoader();
-const rgbeLoader = new RGBELoader();
+const hdrLoader = new HDRLoader();
 const texLoader = new THREE.TextureLoader();
 
 const modelCache = new Map<ModelKey, Promise<GLTF>>();
@@ -133,7 +133,7 @@ export function loadHdriRaw(key: HdriKey): Promise<THREE.DataTexture> {
   let p = hdriRawCache.get(key);
   if (!p) {
     p = new Promise<THREE.DataTexture>((resolve, reject) => {
-      rgbeLoader.load(
+      hdrLoader.load(
         HDRI_PATHS[key],
         (tex) => {
           tex.mapping = THREE.EquirectangularReflectionMapping;
@@ -313,7 +313,7 @@ export function createPbrMaterial(
     tint: opts.tint ?? 0xffffff,
     roughness: opts.roughness ?? 1.0,
     isAlive: opts.isAlive,
-  });
+  }).catch(() => {});
   return mat;
 }
 

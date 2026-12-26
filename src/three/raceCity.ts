@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { loadModelGltf } from './assetLoader';
 import {
@@ -446,7 +447,7 @@ export function buildRaceCity(
   }
 
   // Real skeletal animated human spectators (athlete.glb — ZERO cubic BoxGeometry people!)
-  const shirtHexes = [0x2563eb, 0xdc2626, 0x16a34a, 0xf59e0b, 0xe2e8f0, 0x7c3aed, 0xec4899, 0x0d9488];
+  const shirtHexes = [0x2563eb, 0xdc2626, 0x16a34a, 0xd97706, 0x334155, 0x7c3aed, 0x0f766e, 0xe2e8f0];
   const pantsHexes = [0x1e293b, 0x334155, 0x27272a, 0x1e3a5f];
   const pedRigs: Array<{
     root: THREE.Group;
@@ -469,25 +470,20 @@ export function buildRaceCity(
         const root = new THREE.Group();
         root.add(cloned);
         root.updateMatrixWorld(true);
-        const bb = new THREE.Box3().setFromObject(cloned);
-        const sz = new THREE.Vector3();
-        bb.getSize(sz);
         const targetH = 1.72 * act.hScale;
-        cloned.scale.multiplyScalar(sz.y > 0.2 ? targetH / sz.y : 0.96);
+        cloned.scale.setScalar(targetH / 1.8093);
 
         const shirtM = new THREE.MeshStandardMaterial({ color: shirtHexes[act.shirtIdx % shirtHexes.length], roughness: 0.62, metalness: 0.08 });
         const pantM = new THREE.MeshStandardMaterial({ color: pantsHexes[i % pantsHexes.length], roughness: 0.72, metalness: 0.1 });
         cityDisposables.push(shirtM, pantM);
 
-        let mIdx = 0;
         cloned.traverse((obj) => {
           if ((obj as THREE.Mesh).isMesh) {
             const m = obj as THREE.Mesh;
             m.userData.__sharedGeo = true;
-            m.material = mIdx === 0 ? shirtM : pantM;
+            m.material = /joint/i.test(m.name) || m.name === 'Mesh' ? pantM : shirtM;
             m.castShadow = false;
             m.receiveShadow = true;
-            mIdx++;
           }
         });
 
@@ -544,8 +540,8 @@ export function buildRaceCity(
     group.add(obj);
   }
 
-  // Render ALL city towers using our real Poly Haven 1K PBR architectural facades (marble, brick, concrete + reflective glazing!)
-  // Zero flat-color untextured Quaternius building_2/3/4.glb cartoon overrides.
+  // Render city tower sites with fallback PBR facades, then swap in real lightweight architectural GLB buildings!
+  const towerMeshes: Array<{ mesh: THREE.InstancedMesh; list: Site[] }> = [];
   towerSites.forEach((list, k) => {
     if (!list.length) return;
     const matFacade = facadeMats[k % facadeMats.length];
@@ -562,6 +558,65 @@ export function buildRaceCity(
     towers.receiveShadow = true;
     towers.castShadow = !low && list.length < 40;
     group.add(towers);
+    towerMeshes.push({ mesh: towers, list });
+  });
+
+  const circuitBuildingFiles = [
+    'brick-terrace-houses',
+    'mansard-house',
+    'portland-stone-row',
+    'turret-corner-house',
+    'stepped-gable-house',
+    'apartment-block-01',
+  ];
+  const bldLoader = new GLTFLoader();
+  void Promise.allSettled(
+    circuitBuildingFiles.map((name) => bldLoader.loadAsync(`/assets/models/refresh/${name}.glb`)),
+  ).then((results) => {
+    if (!isAlive()) return;
+    const loaded = results.flatMap((r) => {
+      if (r.status !== 'fulfilled') return [];
+      const src = r.value.scene;
+      src.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(src);
+      const sz = b.getSize(new THREE.Vector3());
+      if (Math.min(sz.x, sz.y, sz.z) <= 0.01) return [];
+      const ctr = b.getCenter(new THREE.Vector3());
+      return [{ src, sz, minY: b.min.y, cx: ctr.x, cz: ctr.z }];
+    });
+    if (!loaded.length) return;
+    const zeroMat = new THREE.Matrix4().makeScale(0, 0, 0);
+    const glbGroup = new THREE.Group();
+    let placed = 0;
+    const cap = low ? 48 : 96;
+    for (const { mesh, list } of towerMeshes) {
+      let modified = false;
+      list.forEach((t, i) => {
+        if (placed >= cap) return;
+        const pick = loaded[(placed + i) % loaded.length];
+        const inst = pick.src.clone(true);
+        const hScale = Math.min(28, Math.max(10, t.h)) / Math.max(0.01, pick.sz.y);
+        const wScale = (t.w * 0.96) / Math.max(0.01, pick.sz.x);
+        const dScale = (t.d * 0.96) / Math.max(0.01, pick.sz.z);
+        const s = Math.max(0.25, Math.min(hScale, wScale, dScale));
+        inst.scale.setScalar(s);
+        inst.position.set(t.p.x - pick.cx * s, t.p.y - pick.minY * s, t.p.z - pick.cz * s);
+        inst.rotation.y = t.angle;
+        inst.traverse((o) => {
+          if (o instanceof THREE.Mesh) {
+            o.userData.__sharedGeo = true;
+            o.receiveShadow = true;
+            o.castShadow = !low && placed < 24;
+          }
+        });
+        glbGroup.add(inst);
+        mesh.setMatrixAt(i, zeroMat);
+        modified = true;
+        placed++;
+      });
+      if (modified) mesh.instanceMatrix.needsUpdate = true;
+    }
+    group.add(glbGroup);
   });
 
   return {

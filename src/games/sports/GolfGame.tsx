@@ -77,11 +77,9 @@ export default function GolfGame({
     fairway.receiveShadow = true;
     scene.add(fairway);
 
-    // Hole placement — parcours 9 trous, chaque trou a sa propre graine
-    const totalHoles = 9;
-    let holeIndex = 0;
-    let holeX = (rand() - 0.5) * 9.5;
-    let holeZ = -10 - rand() * 8;
+    // Hole placement
+    const holeX = (rand() - 0.5) * 9.5;
+    const holeZ = -10 - rand() * 8;
     const green = new THREE.Mesh(
       new THREE.CircleGeometry(4.4, 30),
       new THREE.MeshStandardMaterial({ color: 0x45b357, roughness: 0.85 })
@@ -189,15 +187,13 @@ export default function GolfGame({
       scene.add(d);
     }
 
-    let windStrength = Math.round((rand() * 3.5 + curve.t * 3.0) * 10) / 10;
-    let windDir = rand() < 0.5 ? -1 : 1;
-    let windX = windDir * windStrength * 0.42;
+    const windStrength = Math.round((rand() * 3.5 + curve.t * 3.0) * 10) / 10;
+    const windDir = rand() < 0.5 ? -1 : 1;
+    const windX = windDir * windStrength * 0.42;
 
-    let par = 3 + (Math.hypot(holeX, holeZ - 9) > 22 ? 1 : 0);
-    let maxStrokes = par + 2;
+    const par = 3 + (Math.hypot(holeX, holeZ - 9) > 22 ? 1 : 0);
+    const maxStrokes = par + 2;
     let strokes = 0;
-    let totalStrokes = 0;
-    let totalPar = 0;
     let bx = 0;
     let by = 0.24;
     let bz = 9;
@@ -349,36 +345,13 @@ export default function GolfGame({
 
         const dHole = Math.hypot(bx - holeX, bz - holeZ);
         if (dHole < 0.56 && by < 0.6 && Math.hypot(vx, vz) < 10) {
-          totalStrokes += strokes;
-          totalPar += par;
-          if (holeIndex < totalHoles - 1) {
-            holeIndex++;
-            holeX = (rand() - 0.5) * 9.5;
-            holeZ = -10 - rand() * 8 - holeIndex * 0.35;
-            green.position.set(holeX, 0.02, holeZ);
-            cup.position.set(holeX, 0.03, holeZ);
-            pole.position.set(holeX, 1.55, holeZ);
-            flag.position.set(holeX + 0.55, 2.75, holeZ);
-            windStrength = Math.round((rand() * 3.5 + curve.t * 3.0) * 10) / 10;
-            windDir = rand() < 0.5 ? -1 : 1;
-            windX = windDir * windStrength * 0.42;
-            par = 3 + (Math.hypot(holeX, holeZ - 9) > 22 ? 1 : 0);
-            maxStrokes = par + 2;
-            strokes = 0;
-            bx = 0; by = 0.24; bz = 9;
-            vx = 0; vy = 0; vz = 0;
-            ball.position.set(bx, by, bz);
-            aimAngle = Math.atan2(holeZ - bz, holeX - bx);
-            buzzAudio.coin();
-            return;
-          }
           finished = true;
-          const score = Math.max(150, 2400 - Math.max(0, totalStrokes - totalPar) * 90);
+          const score = Math.max(150, 700 - (strokes - 1) * 140);
           buzzAudio.win();
           onFinishRef.current({
-            won: totalStrokes <= totalPar + totalHoles * 2,
+            won: strokes <= maxStrokes,
             score,
-            statsLabel: `Parcours 9 trous : ${totalStrokes} coups (Par ${totalPar})`,
+            statsLabel: `Trou réussi en ${strokes} coups (Par ${par})`,
           });
           return;
         }
@@ -401,7 +374,7 @@ export default function GolfGame({
       onHudRef.current({
         score: Math.max(0, 600 - strokes * 80),
         secondaryLabel: `Vent ${windLabel}`,
-        secondaryValue: `Trou ${holeIndex + 1}/${totalHoles} · ${strokes}/${maxStrokes} (Par ${par})`,
+        secondaryValue: `${strokes}/${maxStrokes} (Par ${par})`,
         objectiveText: charging ? `Puissance ${Math.round(power * 100)}%` : `Drapeau à ${distM} m`,
       });
     });
