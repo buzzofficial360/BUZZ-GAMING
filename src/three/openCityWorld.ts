@@ -2401,119 +2401,8 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
 
       // Reserve slots for Hero District Monument + Secondary Monuments + Grand Market Hall, then attach non-blocking!
       const usedLandmarkSlots = new Set<number>();
-      let heroLandmarkIdx = -1;
-      if (featuredProfile) {
-        let bestRank = -Infinity;
-        for (let i = 0; i < Math.min(modelSlots.length, 260); i++) {
-          const sl = modelSlots[i];
-          const d = Math.hypot(sl.x - osmSpawn.x, sl.z - osmSpawn.z);
-          if (d < 42 || d > 210) continue;
-          const rank = Math.min(sl.w, sl.d) * 2.2 - Math.abs(d - 95) * 0.25;
-          if (rank > bestRank) { bestRank = rank; heroLandmarkIdx = i; }
-        }
-        if (heroLandmarkIdx >= 0) {
-          usedLandmarkSlots.add(heroLandmarkIdx);
-          const sl = modelSlots[heroLandmarkIdx];
-          landmarkPos.set(sl.x, 0, sl.z);
-          void loadRefreshGlb(featuredProfile.districtLandmark, maxAniso, 20000).then((landmarkScene) => {
-            if (disposed || !landmarkScene) return;
-            const mon = fitGlbToSlot(landmarkScene, 24, sl.w * 0.90, sl.d * 0.90, sl.angle ?? 0, 0, 0, true);
-            mon.position.set(sl.x, 0, sl.z);
-            showModel(sl.fallback,mon);
-            enableCityShadows(mon, true);
-            props.add(mon);
-          }).catch(() => {});
-        }
-        // Secondary historic monuments
-        featuredProfile.secondaryLandmarks.forEach((lm, idx) => {
-          let chosenIdx = -1;
-          const targetDist = 55 + idx * 42;
-          let bestDiff = Infinity;
-          for (let i = 0; i < Math.min(modelSlots.length, 420); i++) {
-            if (usedLandmarkSlots.has(i)) continue;
-            const sl = modelSlots[i];
-            if (Math.min(sl.w, sl.d) < 6.5) continue;
-            const d = Math.hypot(sl.x - osmSpawn!.x, sl.z - osmSpawn!.z);
-            const diff = Math.abs(d - targetDist);
-            if (diff < bestDiff) { bestDiff = diff; chosenIdx = i; }
-          }
-          if (chosenIdx >= 0) {
-            usedLandmarkSlots.add(chosenIdx);
-            const sl = modelSlots[chosenIdx];
-            void loadRefreshGlb(lm.file, maxAniso, 16000).then((src) => {
-              if (disposed || !src) return;
-              const mon = fitGlbToSlot(src, lm.height, sl.w * 0.90, sl.d * 0.90, sl.angle ?? 0, 0, 0, true);
-              mon.position.set(sl.x, 0, sl.z);
-              showModel(sl.fallback,mon);
-              enableCityShadows(mon, true);
-              props.add(mon);
-            }).catch(() => {});
-          }
-        });
-      }
-      // Grand department store / market hall near spawn (real market-hall.glb!)
-      {
-        let marketIdx = -1;
-        let bestDiff = Infinity;
-        for (let i = 0; i < Math.min(modelSlots.length, 240); i++) {
-          if (usedLandmarkSlots.has(i)) continue;
-          const sl = modelSlots[i];
-          if (Math.min(sl.w, sl.d) < 8) continue;
-          const d = Math.hypot(sl.x - osmSpawn.x, sl.z - osmSpawn.z);
-          const diff = Math.abs(d - 68);
-          if (diff < bestDiff) { bestDiff = diff; marketIdx = i; }
-        }
-        if (marketIdx >= 0) {
-          usedLandmarkSlots.add(marketIdx);
-          const sl = modelSlots[marketIdx];
-          void loadRefreshGlb('market-hall', maxAniso, 16000).then((src) => {
-            if (disposed || !src) return;
-            const mon = fitGlbToSlot(src, 14, sl.w * 0.92, sl.d * 0.92, sl.angle ?? 0, 0, 0, true);
-            mon.position.set(sl.x, 0, sl.z);
-            showModel(sl.fallback,mon);
-            enableCityShadows(mon, true);
-            props.add(mon);
-          }).catch(() => {});
-        }
-        // Secondary historic monuments for non-featured cities too (real GLB landmarks!)
-        if (!featuredProfile) {
-          const nonFeatLandmarks: Record<string, Array<{ file: string; height: number }>> = {
-            paris: [{ file: 'opera-style-hall', height: 21 }, { file: 'town-hall', height: 19 }],
-            bruxelles: [{ file: 'gothic-town-hall-with-clock-tower', height: 28 }, { file: 'town-hall', height: 19 }],
-            bruges: [{ file: 'gothic-clock-tower', height: 28 }, { file: 'gothic-riverside-palace', height: 20 }],
-            dubrovnik: [{ file: 'medieval-castle', height: 22 }, { file: 'arcaded-palace', height: 19 }],
-            lisbonne: [{ file: 'town-hall', height: 19 }, { file: 'arcaded-palace', height: 18 }],
-            marseille: [{ file: 'opera-style-hall', height: 20 }, { file: 'town-hall', height: 18 }],
-            rotterdam: [{ file: 'town-hall', height: 19 }, { file: 'gothic-clock-tower', height: 24 }],
-            istanbul: [{ file: 'domed-fountain', height: 10 }, { file: 'arcaded-palace', height: 20 }],
-          };
-          (nonFeatLandmarks[city.id] || [{ file: 'town-hall', height: 19 }]).forEach((lm, idx) => {
-            let chosenIdx = -1;
-            const targetDist = 62 + idx * 48;
-            let bestDiff = Infinity;
-            for (let i = 0; i < Math.min(modelSlots.length, 320); i++) {
-              if (usedLandmarkSlots.has(i)) continue;
-              const sl = modelSlots[i];
-              if (Math.min(sl.w, sl.d) < 7) continue;
-              const d = Math.hypot(sl.x - osmSpawn!.x, sl.z - osmSpawn!.z);
-              const diff = Math.abs(d - targetDist);
-              if (diff < bestDiff) { bestDiff = diff; chosenIdx = i; }
-            }
-            if (chosenIdx >= 0) {
-              usedLandmarkSlots.add(chosenIdx);
-              const sl = modelSlots[chosenIdx];
-              void loadRefreshGlb(lm.file, maxAniso, 16000).then((src) => {
-                if (disposed || !src) return;
-                const mon = fitGlbToSlot(src, lm.height, sl.w * 0.90, sl.d * 0.90, sl.angle ?? 0, 0, 0, true);
-                mon.position.set(sl.x, 0, sl.z);
-                showModel(sl.fallback,mon);
-                enableCityShadows(mon, true);
-                props.add(mon);
-              }).catch(() => {});
-            }
-          });
-        }
-      }
+      // Historic landmarks require a verified OSM footprint and geographic anchor.
+      // Do not replace arbitrary buildings near the race spawn with monuments.
 
       // --- 3) WIRE REAL GLB BUILDING REPLACEMENTS & PRE-INSTANTIATE ALL NEARBY BUILDINGS ---
       if (models.length) {
@@ -2535,7 +2424,12 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
             .sort((a, b) => a.score - b.score);
           const neighbors = new Set(assigned.filter(p => Math.hypot(p.x-slot.x,p.z-slot.z)<32).map(p=>p.model));
           const eligible = candidates.filter(c=>c.score <= candidates[0].score*1.6 && !neighbors.has(c.m));
-          const pick = eligible.length ? eligible[Math.floor(hash(slot.x,slot.z)*Math.min(3,eligible.length))] : candidates[0];
+          const ranked = candidates.filter(c=>c.score <= candidates[0].score*1.35);
+          const pool = eligible.length ? eligible : ranked;
+          const pick = pool.reduce((best,c)=>{
+            const cost=(v:typeof c)=>v.score + assigned.filter(p=>p.model===v.m && Math.hypot(p.x-slot.x,p.z-slot.z)<65).length*0.65 + hash(slot.x+models.indexOf(v.m)*17,slot.z)*0.22;
+            return cost(c)<cost(best)?c:best;
+          },pool[0]);
           assigned.push({x:slot.x,z:slot.z,model:pick.m});
           const create = () => {
             const obj = fitGlbToSlot(pick.m.src, slot.h, slot.w * 0.96, slot.d * 0.96, slot.angle ?? 0, pick.angle, 0, false);
