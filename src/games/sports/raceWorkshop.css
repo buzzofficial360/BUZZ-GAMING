@@ -2015,3 +2015,10 @@ body:has(.hub-shell) button[aria-label="Retour au catalogue"]{display:none!impor
 .buzz-new-close{position:absolute;top:52px;left:8px;pointer-events:auto;width:28px;height:28px;border-radius:50%;background:#172333;color:white;border:1px solid #63758a}
 .buzz-new-launch{position:absolute!important;right:max(8px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom));z-index:150!important;pointer-events:auto!important}.buzz-new-launch button{display:block!important;visibility:visible!important;min-height:36px!important;max-width:65vw}
 .buzz49-categories .buzz-paint-rail{max-height:calc(100dvh - 180px)!important}.buzz49-categories>div:has(.buzz-paint-rail){top:48px!important}
+
+.race-pause-modal {width:min(380px,94vw);max-height:88dvh;border:1px solid #008cff;border-radius:16px}
+.race-pause-scroll {overscroll-behavior:contain}
+.race-pause-scroll summary {padding:12px;min-height:44px;background:#202b39;color:#b8eeff;cursor:pointer;border-radius:10px;margin-block:6px}
+.race-pause-scroll .race-pause-actions {display:grid;grid-template-columns:1fr;gap:6px}
+.race-pause-scroll .race-pause-actions button {min-height:44px}
+.race-pause-scroll :is(.race-keybinds-grid,.hub-setup-grid){grid-template-columns:1fr}

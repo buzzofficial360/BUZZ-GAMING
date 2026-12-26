@@ -1,3 +1,4 @@
+import {driftVelocity} from '../../three/drift';
 import { autoRender } from '../../three/autoRender';
 import { cityModeRoutes, variedCityRoute, deriveCityRoutes, cityRouteCache, featuredRoadGraphCache, type RoadPoint } from '../../three/urbanRoutes';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -569,6 +570,9 @@ export function RacingGame({
   const [raceLoading,setRaceLoading]=useState(0);
   const [raceLoadingLabel,setRaceLoadingLabel]=useState('Préparation de la course…');
   const [phase, setPhase] = useState<'hub' | 'garage' | 'race'>('hub')
+  const [autoGas,setAutoGas]=useState(()=>localStorage.getItem('you-drift-auto')==='1')
+  const autoGasRef=useRef(autoGas)
+  autoGasRef.current=autoGas
   const [knownCar,setKnownCar]=useState(()=>!!localStorage.getItem(GARAGE_STORAGE_KEY))
   const [routeReady, setRouteReady] = useState(false);
   const [vehicleConfirmed, setVehicleConfirmed] = useState(false);
@@ -1650,6 +1654,10 @@ export function RacingGame({
     const pressedKeys = new Set<string>();
     const actionForCode = (code: string): ControlAction | null => {
       const k = controlsRef.current.keys;
+      if(currentMeta.mode==='drift' && k.nos==='Space'){
+        if(code==='Space')return 'gas'
+        if(code==='KeyN' && !Object.values(k).includes('KeyN'))return 'nos'
+      }
       if (code === k.gas || (code === 'KeyW' && k.gas === 'ArrowUp')) return 'gas';
       if (code === k.brake || (code === 'KeyS' && k.brake === 'ArrowDown')) return 'brake';
       if (code === k.left || (code === 'KeyA' && k.left === 'ArrowLeft')) return 'left';
@@ -1965,7 +1973,8 @@ export function RacingGame({
       }
 
       // Compute throttle / brake / real handbrake / NOS
-      const throttle = canDrive && (inp.throttle || gpThrottle) ? 1 : 0;
+      const throttle = canDrive && !(inp.brake || gpBrake) &&
+        (inp.throttle || gpThrottle || (currentMeta.mode==='drift' && autoGasRef.current)) ? 1 : 0;
       const brake = canDrive && (inp.brake || gpBrake) ? 1 : 0;
       if (canDrive && (inp.brake || gpBrake) && fwdSpeed > 11) {
         brakeHoldSec += dt;
@@ -1980,7 +1989,7 @@ export function RacingGame({
       if (canDrive) {
         if (!openCity) raceTime += dt;
         const damagePenalty = 1 - damage * 0.16;
-        const isDriftCircuit = spec.circuitStyle === 'drift';
+        const isDriftCircuit = currentMeta.mode === 'drift' || spec.circuitStyle === 'drift';
         const surfaceSpeed = openCity ? (offRoad ? 0.85 : 1) : offRoad ? 0.62 : onSand ? 0.90 : 1;
         const gearTop = isManual && manualGearRef.current > 0 ? gearRatio[manualGearRef.current] / 3.6 : normalTop
         const maxSpeed = gearTop * surfaceSpeed * (nosActive ? 1.28 * nitroBoost : 1) * damagePenalty
@@ -2017,7 +2026,7 @@ export function RacingGame({
         // Gentle counter-steer stabilization ONLY when driftAssist or steeringAssist is active (never spins artificially!)
         const slipRatio = Math.atan2(latSpeed, Math.max(4, Math.abs(fwdSpeed)));
         const counterHelp = ctrl.driftAssist && Math.abs(slipRatio) > 0.2
-          ? -Math.sign(slipRatio) * Math.min(0.45, Math.abs(slipRatio) * 0.35)
+          ? (isDriftCircuit ? 1 : -1)*Math.sign(slipRatio) * Math.min(0.45, Math.abs(slipRatio) * 0.35)
           : 0;
         const weightRearLoosen = brake > 0 && Math.abs(fwdSpeed) > 10 ? 0.78 : throttle > 0 && carSpec.drivetrain === 'RWD' ? 0.72 : 1.0;
 
@@ -2029,14 +2038,18 @@ export function RacingGame({
           (fwdSpeed < -0.5 ? -1 : 1) *
           (carSpec.drivetrain === 'FWD' ? 0.94 : carSpec.drivetrain === 'RWD' ? 1.1 : 1.03);
         if (Math.abs(fwdSpeed) > 0.6) {
-          heading += turnRate * dt * Math.min(1, Math.abs(fwdSpeed) / 9);
+          const yaw = turnRate * dt * Math.min(1, Math.abs(fwdSpeed) / 9)
+          heading += yaw
+          if(isDriftCircuit){
+            ;[fwdSpeed,latSpeed]=driftVelocity(fwdSpeed,latSpeed,yaw,carSpec.drivetrain,throttle)
+          }
         }
 
         // Progressive lateral tire grip (slip angle + drivetrain + weight transfer + tires + rain + handbrake)
         const drivetrainGrip = carSpec.drivetrain === 'AWD' ? 8.4 : carSpec.drivetrain === 'FWD' ? 7.7 : 6.7;
         const slipDrop = 1 - Math.min(0.55, Math.abs(slipRatio) * 0.65);
         const baseGrip =
-          (handbrake ? 1.55 : drivetrainGrip * weightRearLoosen * slipDrop) *
+          (handbrake ? 1.55 : drivetrainGrip * weightRearLoosen * slipDrop * (isDriftCircuit ? 1 - .45 * throttle : 1)) *
           carSpec.gripMult *
           tireBoost *
           rainGrip *
@@ -4307,6 +4320,7 @@ export function RacingGame({
         </div>
       )}
 
+      {meta.mode==='drift' && !localPaused && <button className="hub-chip" style={{position:'absolute',top:'max(8px,env(safe-area-inset-top))',left:'50%',transform:'translateX(-50%)',zIndex:60,minHeight:44}} aria-pressed={autoGas} onClick={()=>{localStorage.setItem('you-drift-auto',autoGas?'0':'1');setAutoGas(!autoGas)}}>⚡ Auto accél. {autoGas?'ON':'OFF'}</button>}
       {/* Clean Pause & Controls Modal */}
       {localPaused && (
         <div className="race-pause-backdrop">
@@ -4317,13 +4331,14 @@ export function RacingGame({
             </div>
             <div className="race-pause-scroll">
               <div className="race-pause-actions">
-                <button type="button" className="hub-btn-primary" onClick={() => setLocalPaused(false)}>Reprendre</button>
+                <button type="button" className="hub-btn-primary" onClick={() => setLocalPaused(false)}>▶ Reprendre</button>
                 <button type="button" className="hub-btn-secondary" onClick={() => { setLocalPaused(false); resetReqRef.current = true; }}>↺ Remise sur la piste</button>
-                <button type="button" className="hub-btn-secondary" onClick={() => { setLocalPaused(false); setGarageDeparting(false); setLiftReady(true); setVehicleConfirmed(true); setPanelOpen(false); setRouteReady(true); setGarageVisited(true); setPhase('garage'); }}>Garage</button>
+                <button type="button" className="hub-btn-secondary" onClick={() => { setLocalPaused(false); setGarageDeparting(false); setLiftReady(true); setVehicleConfirmed(true); setPanelOpen(false); setRouteReady(true); setGarageVisited(true); setPhase('garage'); }}>⚒ Garage</button>
                 <button type="button" className="hub-btn-secondary" onClick={()=>{setLocalPaused(false);setRouteReady(true);setShowroomOpen(true);setVehicleConfirmed(false);setGarageVisited(true);setGarageDeparting(false);setPanelOpen(false);setMpRaceActive(false);setPhase('garage');}}>Changer de véhicule</button>
-                <button type="button" className="hub-btn-secondary" onClick={() => { setLocalPaused(false); setGarageDeparting(false); setMpRaceActive(false); setHubStep(freeChoice ? 'city' : 'track'); setPhase('hub'); }}>Retour aux parcours</button>
+                <button type="button" className="hub-btn-secondary" onClick={() => { setLocalPaused(false); setGarageDeparting(false); setMpRaceActive(false); setHubStep(freeChoice ? 'city' : 'track'); setPhase('hub'); }}>↗ Retour aux parcours</button>
               </div>
 
+              <details name="pause"><summary>⚙ Conduite et écran</summary>
               <div className="hub-setup-grid">
                 <div className="hub-setup-item">
                   <span className="hub-setup-lbl">Boîte de vitesse</span>
@@ -4393,6 +4408,8 @@ export function RacingGame({
                 </button>
               </div>
 
+              </details>
+              <details name="pause"><summary>⌨ Commandes clavier</summary>
               <div className="race-keybinds-grid">
                 {CONTROL_ACTION_LABELS.map(({ action, label }) => (
                   <button
@@ -4406,6 +4423,7 @@ export function RacingGame({
                   </button>
                 ))}
               </div>
+              </details>
             </div>
           </div>
         </div>

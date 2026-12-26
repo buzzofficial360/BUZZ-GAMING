@@ -17,3 +17,7 @@ RacingGame.tsx et RaceGaragePreview.tsx ouvrent les modes avant le catalogue, d�
 
 ## R2 • 18 partiel
 Deux GLB hors limite. Préparation et tests simulés réussis, 98 URL de véhicules et 550 autres URL selon les chemins. Voir R2.md. Accès distant et preview NON TESTÉS.
+
+## V7 • 37, 38, 45, 47 partiels
+RacingGame.tsx, drift.ts et raceWorkshop.css. Glisse selon transmission et accélération, espace et N avec touches par défaut, accélération automatique facultative, priorité frein et pause rétractable. scripts/drift-test.mjs contrôle conservation de vitesse à la rotation et contre-braquage pour trois transmissions. Build réussi. Conduite et commandes sur appareil NON TESTÉES.
+Sauvegardes locales en attente de sélection du dépôt dans la connexion GitHub. Les rubriques non documentées restent à examiner et à tester.
