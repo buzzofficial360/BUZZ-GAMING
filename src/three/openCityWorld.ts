@@ -34,12 +34,12 @@ const CITY_TREE_SPECIES: Record<string, string[]> = {
   rotterdam: ['birch-tree','birch-tree_2','apple-tree'],
   tokyo: ['birch-tree','apple-tree','pine-tree'],
   new_york: ['birch-tree','birch-tree_2','apple-tree'],
-  barcelone: ['palm_tree_1','palm_tree_1','pine-tree'],
+  barcelone: ['date-palm-tree','palm-tree','pine-tree'],
   marseille: ['olive-tree','stone-pine','cypress-tree','palm_tree_1'],
   lisbonne: ['jacaranda-tree','olive-tree','stone-pine','palm_tree_1'],
   dubrovnik: ['cypress-tree','olive-tree','stone-pine'],
   istanbul: ['cypress-tree','pine-tree','birch-tree'],
-  miami: ['palm_tree_1','palm_tree_1','acacia-tree','jacaranda-tree'],
+  miami: ['coconut-palm-tree','tropical-coconut-palm','palm-tree-cluster','jacaranda-tree'],
   san_francisco: ['cypress-tree','pine-tree','stone-pine','palm_tree_1'],
 };
 // Preserve original GLB maps and alpha masks; improve filtering and vegetation shading once per asset.
@@ -91,7 +91,12 @@ function cityTreeScenes(id: string, aniso = 8): Promise<(THREE.Object3D | null)[
     ? loadModelGltf('palm_tree_1').then(g => g.scene).catch(() => null)
     : name === 'pine_tree_3' ? loadModelGltf('pine_tree_3').then(g => g.scene).catch(() => null)
     : loadRefreshGlb('BUZZ-GLB-FINAL/12 - Vegetation/' + name, aniso, 10000))
-    .then(scene => scene ? prepareCityTree(scene, aniso) : null)));
+    .then(async scene => {
+      if (!scene && /^(date-palm-tree|palm-tree|coconut-palm-tree|tropical-coconut-palm|palm-tree-cluster)$/.test(name)) {
+        scene = await loadModelGltf('palm_tree_1').then(g => g.scene).catch(() => null);
+      }
+      return scene ? prepareCityTree(scene, aniso) : null;
+    })));
 }
 
 const BLOCK_SIZE = 96; // Distance between avenue centerlines
