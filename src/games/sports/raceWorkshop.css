@@ -2022,3 +2022,19 @@ body:has(.hub-shell) button[aria-label="Retour au catalogue"]{display:none!impor
 .race-pause-scroll .race-pause-actions {display:grid;grid-template-columns:1fr;gap:6px}
 .race-pause-scroll .race-pause-actions button {min-height:44px}
 .race-pause-scroll :is(.race-keybinds-grid,.hub-setup-grid){grid-template-columns:1fr}
+
+.yr-menu {position:relative;align-self:flex-start;width:max-content;max-width:90vw;z-index:140;color:#f8fafc;pointer-events:auto;font:600 14px/1.3 system-ui}
+.yr-menu summary,.yr-items button {min-height:44px;padding:10px 14px;border:1px solid #335776;background:#101b2b;color:inherit;border-radius:10px;cursor:pointer;text-align:left}
+.yr-menu summary {display:flex;align-items:center;gap:12px}
+.yr-menu summary::after {content:'▾';color:#00d9ff}
+.yr-menu[open] summary::after {content:'▴'}
+.yr-menu summary::-webkit-details-marker{display:none}
+.yr-items {position:absolute;top:calc(100% + 4px);left:0;display:grid;gap:4px;padding:6px;max-height:calc(100dvh - 120px);width:min(220px,76vw);overflow:auto;overscroll-behavior:contain;background:#10151ff7;border:1px solid #008cff;border-radius:14px;box-shadow:0 12px 28px #0007}
+.yr-items button {display:block;width:100%;font-size:13px;flex:none}
+.yr-items button:hover,.yr-items button[aria-pressed=true]{color:white;background:#074778;border-color:#00d9ff}
+.yr-menu :focus-visible {outline:2px solid #00d9ff;outline-offset:-3px}
+.buzz49-workshop .buzz49-categories {position:relative;pointer-events:none;align-self:flex-start;margin-left:max(54px,env(safe-area-inset-left));padding-top:6px}
+.buzz49-categories>div:has(#buzz-paint-menu-shared),.buzz49-categories>div:has(.buzz-paint-rail){top:54px!important;left:0!important;max-height:calc(100dvh - 116px);pointer-events:auto}
+.buzz49-categories>div:has(#buzz-paint-menu-shared){width:clamp(150px,27vw,210px)!important;background:#10151fed!important;border-radius:12px}
+.buzz49-categories #buzz-paint-menu-shared{max-height:calc(100dvh - 210px)!important;overscroll-behavior:contain}
+.buzz49-categories #buzz-paint-menu-shared :is(button,summary){min-height:42px}

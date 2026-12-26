@@ -1,3 +1,4 @@
+import {RaceMenu} from './RaceMenu';
 import {routeGuide,streetKey} from '../../three/gpsGuide';
 import {switchVehicle} from '../../three/garageProfiles';
 import {gridSlot} from '../../three/raceGrid';
@@ -584,7 +585,7 @@ export function RacingGame({
   const [liftReady, setLiftReady] = useState(false);
   const [garageVisited, setGarageVisited] = useState(false);
   const [wheelIndex,setWheelIndex]=useState(0);
-  const [partWheelIndex,setPartWheelIndex]=useState(2);
+
   const wheelCars=[...UPLOADED_CAR_CATALOG].filter(c=>!/rally-car|formula-racer|classic-formula|endurance-prototype|racing-kart|^gt-race-car$/.test(c.id)).sort((a,b)=>Number(!/Hypercar|Supercar/.test(a.category))-Number(!/Hypercar|Supercar/.test(b.category)));
   const [carPreviewId, setCarPreviewId] = useState<string | null>(null);
   const carPreview = UPLOADED_CAR_CATALOG.find(car => car.id === carPreviewId);
@@ -873,6 +874,12 @@ export function RacingGame({
   }, [phase, steerMode, controlsCfg.steerType]);
 
   // Automatic smartphone landscape request + portrait detection during race
+  const [fullscreen,setFullscreen]=useState(()=>!!document.fullscreenElement)
+  useEffect(()=>{
+    const sync=()=>setFullscreen(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange',sync)
+    return ()=>document.removeEventListener('fullscreenchange',sync)
+  },[])
   const requestLandscapeFullscreen = useCallback(async () => {
     try {
       const el = document.documentElement;
@@ -1099,7 +1106,7 @@ export function RacingGame({
   };
   const openStyle = () => {
     styleBaseline.current = null;
-    setTab('style'); setPanelOpen(true); setPartWheelIndex(2); setStyleCategory('Peinture:8');
+    setTab('style'); setPanelOpen(true); setStyleCategory('Peinture:8');
   };
 
   const updateMeta = useCallback((patch: Partial<RacingMetaSettings>) => {
@@ -3284,7 +3291,35 @@ export function RacingGame({
         <aside className="buzz49-workshop" style={{position:"absolute",inset:0,zIndex:90,pointerEvents:"none",display:"flex",flexDirection:"column",alignItems:"center",background:"transparent"}}>
           
           <style>{`#buzz-paint-menu-shared,#buzz-paint-menu-shared *{box-sizing:border-box}#buzz-paint-menu-shared{background:rgba(8,14,24,0.88)!important;backdrop-filter:blur(8px);border:1px solid rgba(103,232,249,0.24)!important;border-radius:12px!important;padding:6px 4px!important}#buzz-paint-menu-shared :is(button,div,span,img,details,summary){background-color:transparent!important;box-shadow:none!important;border-color:transparent!important}#buzz-paint-menu-shared :is(button,div,span,img,details,summary)::before,#buzz-paint-menu-shared :is(button,div,span,img,details,summary)::after{content:none!important}#buzz-paint-menu-shared button{color:#f8fafc!important;text-shadow:0 1px 4px rgba(0,0,0,.95)!important;background-image:none!important;border:0!important;min-width:0!important;min-height:0!important;height:auto!important;transform:none!important;padding:4px 3px!important;white-space:normal!important;font-weight:700!important}#buzz-paint-menu-shared button[aria-pressed=true],#buzz-paint-menu-shared button.active{color:#00d9ff!important;text-shadow:0 0 10px rgba(0,217,255,.72),0 1px 3px rgba(0,0,0,.95)!important;outline:none!important}#buzz-paint-menu-shared :is(.buzz-parts-carousel,.buzz-parts-rail,.buzz-part-options,.ws-grid-2){display:flex!important;flex-direction:column!important;align-items:center!important;gap:5px!important;width:100%!important;min-width:0!important;height:auto!important;max-height:none!important;overflow:visible!important;padding:0!important;background:transparent!important;border:0!important}#buzz-paint-menu-shared .ws-choice{display:flex!important;flex-direction:column!important;align-items:center!important;width:100%!important;font-size:11px!important;gap:2px!important;color:#cbd5e1!important}#buzz-paint-menu-shared .buzz-part-thumb{width:82px!important;max-width:100%!important;height:52px!important;object-fit:contain!important;background:transparent!important;filter:drop-shadow(0 2px 5px rgba(0,0,0,.65))!important}#buzz-paint-menu-shared .ws-stats-box{display:none!important}#buzz-paint-menu-shared button:not(.ws-choice)[style*="border-radius: 50%"]{background-color:revert-layer}#buzz-paint-menu-shared img{border:0!important;border-radius:0!important}#buzz-paint-menu-shared details,#buzz-paint-menu-shared summary{border:0!important;background:transparent!important;padding:2px!important;color:#f8fafc!important;text-shadow:0 1px 3px rgba(0,0,0,.9)!important}#buzz-paint-menu-shared .ws-choice{border-radius:0!important;box-shadow:none!important;background:transparent!important}`}</style>
-          <div className="buzz49-categories" style={{width:"min(88vw,850px)",pointerEvents:"auto",paddingTop:8,position:"relative"}}><div style={{display:'flex',touchAction:'pan-y',gap:'clamp(4px,1vw,14px)',justifyContent:'flex-start',alignItems:'flex-start',padding:5,height:105}} aria-label="Catégories de personnalisation V74" onPointerDown={e=>{wheelTouch.current=e.clientX;wheelDragging.current=true;wheelMoved.current=false;}} onPointerMove={e=>{if(!wheelDragging.current)return;const dx=e.clientX-wheelTouch.current;if(Math.abs(dx)>18){wheelMoved.current=true;const steps=Math.trunc(dx/18);wheelTouch.current+=steps*18;setPartWheelIndex(i=>((i-steps)%6+6)%6);}}} onPointerUp={()=>{wheelDragging.current=false;}} onPointerCancel={()=>{wheelDragging.current=false;}} onPointerLeave={()=>{wheelDragging.current=false;}} onClickCapture={e=>{if(wheelMoved.current){e.preventDefault();e.stopPropagation();wheelMoved.current=false;}}} onWheel={e=>{e.stopPropagation();setPartWheelIndex(i=>(i+((e.deltaY||e.deltaX)>0?1:-1)+6)%6);}}><button className="buzz-car-arrow" type="button" aria-label="Précédent" onClick={()=>setPartWheelIndex(i=>(i+5)%6)}>‹</button>{[0,1,2,3,4].map(offset=>[['Carrosserie','Kits carrosserie','🚘'],['Jantes et pneus','Jantes et pneus','🛞'],['Peinture','Peinture','🎨'],['mechanical','Moteur et freins','⚙️'],['Décorations','Vinyles','🏁'],['Néons','Néons','💡']][(partWheelIndex+offset+6)%6]).map(([v,label,icon],i)=>{const active=panelOpen&&(v==='mechanical'?tab==='workshop':tab==='style'&&styleCategory.startsWith(v+':'));return <button key={v} type="button" title={label} aria-pressed={active} onClick={()=>{setPartWheelIndex(p=>(p+i)%6);if(active){setPanelOpen(false);setHoodOpen(false);setTrunkOpen(false);return;}setPanelOpen(true);if(v==='mechanical'){const engLayout=getEngineLayout(garage.modelKey);setTab('workshop');setStyleCategory('');setHoodOpen(engLayout==='front');setTrunkOpen(engLayout!=='front');setPartFocus(f=>({angle:engLayout==='front'?0.32:2.79,seq:f.seq+1}));}else{setTab('style');setHoodOpen(false);setTrunkOpen(false);if(v==='Carrosserie')setPartFocus(f=>({angle:0.32,seq:f.seq+1}));if(v==='Jantes et pneus')setPartFocus(f=>({angle:1.57,seq:f.seq+1}));setStyleCategory(v+':'+(v==='Carrosserie'?'':v==='Jantes et pneus'?'':v==='Peinture'?'8':v==='Décorations'?'5':''));}}} style={{flex:'0 0 clamp(58px,10vw,105px)',width:'clamp(58px,10vw,105px)',minWidth:0,height:94,boxSizing:'border-box',transform:`translateY(${Math.abs(i-2)*12}px) scale(${1-Math.abs(i-2)*.13})`,transition:'transform .09s',background:'#111c29',color:'white',border:active?'2px solid #00d9ff':'1px solid #405065',borderRadius:18,padding:4,fontSize:10}}><span style={{display:'block',lineHeight:'12px',whiteSpace:'normal',overflowWrap:'normal',wordBreak:'normal'}}>{label}</span></button>})}<button className="buzz-car-arrow" type="button" aria-label="Suivant" onClick={()=>setPartWheelIndex(i=>(i+1)%6)}>›</button></div>
+          <div className="buzz49-categories">
+            <RaceMenu label="🛠 Atelier">
+              {[
+                ['Carrosserie','Carrosserie','🚘'],['Jantes et pneus','Roues','🛞'],
+                ['Peinture','Peinture','🎨'],['mechanical','Performances','⚙'],
+                ['Décorations','Vinyles','🏁'],['Néons','Néons','💡'],
+              ].map(([v,label,icon])=>{
+                const active=panelOpen && (v==='mechanical'?tab==='workshop':tab==='style'&&styleCategory.startsWith(v+':'))
+                return <button key={v} type="button" aria-pressed={active} onClick={()=>{
+                  setPanelOpen(!active)
+                  setHoodOpen(false)
+                  setTrunkOpen(false)
+                  if(active)return
+                  if(v==='mechanical'){
+                    const front=getEngineLayout(garage.modelKey)==='front'
+                    setTab('workshop')
+                    setStyleCategory('')
+                    setHoodOpen(front)
+                    setTrunkOpen(!front)
+                    setPartFocus(f=>({angle:front?.32:2.79,seq:f.seq+1}))
+                  }else{
+                    setTab('style')
+                    if(v==='Carrosserie'||v==='Jantes et pneus')
+                      setPartFocus(f=>({angle:v==='Carrosserie'?.32:1.57,seq:f.seq+1}))
+                    setStyleCategory(v+':'+(v==='Peinture'?'8':v==='Décorations'?'5':''))
+                  }
+                }}><span aria-hidden="true">{icon}</span> {label}</button>
+              })}
+            </RaceMenu>
 {panelOpen && tab==='style' && styleCategory.startsWith('Peinture:') && <div style={{position:'absolute',top:110,left:'calc(37px + clamp(4px,1vw,14px))',display:'flex',flexDirection:'column',alignItems:'center',gap:3,width:'clamp(58px,10vw,105px)',pointerEvents:'auto',background:'rgba(8,14,24,0.88)',backdropFilter:'blur(8px)',borderRadius:12,padding:'4px 0',boxSizing:'border-box'}}><button type="button" aria-label="Couleurs précédentes" onClick={e=>e.currentTarget.parentElement?.querySelector('.buzz-paint-rail')?.scrollBy({top:-180,behavior:'smooth'})} style={{flex:'0 0 25px',borderRadius:'50%',background:'transparent',color:'white',border:0}}>⌃</button><div className="buzz-paint-rail" style={{display:'flex',flexDirection:'column',maxHeight:'min(48vh,320px)',minHeight:0,overflowY:'auto',overflowX:'hidden',gap:6,padding:'4px 5px',alignItems:'center',touchAction:'pan-y',scrollbarWidth:'thin'}}>{PAINT_PALETTE.map((p,i)=><button key={i} type="button" title={`Couleur ${i+1}`} aria-label={`Couleur ${i+1}`} aria-pressed={paintHex===p.hex} onClick={()=>updateGarage({paintIdx:i,customPaint:undefined})} style={{width:30,height:30,flex:'0 0 30px',borderRadius:'50%',background:`#${p.hex.toString(16).padStart(6,'0')}`,border:paintHex===p.hex?'3px solid #00d9ff':'1px solid #8895a4',padding:0,cursor:'pointer'}}/>)}<label title="Couleur personnalisée" style={{position:'relative',width:30,height:30,flex:'0 0 30px',borderRadius:'50%',background:'conic-gradient(red,yellow,lime,cyan,blue,magenta,red)'}}><input aria-label="Couleur personnalisée" type="color" style={{position:'absolute',inset:0,opacity:0,width:'100%',height:'100%'}} value={'#'+paintHex.toString(16).padStart(6,'0')} onChange={e=>updateGarage({customPaint:parseInt(e.target.value.slice(1),16)})}/></label></div><button type="button" aria-label="Couleurs suivantes" onClick={e=>e.currentTarget.parentElement?.querySelector('.buzz-paint-rail')?.scrollBy({top:180,behavior:'smooth'})} style={{flex:'0 0 25px',borderRadius:'50%',background:'transparent',color:'white',border:0}}>⌄</button></div>}
           {panelOpen && !(tab==='style' && styleCategory.startsWith('Peinture:')) && (<div style={{position:'absolute',top:110,left:'calc(37px + clamp(4px,1vw,14px))',display:'flex',flexDirection:'column',alignItems:'center',gap:3,width:'clamp(72px,13vw,132px)',pointerEvents:'auto',background:'transparent',padding:0,boxSizing:'border-box'}}><button type="button" aria-label="Fermer les améliorations" onClick={()=>{if(tab==='style' && /^(Carrosserie|Jantes et pneus):.+$/.test(styleCategory)){setStyleCategory(styleCategory.split(':')[0]+':');return;}setPanelOpen(false);setHoodOpen(false);setTrunkOpen(false);}} style={{background:'rgba(8,14,24,0.85)',border:0,color:'#f8fafc',borderRadius:'50%',width:26,height:26,cursor:'pointer'}}>×</button><button type="button" aria-label="Précédents" onClick={e=>e.currentTarget.parentElement?.querySelector('#buzz-paint-menu-shared')?.scrollBy({top:-180,behavior:'smooth'})} style={{background:'transparent',border:0,color:'white'}}>⌃</button><div id="buzz-paint-menu-shared" style={{display:'flex',flexDirection:'column',alignItems:'center',gap:6,width:'100%',maxHeight:'min(48vh,320px)',overflowY:'auto',overflowX:'hidden',touchAction:'pan-y',scrollbarWidth:'thin'}}>
           {panelOpen && tab==='style' && (styleCategory==='Carrosserie:' || styleCategory==='Jantes et pneus:') && <div style={{display:'flex',flexDirection:'column',alignItems:'stretch',gap:3,width:'100%',padding:2}}>{(styleCategory.startsWith('Carrosserie:') ? Object.keys(PARTS).map(k=>[k,({spoiler:'Aileron',front:'Pare-chocs avant',rear:'Pare-chocs arrière',hood:'Capot',skirt:'Bas de caisse',lights:'Phares',fenders:'Ailes',mirrors:'Rétros',taillights:'Feux arrière',exhaust:'Échappement',intercooler:'Intercooler'} as Record<string,string>)[k] || k]) : styleCategory.startsWith('Jantes') ? [['9','Jantes'],['6','Diamètre'],['7','Pneus']] : []).map(([k,label])=><button key={k} type="button" aria-pressed={styleCategory.endsWith(':'+k)} onClick={()=>{setStyleCategory(styleCategory.split(':')[0]+':'+k);setPartFocus(f=>({angle:['front','hood','lights','intercooler'].includes(k)?0.32:['rear','spoiler','taillights','exhaust'].includes(k)?2.79:['9','6','7'].includes(k)?1.57:1.48,seq:f.seq+1}));}} style={{flex:'0 0 auto',minWidth:0,border:0,background:'transparent',color:'#f8fafc',fontSize:11,display:'flex',flexDirection:'column',alignItems:'center',gap:3}}>{label}</button>)}</div>}
@@ -3437,9 +3472,9 @@ export function RacingGame({
             {tab === 'workshop' && (
               <>
                 <div className="buzz-mechanical-controls">
-                  <details open><summary>Suspension • hauteur de caisse</summary><label>Hauteur : {Math.round(garage.rideHeight*1000)} mm<input type="range" min={-0.08} max={0.12} step={0.005} value={garage.rideHeight} onChange={e=>updateGarage({rideHeight:Number(e.target.value)})}/></label><button className="ws-choice" onClick={()=>updateGarage({rideHeight:0})}>Origine</button></details>
-                  <details><summary>Freins</summary><div className="ws-grid-2">{['Origine','Sport','Compétition','Carbone'].map((name,i)=><button key={name} className={`ws-choice${garage.brakeTier===i?' active':''}`} onClick={()=>{updateGarage({brakeTier:i});}}>{name}</button>)}</div><label>Répartition avant : {garage.brakeBias}%<input type="range" min={45} max={75} value={garage.brakeBias} onChange={e=>updateGarage({brakeBias:Number(e.target.value)})}/></label><label><input type="checkbox" checked={garage.absEnabled} onChange={e=>updateGarage({absEnabled:e.target.checked})}/> ABS</label></details>
-                  <details open><summary>Compartiment moteur</summary>{(()=>{const engL=getEngineLayout(garage.modelKey);const isBayOpen=engL==='front'?hoodOpen:trunkOpen;return <button className="ws-choice" onClick={()=>{if(engL==='front'){setHoodOpen(v=>!v);setTrunkOpen(false);setPartFocus(f=>({angle:0.32,seq:f.seq+1}));}else{setTrunkOpen(v=>!v);setHoodOpen(false);setPartFocus(f=>({angle:2.79,seq:f.seq+1}));}}}>{isBayOpen?'Fermer le compartiment moteur':'Ouvrir le compartiment moteur'}</button>;})()}</details>
+                  <details name="mechanics"><summary>↕ Suspension</summary><label>Hauteur : {Math.round(garage.rideHeight*1000)} mm<input type="range" min={-0.08} max={0.12} step={0.005} value={garage.rideHeight} onChange={e=>updateGarage({rideHeight:Number(e.target.value)})}/></label><button className="ws-choice" onClick={()=>updateGarage({rideHeight:0})}>Origine</button></details>
+                  <details name="mechanics"><summary>◉ Freins</summary><div className="ws-grid-2">{['Origine','Sport','Compétition','Carbone'].map((name,i)=><button key={name} className={`ws-choice${garage.brakeTier===i?' active':''}`} onClick={()=>{updateGarage({brakeTier:i});}}>{name}</button>)}</div><label>Répartition avant : {garage.brakeBias}%<input type="range" min={45} max={75} value={garage.brakeBias} onChange={e=>updateGarage({brakeBias:Number(e.target.value)})}/></label><label><input type="checkbox" checked={garage.absEnabled} onChange={e=>updateGarage({absEnabled:e.target.checked})}/> ABS</label></details>
+                  <details name="mechanics"><summary>⚙ Compartiment moteur</summary>{(()=>{const engL=getEngineLayout(garage.modelKey);const isBayOpen=engL==='front'?hoodOpen:trunkOpen;return <button className="ws-choice" onClick={()=>{if(engL==='front'){setHoodOpen(v=>!v);setTrunkOpen(false);setPartFocus(f=>({angle:0.32,seq:f.seq+1}));}else{setTrunkOpen(v=>!v);setHoodOpen(false);setPartFocus(f=>({angle:2.79,seq:f.seq+1}));}}}>{isBayOpen?'Fermer le compartiment moteur':'Ouvrir le compartiment moteur'}</button>;})()}</details>
                 </div>
                 <div className="ws-stats-box">
                   <div className="ws-stat-row">
@@ -3490,7 +3525,7 @@ export function RacingGame({
                   </button>
                 </div>
 
-                <details className="ws-field buzz-part" open><summary><span>⚙️</span> {getEngineLayout(garage.modelKey) === 'front' ? 'Bloc moteur (capot avant ouvert)' : 'Bloc moteur (compartiment arrière ouvert)'}</summary>
+                <details name="mechanics" className="ws-field buzz-part"><summary><span>⚙️</span> {getEngineLayout(garage.modelKey) === 'front' ? 'Bloc moteur (capot avant ouvert)' : 'Bloc moteur (compartiment arrière ouvert)'}</summary>
                   <div className="ws-grid-2">
                     {ENGINE_BLOCKS.map((eb) => (
                       <button
@@ -3511,7 +3546,7 @@ export function RacingGame({
                   </div>
                 </details>
 
-                <details className="ws-field buzz-part" open><summary><span>💨</span> Turbo / Compresseur</summary>
+                <details name="mechanics" className="ws-field buzz-part"><summary><span>💨</span> Turbo / Compresseur</summary>
                   <div className="ws-grid-2">
                     {TURBO_OPTIONS.map((tb) => (
                       <button
@@ -3532,7 +3567,7 @@ export function RacingGame({
                   </div>
                 </details>
 
-                <details className="ws-field buzz-part"><summary><span>🔩</span> Filtre à air</summary>
+                <details name="mechanics" className="ws-field buzz-part"><summary><span>🔩</span> Filtre à air</summary>
                   <div className="ws-grid-2">
                     {AIR_FILTERS.map((af) => (
                       <button
@@ -4412,8 +4447,12 @@ export function RacingGame({
                 <button type="button" className="hub-btn-primary" onClick={() => setLocalPaused(false)}>▶ Reprendre</button>
                 <button type="button" className="hub-btn-secondary" onClick={() => { setLocalPaused(false); resetReqRef.current = true; }}>↺ Remise sur la piste</button>
                 <button type="button" className="hub-btn-secondary" onClick={() => { setLocalPaused(false); setGarageDeparting(false); setLiftReady(true); setVehicleConfirmed(true); setPanelOpen(false); setRouteReady(true); setGarageVisited(true); setPhase('garage'); }}>⚒ Garage</button>
-                <button type="button" className="hub-btn-secondary" onClick={()=>{setLocalPaused(false);setRouteReady(true);setShowroomOpen(true);setVehicleConfirmed(false);setGarageVisited(true);setGarageDeparting(false);setPanelOpen(false);setMpRaceActive(false);setPhase('garage');}}>Changer de véhicule</button>
+                <button type="button" className="hub-btn-secondary" onClick={()=>{setLocalPaused(false);setRouteReady(true);setShowroomOpen(true);setVehicleConfirmed(false);setGarageVisited(true);setGarageDeparting(false);setPanelOpen(false);setMpRaceActive(false);setPhase('garage');}}>⇄ Changer de véhicule</button>
                 <button type="button" className="hub-btn-secondary" onClick={() => { setLocalPaused(false); setGarageDeparting(false); setMpRaceActive(false); setHubStep(freeChoice ? 'city' : 'track'); setPhase('hub'); }}>↗ Retour aux parcours</button>
+                <button type="button" className="hub-btn-secondary" onClick={()=>{
+                  if(document.fullscreenElement)void document.exitFullscreen()
+                  else void requestLandscapeFullscreen()
+                }}>{fullscreen?'⛶ Quitter le plein écran':'⛶ Plein écran / Paysage'}</button>
               </div>
 
               <details name="pause"><summary>⚙ Conduite et écran</summary>
@@ -4478,9 +4517,7 @@ export function RacingGame({
                 <button type="button" className="hub-chip" onClick={() => setShowPcPedals((v) => !v)}>
                   Pédales écran: {showPcPedals ? 'ON' : 'OFF'}
                 </button>
-                <button type="button" className="hub-chip" onClick={() => void requestLandscapeFullscreen()}>
-                  Plein écran / Paysage
-                </button>
+
                 <button type="button" className="hub-chip" onClick={() => updateControls({ ...DEFAULT_CONTROLS_SETTINGS, keys: { ...DEFAULT_CONTROLS_SETTINGS.keys }, offsets: {} })}>
                   Réinitialiser
                 </button>

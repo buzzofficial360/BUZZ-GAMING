@@ -1,3 +1,4 @@
+import {RaceMenu} from './RaceMenu';
 import { useEffect, useMemo, useState } from 'react';
 import type { CarCategory, CarSpec } from '../../three/raceSettings';
 import { generateCarThumbnails, getCachedCarThumbnail } from './carThumbnails';
@@ -203,16 +204,14 @@ export function CarShowroomGrid({
         </div>
       </div>
 
-      {/* Horizontal Category Filter Strip (magenta active tab!) */}
-      <div className="hz-filter-bar" role="tablist" aria-label="Catégories de véhicules">
-        {FILTER_TABS.map((t) => {
+      <RaceMenu label={'🚘 '+(FILTER_TABS.find(t=>t.key===filter)?.label??'Véhicules')}>
+        {FILTER_TABS.filter(t=>t.key==='ALL'||cars.some(c=>c.category===t.key)).map((t) => {
           const active = filter === t.key;
           return (
             <button
               key={t.key}
               type="button"
-              role="tab"
-              aria-selected={active}
+              aria-pressed={active}
               className={`hz-filter-tab${active ? ' active' : ''}`}
               onClick={() => {
                 setFilter(t.key);
@@ -224,7 +223,7 @@ export function CarShowroomGrid({
             </button>
           );
         })}
-      </div>
+      </RaceMenu>
 
       {/* Main Split: Left Focus Specs + Right 2-row White Studio Card Grid */}
       <div className="hz-body">

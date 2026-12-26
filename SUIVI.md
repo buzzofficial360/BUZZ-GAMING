@@ -51,3 +51,6 @@ Après de23521, Chromium 844 × 390 émulé, Paris, recherche « rue », choix d
 
 ## 02 • Façades
 fronts.ts et openCityWorld.ts ajoutent des intérieurs simulés dans les textures avec éclairage, étagères et mobilier. Enseignes localisées sur les 15 cartes. Masque d’occlusion et rugosité partagent une texture. Test Canvas Chromium sur 12 variantes jour/nuit, limites du dessin, enseignes Tokyo et Istanbul, occlusion en haut et au milieu 114/248, rugosité 24. Build et TypeScript réussis. Relief POM et vérification visuelle de chaque quartier NON TESTÉS.
+
+## Catalogue et atelier
+Menus déroulants communs, accordéon mécanique et accès au plein écran depuis la pause. Lint et build réussis. Chromium tactile simulé en 844×390 puis 390×844, filtre Rallye, ouverture de l’atelier, un seul panneau mécanique ouvert et accès à la peinture. Plein écran à contrôler sur appareil.
