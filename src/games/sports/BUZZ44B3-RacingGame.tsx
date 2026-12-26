@@ -260,7 +260,7 @@ function loadGarageConfig(): GarageConfig {
     return {
       modelKey,
       customPaint: typeof p.customPaint === "number" ? p.customPaint & 0xffffff : undefined,
-      vinylId: VINYLS.includes(p.vinylId) ? p.vinylId : undefined,
+      vinylId: typeof p.vinylId === 'string' && VINYLS.includes(p.vinylId) ? p.vinylId : undefined,
       customParts: p.customParts && typeof p.customParts === "object" ? p.customParts : {},
       paintIdx: Math.max(0, Math.min(PAINT_PALETTE.length - 1, Number(p.paintIdx ?? DEFAULT_GARAGE.paintIdx))),
       rimIdx: Math.max(0, Math.min(RIM_PALETTE.length - 1, Number(p.rimIdx ?? DEFAULT_GARAGE.rimIdx))),

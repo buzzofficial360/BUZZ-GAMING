@@ -293,7 +293,7 @@ function loadGarageConfig(): GarageConfig {
     return {
       modelKey,
       customPaint: typeof p.customPaint === "number" ? p.customPaint & 0xffffff : undefined,
-      vinylId: VINYLS.includes(p.vinylId) ? p.vinylId : undefined,
+      vinylId: typeof p.vinylId === 'string' && VINYLS.includes(p.vinylId) ? p.vinylId : undefined,
       customParts: p.customParts && typeof p.customParts === "object" ? p.customParts : {},
       paintIdx: Math.max(0, Math.min(PAINT_PALETTE.length - 1, Number(p.paintIdx ?? DEFAULT_GARAGE.paintIdx))),
       rimIdx: Math.max(0, Math.min(RIM_PALETTE.length - 1, Number(p.rimIdx ?? DEFAULT_GARAGE.rimIdx))),
@@ -1107,7 +1107,7 @@ export function RacingGame({
       if (raw && raw.length >= 4) {
         const points = raw.filter((p,i) => i === 0 || Math.hypot(p[0]-raw[i-1][0],p[2]-raw[i-1][2]) > .05);
         if (points.length > 4 && Math.hypot(points[0][0]-points[points.length-1][0],points[0][2]-points[points.length-1][2]) < .05) points.pop();
-        if (points.length >= 4) spec = {...spec, nativeAsset: undefined, hasSea: false, sandIntensity: 0, points, name: cityRoutes[index]?.name ?? spec.name, hasBuildings: true, roadWidth: 9, circuitStyle: 'city_gp'};
+        if (points.length >= 4) spec = {...spec, hasSea: false, sandIntensity: 0, points, name: cityRoutes[index]?.name ?? spec.name, hasBuildings: true, roadWidth: 9, circuitStyle: 'city_gp'};
       }
     }
     const isMp = mpRaceActiveRef.current && !!mpRoomRef.current;

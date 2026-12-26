@@ -26,3 +26,6 @@ Sauvegardes locales en attente de sélection du dépôt dans la connexion GitHub
 V3 à V7 publiées et vérifiées sur grok-recovery. Le blocage GitHub est levé.
 raceGrid.ts et RacingGame.tsx espacent les départs selon la largeur et valident les obstacles après chargement en solo. La remise sur piste évite les concurrents. openCityWorld.ts restitue la direction de la rue.
 Build réussi. scripts/test-racing.mjs contrôle les liaisons et 867 boucles urbaines ainsi que deux sens uniques GPS. scripts/grid-test.ts simule sept places et une remise en piste sur 500 circuits auto et 5 023 entrées ville/mode. Détail dans grilles.txt. Les modes peuvent partager un tracé. Test géométrique sans rendu, relief ni obstacles de la scène complète. Multijoueur et conduite réelle NON TESTÉS.
+
+## Contrôle TypeScript
+Les six copies historiques de RacingGame conservent leurs fonctionnalités. Validation de vinylId avant lecture et retrait de la propriété nativeAsset obsolète laissée à undefined. npm run lint réussi sur tout le projet.
