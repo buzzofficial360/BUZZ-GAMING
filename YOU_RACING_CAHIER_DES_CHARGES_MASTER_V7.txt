@@ -1,0 +1,308 @@
+CAHIER DES CHARGES MAÎTRE V7 — 26 décembre 2026
+
+=== V7 — ORGANISATION FINALE VALIDÉE === Ces consignes remplacent toute directive contradictoire des versions précédentes. Conserver les acquis et la fluidité. Ne pas repartir de zéro.
+
+0.  LIVRAISON PRIORITAIRE Avant toute nouvelle modification, sauvegarder et livrer la version jouable actuelle. Tester un petit TXT téléchargeable, fournir le ZIP complet fractionné en volumes de 100 Mo maximum, l’installateur léger, le bundle Git, les sommes SHA-256 et les instructions de reconstitution. Vérifier les liens et attendre la confirmation de récupération. Aperçu jouable privé si possible. Aucun frais, aucun déploiement public, aucune modification de main.
+
+1.  FLUX DÉFINITIF, SIMPLE ET RAPIDE Étape 1 : accueil avec vue de New York photoréaliste en 3D, identité YOU RACING. Étape 2 : choisir le mode (exploration libre ou compétition), puis le type de course, la ville et le parcours selon le mode. En exploration libre, la destination GPS peut rester facultative. Étape 3 : accéder directement au showroom/garage de sélection, sans écran intermédiaire Homme/Femme. Ce choix est SUPPRIMÉ pour réduire le nombre de menus et le temps d’attente. Conserver uniquement des affiches décoratives de pin-up féminines adultes, non explicites, dans le garage. Ne pas développer de sélection de sexe ni de décor conditionnel. Étape 4 : choisir le véhicule via le menu déroulant latéral existant amélioré, puis accéder à l’atelier de personnalisation avec pont élévateur si nécessaire. Étape 5 : lancer directement la course ou l’exploration dans la ville, sur un point de départ routier valide. SUPPRIMER la séquence de sortie physique du garage pendant le lancement de la course : pas de trajet depuis le garage, pas de porte ou rampe imposée, pas de retour intermédiaire au garage. Conserver le retour volontaire au garage et le changement de véhicule depuis la pause.
+
+2.  CATALOGUE SELON LE MODE Compétition : voitures sportives, supercars, hypercars et quelques citadines adaptées au début du mode Évolution. Déblocages progressifs et performances cohérentes. Aucun camion de pompiers, véhicule de police, ambulance ou utilitaire inadapté à la course. Exploration libre urbaine : tous les véhicules compatibles, y compris les véhicules d’intervention et utilitaires disponibles dans les branches GitHub. Gyrophares et sirènes activables pour les véhicules équipés. Pas de poursuites policières ni de missions à développer maintenant. Conserver le showroom actuel. Menu latéral noir/anthracite et bleu électrique/cyan, catégories compactes, grandes vignettes des vrais modèles, tri par puissance et modèle, fond suffisamment opaque. Cliquer sur une catégorie affiche ses véhicules. Cliquer sur un véhicule le sélectionne, l’affiche immédiatement dans le showroom et FERME OBLIGATOIREMENT le menu déroulant. Fiche technique séparée, rotation 360°, réouverture facile. Adapter PC et smartphone.
+
+3.  GARAGE ET IDENTITÉ GRAPHIQUE Remplacer le vert décoratif actuel par le bleu électrique (#008CFF) et cyan (#00D9FF), sur fond noir profond (#10151F) et anthracite (#202B39). Appliquer au garage, showroom, menus, boutons, icônes et éclairages décoratifs, sans modifier les couleurs choisies des véhicules ni la végétation. Conserver le menu de pause fonctionnel et adopter les maquettes compactes validées. Revoir l’organisation des armoires : disposer les meubles et outils contre les murs, éviter les doublons, dégager le pont, la circulation, la caméra et les accès. Ne pas supprimer arbitrairement les équipements utiles. Affiches pin-up féminines adultes non explicites. Remplacer les inscriptions BUZZ360 restantes par YOU RACING / YOU GARAGE / YOU360 selon le contexte. Conserver les corrections V6 : capot, pont, aperçus des kits, caméra rapprochée pour les roues, fiche technique latérale, raccords carrosserie, vinyles et néons. Accélération adaptée aux catégories, NOS efficace et bonbonnes de recharge. Préserver les améliorations des villes, végétation cohérente, piétons, animaux, circulation, GPS et performances.
+
+=== ARCHIVE DES DIRECTIVES V6 ET ANTÉRIEURES === Les instructions historiques ci-dessous restent applicables sauf contradiction avec V7. En particulier, ignorer toute ancienne demande de sélection Homme/Femme, de décoration conditionnelle, de sortie physique obligatoire du garage ou de choix du véhicule avant le parcours.
+
+
+CAHIER DES CHARGES MAÎTRE V6 — 26 décembre 2026
+
+=== V6 — DIRECTIVES PRIORITAIRES APRÈS ESSAI DU JEU ===
+Les présentes directives priment sur les versions antérieures en cas de contradiction. Conserver intégralement les acquis, notamment la rapidité de chargement constatée lors de l'essai. Ne pas repartir de zéro.
+
+0. LIVRAISON AVANT TOUT TRAVAIL
+Sauvegarder immédiatement la version actuellement jouable. Fournir un petit TXT de test, l'installateur léger, le bundle Git et le ZIP complet en volumes de 100 Mo maximum (cette limite remplace les 400 Mio de la V5), liens individuels, SHA-256 et instructions Windows/7-Zip. Tester l'intégrité et la reconstitution. Le lien preview.chatgpt.site vers le ZIP de 778 Mo charge indéfiniment chez l'utilisateur : ne pas considérer la livraison comme réussie. Essayer de véritables pièces jointes téléchargeables via sandbox:/mnt/data/ uniquement si ce mécanisme est disponible, sinon un transfert autorisé ou une branche Git dédiée si authentification disponible. Fournir aussi un aperçu jouable privé si possible. Attendre confirmation de récupération d'une sauvegarde exploitable avant les corrections. Aucun frais, aucun déploiement public, aucune modification de main.
+
+1. ACCUEIL ET FLUX DÉFINITIF
+Accueil New York photoréaliste 3D, choix Homme/Femme, puis choix du mode (compétition ou exploration libre), de la ville et du parcours AVANT la sélection du véhicule. Ensuite showroom, atelier de personnalisation, départ direct dans la ville ou la course sans retour inutile au garage. En exploration libre permettre de choisir une destination GPS ou de rouler librement. Retour au garage et changement de véhicule sans rechargement complet. Remplacer les inscriptions visibles BUZZ360 restantes par YOU360 / YOU RACING / YOU GARAGE selon le contexte. Rétablir les affiches pin-up adultes non explicites : femmes si Homme, hommes si Femme. Redisposer les armoires et équipements sans encombrer le garage.
+
+2. SHOWROOM — MENU VALIDÉ
+Conserver le showroom actuel et adopter le principe du menu compact noir et bleu électrique/cyan proposé, cohérent avec le menu de pause et adapté au smartphone. Menu déroulant latéral, catégories compactes (citadines, berlines sportives, supercars, hypercars, SUV, utilitaires, police, pompiers, ambulances), largeur suffisante, fond opaque lisible. Tri par puissance, marque et modèle lorsque connus. Grandes vignettes des véritables véhicules GLB, peu de texte, pas de grandes tuiles de catégories. Cliquer sur une catégorie révèle ses véhicules. OBLIGATOIRE : dès qu'on clique sur un véhicule, le sélectionner, l'afficher dans le showroom et fermer automatiquement le menu déroulant pour ne pas masquer la voiture. Réouverture simple. Fiche technique séparée sur le côté, rotation 360 degrés. Charger progressivement les aperçus et les modèles. Récupérer tous les véhicules compatibles des branches existantes, sans inventer des modèles ou caractéristiques réelles inconnues. Véhicules d'intervention (police, fourgons, pompiers, ambulances) et utilitaires sélectionnables uniquement en exploration libre urbaine, pas en compétition. Gyrophares animés, sirènes activables, conduite adaptée au poids. Pas de poursuites ni missions pour l'instant.
+
+3. ATELIER ET PERSONNALISATION
+Conserver le pont élévateur fonctionnel et les menus déroulants existants. Remplacer les mots des catégories par des icônes compréhensibles, avec libellés accessibles. Aperçus graphiques des jantes, pneus, pare-chocs, ailerons, kits, même illustrations schématiques si aucun aperçu fidèle disponible (les identifier comme tels). Caméra rapprochée sur la pièce sélectionnée, notamment roues/pneus. Corriger les ailes, raccords et découpes des kits, éviter intersections et pièces flottantes. Supprimer l'option pneus carbone incohérente. Rétablir ouverture/fermeture du capot sans séparation incorrecte. Montrer les modifications mécaniques si modèles compatibles. Fiche technique latérale avant/après (puissance, couple, accélération, vitesse, freinage, adhérence), pas cachée en bas. Expliquer répartition de freinage et ABS. Vinyles uniquement sur carrosserie extérieure, pas dans l'habitacle. Néons sélectionnables et visibles immédiatement dans l'atelier. Vérifier moteur, turbo, filtre, boîte, suspension et NOS. Préserver les fonctions déjà opérationnelles.
+
+4. CONDUITE ET NOS
+Accélération plus franche des sportives et supercars, calibrée selon masse, puissance, transmission et adhérence. Repères indicatifs 0-100 km/h : citadine 10-14 s, sportive 3,5-5 s, supercar 2,5-3,5 s, hypercar 1,8-2,8 s, sans prétendre à des données constructeur non vérifiées. Tester les reprises, freinage, direction, NOS et sensation de vitesse. Bonbonnes NOS 3D bleues à récupérer occasionnellement sur parcours et en exploration libre, recharge partielle, effet sonore/visuel léger, réapparition temporisée en libre, sans encombrer les rues. Conserver la maîtrise du véhicule.
+
+5. VILLES — PRIORITÉ PHOTORÉALISME
+Le macadam et certains arbres sont désormais réussis selon l'essai : préserver ces acquis, vérifier les quinze villes. Retravailler fortement les façades répétitives, architecture locale, volumes, vitrines, textures et monuments correctement implantés et dimensionnés. Respecter les données OSM, vrais noms de rues, aucune invention présentée comme réelle. Afficher le nom de rue au-dessus de la mini-carte rectangulaire horizontale, légèrement agrandie, trois tailles. GPS libre avec destinations et étapes, restaurants, cafés, commerces, parcs, monuments et promenades.
+Végétation : conserver les beaux arbres 3D, varier modèles, tailles et orientations selon les espèces locales plausibles. Utiliser les espèces et positions OSM lorsqu'elles sont renseignées ; sinon implantation plausible, sans prétendre à une exactitude botanique. Pas de palmiers ou baobabs incohérents dans les villes tempérées. Placer prioritairement les arbres dans l'herbe, parcs, bandes vertes et terre-pleins ; trottoirs seulement dans des fosses aménagées sans gêner piétons, vitrines ou chaussées. Vérifier les quinze villes.
+Augmenter raisonnablement l'activité : véhicules 3D variés (citadines, secours, utilitaires), piétons animés avec proportions et démarche naturelles, traversées cohérentes, chiens de plusieurs modèles en laisse avec promeneurs, chats variés de taille réaliste et visibles, cyclistes sur vélos, motards sur motos et scooters avec position et animations adaptées. Les vélos groupés sans conducteur servent uniquement au stationnement. Pas de mannequins cubiques, doublons superposés, objets flottants ou feux au milieu des routes. Utiliser les GLB compatibles disponibles ; signaler les ressources manquantes plutôt que fabriquer des substituts médiocres. LOD, instanciation, pooling, streaming et densité adaptative pour conserver la fluidité.
+
+6. MENU PAUSE VALIDÉ
+Conserver toutes les fonctions du menu actuel et adopter la maquette noire, bleu électrique et cyan, boutons arrondis, icônes, adaptée PC et smartphone. Reprendre, remise sur piste, garage, changer véhicule, parcours, paramètres. Séparer commandes PC/mobile. Reconfiguration intuitive : cliquer sur la touche affichée puis presser la nouvelle touche, gérer conflits et réinitialisation. Éviter les libellés génériques « touche » sans valeur. Plein écran PC, orientation paysage mobile. Expliquer gyroscope (inclinaison du téléphone), embrayage manuel/automatique, aide au drift. Vérifier que les profils Auto/Fluide/Moyen/Élevé/Ultra modifient réellement les paramètres et distinguer résolution de qualité graphique ; corriger les valeurs identiques ou incohérentes si constatées. Vérifier phares, klaxon, NOS, caméra et commandes. Empêcher le défilement derrière la pause. Un seul menu de pause.
+
+7. VALIDATION ET LIMITES
+Tester réellement dans Chromium et si possible sur appareils représentatifs : accueil, choix parcours avant voiture, fermeture automatique du menu à chaque sélection, garage, capot, pièces, véhicules de secours et effets, accélération, NOS, exploration et GPS, pause et retour. Captures réelles et rapport des défauts restants. Ne pas annoncer 60 FPS PC / 30 FPS mobile sans mesures sur matériel adapté. Préserver les autres jeux YOU GAMING. Livrer une nouvelle sauvegarde après chaque étape importante. Les poursuites policières, infractions et missions restent hors périmètre actuel.
+
+=== ARCHIVE CUMULATIVE V5 ET ANTÉRIEURES (V6 PRIME) ===
+CAHIER DES CHARGES MAÎTRE V5 — 26 décembre 2026
+
+=== V5 — MÉTHODE DE LIVRAISON PRIORITAIRE ===
+Dans mon autre conversation ChatGPT, les fichiers sont créés dans /mnt/data puis exposés par un lien Markdown de type [Télécharger](sandbox:/mnt/data/nom_du_fichier.txt). Ces liens fonctionnent sur mon PC. Si ton environnement Codex prend en charge ce mécanisme, crée ou copie les archives dans son répertoire de livraison de fichiers et publie-les comme véritables pièces jointes téléchargeables (par exemple via sandbox:/mnt/data/ si ce chemin est effectivement pris en charge). Ne fournis pas de lien fictif ni de simple lien vers un aperçu du workspace. Vérifie que chaque fichier existe avant de publier son lien. Commence par un petit fichier TXT de test et l’installateur léger. Si ce mécanisme n’est pas disponible, explique précisément la limitation et propose une méthode alternative autorisée.
+Livre aussi le ZIP complet fractionné en volumes de 400 Mio maximum (419430400 octets), numérotés dans l’ordre, avec un lien individuel pour chaque volume, un fichier LIRE-MOI expliquant la reconstitution sous Windows avec 7-Zip, et les sommes SHA-256. Vérifie la reconstitution et l’intégrité avant livraison. Ne demande pas de copier manuellement des millions de caractères de patch. Conserve le bundle Git et l’installateur léger séparément. Ne modifie pas main, ne déploie rien publiquement et n’engage aucun frais. Attends ma confirmation de téléchargement avant tout développement supplémentaire. Cette priorité V5 complète et prime sur la V4.
+
+=== V4 — PRIORITÉ ABSOLUE AVANT TOUT DÉVELOPPEMENT ===
+ÉTAPE 0 OBLIGATOIRE : LIVRER LA V2 ACTUELLE AVANT DE MODIFIER LE JEU.
+Ne commence aucune correction graphique, modification du garage, enrichissement GPS ni autre fonctionnalité avant cette livraison. Sauvegarde le code et les ressources actuels sans modifier main. Fournis immédiatement un ZIP réellement téléchargeable du jeu actuel, ainsi que l’installateur léger et le bundle Git si disponibles. Fractionne le ZIP si nécessaire. Les liens précédents ouvrent un aperçu inutilisable : ne considère pas la livraison comme réussie sur la seule base de la création d’une archive. Vérifie son intégrité et utilise un mécanisme de téléchargement accessible à l’utilisateur, si disponible. Si impossible, indique précisément le blocage et propose une solution de transfert concrète, sans achat ni déploiement public. Une branche GitHub dédiée peut être utilisée si authentification et autorisation disponibles, sans toucher à main. Fournis aussi un aperçu jouable privé si possible, sinon les instructions locales.
+ARRÊT OBLIGATOIRE : attends que je confirme avoir effectivement récupéré une sauvegarde exploitable avant de commencer le reste du cahier des charges. Si le quota s’épuise, cette sauvegarde doit permettre de reprendre sans perdre la V2. Après ma confirmation seulement, poursuis les directives cumulatives ci-dessous et livre une nouvelle sauvegarde à chaque étape importante.
+Cette consigne V4 prime sur toutes les consignes antérieures.
+
+Priorité : le complément final ci-dessous actualise les chiffres et consignes de la V1.
+
+YOU RACING — CAHIER DES CHARGES CUMULATIF — 26 décembre 2026
+Document maître V1. Les précisions les plus récentes priment. Ne pas refaire les tâches déjà validées.
+
+YOU GAMING / YOU RACING — Mission Codex complète
+
+Dépôt : https://github.com/buzzofficial360/BUZZ-GAMING Branches : main,
+ressources-3d, grok-recovery. Ce document complète et remplace le brief
+tronqué à la section 7. Poursuis l’analyse déjà engagée sans recommencer
+inutilement. Travaille sur une branche dédiée you-racing-codex, sans
+modifier main ni déployer. Compare les branches accessibles et préserve
+les améliorations existantes. Ne suppose pas que les modifications
+Gemini ou Grok non enregistrées sont disponibles.
+
+1. Objectif
+
+Jeu automobile immersif et fluide sur PC et smartphone, dans le
+navigateur. GTA V est une référence visuelle, pas un moteur à
+reproduire. Conserve Three.js et TypeScript. Renommage visible YOU
+GAMING / YOU RACING sans casser les identifiants internes.
+
+2. Ressources GitHub exclusivement
+
+Vérifie le catalogue réel : Gemini annonçait 418 GLB uniques dans son
+espace de travail, chiffre non confirmé pour GitHub. Examine
+public/assets/models/BUZZ-GLB-FINAL et les autres dossiers, notamment
+99 - A identifier. Exploite les véritables modèles existants :
+bâtiments, monuments, commerces, véhicules, secours, personnages,
+animaux, motos, vélos, pièces, terrasses, mobilier, végétation. Aucun
+modèle inventé pour remplacer les ressources existantes, aucun
+téléchargement de ressources externes sans autorisation, aucune
+suppression de modèle unique. Signale les ressources manquantes.
+Préserve les licences et textures originales. Distingue modèles
+présents, référencés, chargés et effectivement visibles.
+
+3. Véhicules
+
+La supercar blanche observée pendant les essais est la référence
+graphique. L’ambulance doit atteindre une qualité comparable. Exploite
+les GLB existants : citadines, berlines, SUV, pick-up, utilitaires,
+sportives, supercars, taxis, bus, police, ambulances, pompiers, motos,
+scooters, vélos. Préserve proportions, roues, vitres, phares, textures
+et matériaux. Reflets et ombres crédibles, roues animées. Aucun véhicule
+cubique proche du joueur. Circulation cohérente, respect des voies et
+distances.
+
+4. Géographie et architecture
+
+OSM fournit la géographie, Three.js le rendu. Respecte tracés, noms des
+rues, intersections, empreintes et hauteurs disponibles, monuments,
+commerces, places, ponts, rivières, végétation et signalisation locale.
+Mapillary et Panoramax peuvent servir de références photographiques si
+accessibles et autorisées ; ne copie pas leurs images sans licence.
+N’invente pas de coordonnées ni ne présente une approximation comme
+exacte. Chaque ville doit être reconnaissable. Précharge les GLB
+régionaux nécessaires avant attribution des parcelles, sans charger tout
+le catalogue. Évite les répétitions voisines, varie formes, hauteurs,
+toitures, balcons, entrées et matériaux avec les ressources existantes.
+Pas de bâtiments méditerranéens à Berlin ni berlinois à Tokyo. Conserve
+les couleurs de Berlin si disponibles.
+
+5. Commerces et environnement
+
+Utilise les GLB existants de boulangeries, restaurants, cafés, magasins,
+terrasses, fontaines, jardins et mobilier. Vitrines avec profondeur,
+portes, enseignes et éclairage cohérents. Évite les panneaux bleus
+identiques et grandes surfaces d’herbe artificielles. Quartiers
+cohérents avec la géographie.
+
+6. Personnages et animaux
+
+Véritables GLB uniquement. Pas de mannequins cubiques ou poses en T
+visibles. Animations compatibles : marche, discussion, clients assis,
+cyclistes pédalant, chiens accompagnés, chats, oiseaux. Aucun personnage
+superposé, pas trois piétons au même point. Distances minimales, zones
+d’apparition valides, trottoirs et passages piétons. Limite les agents
+actifs pour préserver la fluidité.
+
+7. Signalisation et placement
+
+Aucun feu rouge, panneau, lampadaire, arbre ou mobilier arbitrairement
+au milieu de la chaussée. Aucun arbre devant une vitrine ou entrée,
+aucun objet flottant, aucun passage piéton bloqué, aucun véhicule
+traversant un bâtiment. Contraintes spatiales, collisions et coordonnées
+OSM disponibles. Végétation adaptée au climat.
+
+8. Graphismes
+
+Vérifie géométrie, PBR, albedo, normal mapping, roughness, metalness,
+AO, POM, interior mapping, patine, HDRI, ombres, reflets, atmosphère et
+météo dynamique. Matériaux différenciés
+pierre/verre/métal/bois/asphalte. Préserve les textures originales.
+Adapte les effets aux appareils. Ne rajoute pas d’effets coûteux avant
+de retrouver une conduite fluide.
+
+9. Priorité absolue : fluidité
+
+Les essais Gemini montraient un chargement très long, une voiture
+bloquée et des objets qui disparaissaient/réapparaissaient. Analyse
+CPU/GPU, mémoire, polygones, draw calls, chargement GLB, compilation
+shaders, collisions, trafic, animations, streaming et LOD. Chargement
+progressif par quartier, préchargement ciblé, LOD stable avec
+hystérésis, instanciation, pooling, cache borné, réutilisation
+géométries/matériaux, Draco/KTX2 si pertinent, libération des ressources
+inutilisées. Ne charge jamais tous les GLB simultanément. Les objets
+proches restent détaillés et stables. La voiture doit avancer
+normalement dès le début. Objectifs à mesurer : 60 FPS PC compatible, 30
+FPS smartphone modeste Redmi A5/A6. Ne prétends pas les atteindre sans
+mesure.
+
+10. Conduite
+
+Vérifie accélération, freinage, direction, frein à main, drift, NOS,
+boîte manuelle/auto, collisions, trois caméras, clavier, tactile,
+joystick et GPS. Corrige les blocages au lancement et au retour garage.
+Préserve les commandes fonctionnelles.
+
+11. Mini-carte
+
+Rectangle horizontal proche du 16:9 en bas à gauche, trois tailles
+compacte/grande/très grande, changement direct pendant la conduite.
+Dézoom suffisant, rues réelles, intersections, position et direction du
+joueur, itinéraire violet, nom de rue, trafic si pertinent. Aucun
+rognage ni chevauchement. PC et mobile. Préserve le graphisme amélioré
+s’il existe.
+
+12. Quinze villes
+
+Berlin, Bruxelles, Bruges, Londres, Paris, New York, Tokyo, Rotterdam,
+Miami, Barcelone, Marseille, Lisbonne, Dubrovnik, Istanbul, San
+Francisco. Applique les corrections au moteur commun, exploration libre
+et course. Objectif 50 parcours distincts par ville, durée cible
+maximale cinq minutes. Préserve Grand Prix, drift, drag, campagne,
+montagne, élimination et autres modes existants.
+
+13. Garage Grok : préserver, ne pas recréer approximativement
+
+Recherche dans les branches : chargement New York 3D, sélection
+homme/femme, décoration et affiches pin-up adultes adaptées, carrousel
+avec aperçus latéraux et fermeture automatique à la sélection, bouton
+Aller au garage, petites icônes arrondies de personnalisation, aperçus
+des pièces, suppression des deux armoires encombrantes, pont élévateur,
+capot réaliste (pas trois morceaux), mode administrateur de test. Nom
+YOU GARAGE ou nom original à vérifier. Flux souhaité : showroom,
+véhicule, type de course, ville, atelier, validation, descente du pont,
+sortie directe vers la course. Si les éléments Grok sont introuvables,
+signale-le sans les recréer approximativement. Priorité villes et
+fluidité ; ne provoque aucune régression dans le garage, menus,
+catalogue jouable ou chargement.
+
+14. Protection des autres jeux
+
+Préserve Moto, Football, Tennis, Golf, Billard, Flipper, Bowling,
+Échecs, Dames, Sudoku, Puissance 4, Morpion, Basket, Ping-pong, Memory,
+Snake, Buzz Galaxy Crush et les autres jeux existants. Ne remplace pas
+intégralement public. Ne supprime aucun modèle unique. Pas de retour aux
+anciennes interfaces, pas de modification directe de main, pas de
+déploiement, pas d’achat.
+
+15. Validation et livraison
+
+Travaille réellement sur le code, pas uniquement un audit. Vérifie
+TypeScript, build, tests existants, chemins GLB, ressources
+effectivement chargées, lancement, navigation, conduite, collisions,
+chargement des villes et performances. Si navigateur disponible, teste
+et inspecte le rendu. Sinon indique les limites. HTTP 200 et compilation
+réussie ne prouvent ni réalisme ni jouabilité. Fournis corrections,
+fichiers modifiés, résultats réels, problèmes restants, branche et moyen
+de tester sans écraser l’original. Évite les audits et discussions
+répétitifs. Priorité : ressources GitHub existantes, villes
+reconnaissables, circulation réaliste et conduite fluide.
+
+
+ANNEXE TECHNIQUE CONSOLIDÉE
+
+YOU RACING — COMPLÉMENT TECHNIQUE À LA MISSION CODEX EN COURS
+
+Ne recommence pas le travail déjà effectué. Ce complément précise les directives originales et ne remplace pas le cahier des charges reçu. Priorité absolue : conduite fluide, chargement rapide, puis amélioration graphique couche par couche. Travaille sur la branche dédiée, sans modifier main.
+
+1.  RESSOURCES EXISTANTES L’inventaire Gemini annonçait 418 GLB uniques ; vérifier le nombre réel dans les trois branches GitHub. Exploiter les modèles et textures existants, notamment public/assets/models/BUZZ-GLB-FINAL, y compris les ressources non identifiées. Vérifier dimensions, orientation, UV, matériaux, animations, licences et métadonnées. Préserver tous les originaux. Aucun modèle de véhicule, personnage, vélo, scooter, bâtiment ou mobilier inventé pour remplacer les ressources existantes. Signaler les ressources manquantes ; aucun téléchargement externe sans autorisation. Ne pas confondre modèle présent, référencé, chargé et réellement visible. La supercar blanche est la référence de qualité pour les véhicules, notamment l’ambulance.
+
+2.  GÉOGRAPHIE ET PRÉPARATION 3D Utiliser OSM pour rues, empreintes, hauteurs connues, relief, intersections et noms réels. Exploiter Mapillary/Panoramax comme références si accessibles et autorisées. Ne jamais inventer de coordonnées. Si nécessaire, scripts Python Blender/Trimesh, geopandas/osmnx/pyproj pour géoréférencement, raycast au sol et détection des parcelles manquantes. Préparer les GLB régionaux avant attribution des parcelles, éviter les répétitions voisines, respecter les architectures locales. Utiliser les variations compatibles des modèles existants sans inventer de nouveaux assets. Signaler les lacunes. Préserver UV et matériaux. Envisager tuiles de 500 x 500 m, manifeste géoréférencé, atlas et compression des copies de travail si pertinent.
+
+3.  RENDU COUCHE PAR COUCHE Valider chaque couche visuellement et mesurer son coût avant d’ajouter la suivante. Ne pas empiler des effets sur une ville mal construite. Couche 1 : géométrie réelle des GLB, diversité des silhouettes, hauteurs, toits, balcons, commerces, monuments et cohérence des parcelles. Couche 2 : matériaux PBR, albedo, normal maps, roughness et metalness ; préserver textures originales. Valeurs indicatives du brief : verre roughness 0,05, pierre 0,85, à adapter. Couche 3 : ambient occlusion, ombres de contact et profondeur des façades. Couche 4 : Parallax Occlusion Mapping sur façades compatibles, avec onBeforeCompile/ShaderMaterial si nécessaire ; alternative légère sur mobile. Couche 5 : Interior Mapping, profondeur crédible des vitrines, intérieurs meublés et éclairés à partir des ressources disponibles ; éviter les panneaux bleus uniformes. Couche 6 : weathering, patine et salissures au pied des murs (0 à 1,5 m), variation cohérente des surfaces. Couche 7 : HDRI existants, PMREMGenerator, éclairage directionnel, ombres et ACESFilmicToneMapping sans double tone mapping. SSAO, SSR et Bloom uniquement si compatibles et utiles. Couche 8 : météo dynamique, jour/nuit, soleil, pluie, neige, crépuscule, brouillard et aurores selon les fonctionnalités disponibles. Emission nocturne des fenêtres et lampadaires, surfaces mouillées, neige sur normales Y > 0,7 si pertinent. Adapter effets et adhérence sans régression. Couche 9 : vie urbaine, véritables GLB des véhicules, personnages, animaux, végétation et mobilier. Roues articulées quand disponibles ; animations compatibles. Aucun piéton superposé, aucun feu au milieu d’une voie, aucun objet flottant. Vélos groupés statiques réservés au stationnement si non animables. Pas de cyclistes cubiques. Couche 10 : optimisation et validation visuelle globale. GTA V est une référence de cohérence et d’immersion, pas une exigence de moteur AAA.
+
+4.  STREAMING ET FLUIDITÉ Charger le minimum jouable, puis les tuiles proches progressivement. Rayon adaptatif, cible maximale indicative 1 km selon capacité ; anticipation selon vitesse/direction, LOD stable, cache borné, pooling, instancing, batching, culling, Draco/KTX2 si pertinent. Ne jamais charger tous les GLB simultanément. Limiter concurrence des chargements, draw calls, collisions et densité de trafic/piétons. Profils automatique, PC élevé, mobile équilibré et mobile bas de gamme. Mesurer démarrage à froid, FPS, mémoire et saccades. Objectifs 60 FPS PC compatible et 30 FPS mobile modeste Redmi A5/A6, non garantis. Corriger blocages et scintillements avant effets supplémentaires.
+
+5.  APPLICATION AUX 15 VILLES Appliquer au moteur commun, exploration libre et courses. Respecter identité locale, rues, monuments, commerces, reliefs, végétation et signalisation. Trafic sur voies valides, piétons espacés sur trottoirs, chiens/chats et terrasses selon ressources. Préserver objectif de 50 parcours distincts par ville, durée cible <= 5 min, modes distincts. Mini-carte horizontale à trois tailles, rues réelles, position, GPS violet, nom de rue et prochain virage en haut à droite. Corriger CSS mobile et chevauchements. Préserver trois caméras et commandes.
+
+6.  INTERFACES ET GARAGE GROK Rechercher le code original dans les branches accessibles : chargement New York 3D, sélection homme/femme, décoration et affiches pin-up adultes adaptées, carrousel latéral avec aperçu des voitures et fermeture automatique après sélection, bouton Aller au garage, petites icônes arrondies de personnalisation, suppression des deux armoires, mode administrateur de test. Récupérer uniquement les éléments réellement retrouvés ; ne pas recréer approximativement les interfaces manquantes. Préserver le nom YOU GARAGE ou le nom original retrouvé. Flux showroom, véhicule, type de course, ville, atelier, validation, sortie et course directe. Capot cohérent, pont élévateur, aperçu des pièces. Ne pas détourner la mission principale vers une refonte du garage. Si les pièces modulaires existantes nécessitent une correction, vérifier segmentation et ancrages avant toute découpe ; préserver UV/PBR, adapter localement les kits compatibles (Lattice/Shrinkwrap si nécessaire), masquer pièce originale, éviter trous et chevauchements. Objectifs historiques : 10 variantes de pare-chocs par véhicule et 50 véhicules ou davantage selon ressources compatibles. Tester citadine, sportive et SUV avant extension. Ne pas inventer de pièces manquantes ni modifier les originaux.
+
+7.  TESTS ET PROTECTION Poursuivre les tests Chromium déjà engagés. Vérifier conduite réelle, chargement, rendu, collisions, mini-carte, transitions garage/course, build et tests existants. Vérifier les 15 villes et profils dans la mesure possible. Préserver tous les autres jeux. Aucun achat, aucune suppression de GLB unique, aucune fusion dans main, aucun déploiement. Conserver crédits et licences. Rapport final : fichiers modifiés, couches réellement implémentées et testées, modèles visibles, mesures, limitations et branche de travail. Ne pas présenter TypeScript ou HTTP 200 comme validation visuelle. Si une étape est impossible, le signaler. Éviter les audits répétitifs et poursuivre de manière autonome les opérations non destructives.
+
+
+8. PRÉCISIONS FINALES — À INTÉGRER AU TRAVAIL EN COURS
+OpenStreetMap est la source géographique principale. Les quinze cartes locales ne contiennent pas les noms de rues selon ton constat : enrichis-les avec les données OSM authentiques (name, ref, oneway, lanes, maxspeed, intersections, passages piétons, feux, empreintes et hauteurs lorsque renseignés). Utilise les données OSM accessibles, avec attribution et respect de l’ODbL et des limites des services. Mets en cache les données géographiques ; ne multiplie pas les requêtes pendant la conduite. Associe chaque segment routier à son nom réel, sans inventer de noms. Si l’accès réseau est bloqué ou une donnée manque, conserve le tracé et indique la limitation. Mapillary et Panoramax sont uniquement des références photographiques facultatives, sous réserve d’accès et de licence ; aucune nouvelle ressource 3D externe.
+Applique aux quinze villes : Berlin, Bruxelles, Bruges, Londres, Paris, New York, Tokyo, Rotterdam, Miami, Barcelone, Marseille, Lisbonne, Dubrovnik, Istanbul, San Francisco. Préserve les 50 boucles annoncées dans 14 villes ; poursuis Dubrovnik sans inventer de routes ni dupliquer artificiellement les parcours.
+Interfaces : retrouver l’accueil immersif New York 3D original, sans petite voiture animée ni sélecteur de qualité sur cet écran (qualité dans les réglages), puis sélection homme/femme, showroom et atelier distincts. Dans le showroom, aperçus latéraux des voitures et fermeture du carrousel au clic ; bouton Aller au garage ; dans l’atelier, petites icônes arrondies et menus déroulants visuels, couleurs en pastilles verticales, pont élévateur et capot en un ensemble cohérent, décoration Grok et suppression des deux armoires. Préserver l’apparence originale retrouvée ; si elle n’est pas dans GitHub, le signaler et ne pas la remplacer arbitrairement. Un seul menu de pause à la fois, retour au garage et changement de véhicule sans blocage.
+Poursuis les tests Chromium et l’optimisation Tailwind déjà engagés. Ne recommence pas l’audit. Les roues séparées des ambulances et pompiers doivent être exploitées ; les cinq vélos groupés non articulés restent stationnés. La supercar blanche reste la référence visuelle. Ne crée pas de substituts cubiques. Préserve tous les fichiers originaux, la branche main et les autres jeux. Aucun achat ni déploiement.
+
+
+DERNIÈRE PRÉCISION — CIRCUITS
+Une boucle est un parcours fermé revenant au départ. Codex annonce au moins 50 boucles dans 14 villes et 29 à Dubrovnik (729 au minimum, non vérifiées indépendamment). Vérifier diversité, routes réelles, départs valides et durée cible de cinq minutes. Les épreuves drag et certains parcours point à point ne nécessitent pas de boucle. Ne pas dupliquer artificiellement les circuits.
+
+
+=== COMPLÉMENT V2 — POURSUITE DE LA MISSION CODEX ===
+Voici le cahier des charges maître complet. Poursuis le développement
+sur ta branche actuelle you-racing-codex en conservant toutes les
+corrections déjà réalisées.
+
+Ne recommence pas depuis zéro.
+
+Priorité aux interfaces originales de Grok, à la fidélité des quinze
+villes avec OpenStreetMap, à l’exploitation des 423 modèles GLB uniques
+et à la fluidité.
+
+Continue les tests réels dans Chromium et les vérifications visuelles.
+
+Conserve les versions précédentes. Ne modifie pas main et ne déploie
+rien en production.
+
+Fournis les fichiers actualisés à la fin de cette nouvelle phase de
+développement, notamment le projet complet, le bundle Git, le rapport de
+tests et l’inventaire GLB. Ne prétends pas avoir publié la branche si
+l’authentification GitHub est indisponible.
+
+
+
+=== COMPLÉMENT V3 — PRIORITAIRE SUR LES CONSIGNES ANTÉRIEURES CONTRADICTOIRES ===
+Poursuivre la branche you-racing-codex et sauvegarder le travail actuel avant toute nouvelle modification. Ne pas refaire les audits ni les tâches validées. Codex annonce 423 GLB uniques, 15 villes chargées et 867 boucles contrôlées, dont 50 à Dubrovnik ; ces résultats restent à vérifier sur le PC du joueur.
+
+1. LIVRAISON ET APERÇU : PRIORITÉ IMMÉDIATE
+Les liens précédents ouvrent un aperçu de fichiers sans téléchargement possible. Avant une nouvelle phase longue, conserver un point de restauration de la V2 et fournir une méthode réellement accessible : pièce jointe téléchargeable, installateur léger vérifié (environ 6 Mo), bundle Git, ZIP complet ou parties de 400 Mo maximum. Si possible, publier uniquement une branche dédiée avec autorisation et authentification disponibles, sans toucher à main ni déclencher de déploiement. Sinon signaler le blocage et proposer une méthode de récupération concrète. Ne pas inventer de lien. Fournir un aperçu jouable via un lien de prévisualisation privé si l'environnement le permet, sans déploiement public ni achat. Sinon fournir les instructions de lancement local et captures réelles ou vidéo de gameplay si possible. Vérifier la reconstruction de l'installateur, les prérequis, les fichiers nécessaires et préserver les dossiers locaux existants. Livrer un point de sauvegarde avant épuisement éventuel du quota.
+
+2. ACCUEIL ET DÉCORATION — NOUVELLE AUTORISATION
+L'accueil New York 3D original et la sélection Homme/Femme n'ont pas été retrouvés dans les 54 versions examinées selon Codex. Ne plus perdre de temps à les rechercher indéfiniment. Si absents, recréer une interface fidèle à l'intention : image de New York photoréaliste avec rendu 3D immersif en plein écran, en utilisant les ressources disponibles et autorisées ; une scène 3D légère ou un rendu fixe réaliste convient. Logo YOU RACING, boutons Homme et Femme lisibles et translucides, chargement discret, sans petite voiture animée ni sélecteur de qualité (conserver ce réglage ailleurs). Mémoriser le choix et permettre de le modifier. Dans le garage, si Homme est sélectionné, affiches pin-up de femmes adultes ; si Femme est sélectionné, affiches glamour d'hommes adultes. Décoration non explicite, sans nudité, ressources autorisées ; si indisponibles, signaler le manque plutôt que prétendre les avoir intégrées. Préserver une ambiance atelier automobile professionnelle. Redisposer les armoires et outils sur les côtés, sans masquer les affiches ni gêner le pont ou la circulation ; ne pas remettre les deux grosses armoires devant les murs décoratifs. Cette disposition remplace la suppression systématique des armoires.
+
+3. SHOWROOM ET ATELIER
+Intégrer tous les véhicules jouables compatibles des branches GitHub, sans inventer de modèles. Menu déroulant latéral avec grandes vignettes reconnaissables des véritables véhicules, fermeture automatique au clic et changement immédiat de voiture. Bouton Aller au garage. Deux espaces successifs distincts : showroom, puis choix du type de course et de la ville, atelier, validation, sortie directe vers la course. Petites icônes arrondies en arc ou carrousel pour les catégories de personnalisation, un seul menu ouvert, opacité suffisante pour lire les textes et distinguer les pièces, sans cacher la voiture. Chaque kit doit avoir un aperçu visuel : miniature du GLB réel de préférence, sinon dessin ou silhouette représentative de la pièce clairement identifiée, jamais un simple nom ni une promesse de compatibilité non vérifiée. Vignettes pour jantes, pneus, pare-chocs, capots, ailerons, moteurs, turbos, NOS, vitres, néons et autocollants ; couleurs en pastilles verticales. Aperçu immédiat sur le véhicule, pont élévateur, capot ouvrant en un ensemble cohérent pour la mécanique, fermeture et descente avant sortie. Vérifier les fonctions existantes avant de les modifier. Retour au garage et changement de véhicule sans blocage ; conserver mode administrateur de test s'il existe, sans exposer de privilèges en production.
+
+4. VILLES ET EXPLORATION LIBRE
+Sur la capture Berlin, la route semble en pelouse malgré les marquages. Vérifier la version actuelle : matériau macadam, ordre de rendu, profondeur, superposition du terrain et chaussée, raccords. Corriger uniquement si le défaut subsiste. Les façades restent répétitives, les implantations et espaces vides peu crédibles ; aucun piéton ni trafic visible sur cette capture, ce qui ne prouve pas leur absence générale. Exploiter les GLB réels du dépôt, matériaux et dix couches du brief, OSM authentique, architecture régionale, commerces et vitrines, trottoirs, arbres, feux hors chaussée, piétons animés espacés, chiens avec promeneurs, chats, véhicules de circulation (qualité visuelle comparable à la supercar, dont ambulances, police, pompiers, motos et scooters). Pas de substituts cubiques, ni objets flottants, ni apparitions/disparitions brutales. Appliquer aux 15 villes en course et exploration. Intégrer les points d'intérêt OSM disponibles : restaurants, cafés, commerces, monuments, parcs, lieux touristiques et promenades. GPS en exploration libre : choisir une destination, calculer un parcours sur le réseau réel et ajouter des étapes si possible, sans chronomètre. Ne pas inventer les lieux manquants. Conserver mini-carte horizontale et trois tailles, lisibilité PC/mobile.
+
+5. VALIDATION ET PRIORITÉS
+Priorité à la récupération d'une version jouable, à la fluidité et aux défauts bloquants ; puis garage et accueil, puis enrichissement des villes et GPS. Tester dans Chromium les transitions complètes, conduite, pause unique, retour au garage, affichage des modèles et points d'intérêt. Mesurer les performances si possible ; ne pas annoncer 60/30 FPS sans mesures. Ne pas charger tous les GLB en même temps. Préserver les autres jeux, les originaux et licences, main et les sauvegardes. Aucun achat ni déploiement public. Fournir rapport bref et captures réelles. Si le quota risque de s'épuiser, privilégier une livraison récupérable plutôt que de commencer une nouvelle fonctionnalité.
+
+6. FUTUR UNIQUEMENT — NE PAS DÉVELOPPER MAINTENANT
+Réactions des piétons, infractions routières, interventions et poursuites policières fictives, système de recherche, missions et événements urbains en monde ouvert. Conserver ces idées pour une prochaine version, sans consommer le quota actuel.
