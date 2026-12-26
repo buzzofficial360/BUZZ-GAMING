@@ -2583,14 +2583,15 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
           for (const { v, s } of list) {
             if (!s) continue;
             usableSlots
-              .filter((sl) => sl.tree)
-              .slice(0, isMobileDevice ? 30 : 60)
+              .filter((sl) => sl.tree && hash(sl.x * 0.73 + v.height, sl.z * 1.17) > 0.65)
+              .slice(0, isMobileDevice ? 20 : 40)
               .forEach((sl, i) => {
-                const ox = (hash(sl.x + i, sl.z) - 0.5) * 1.1;
-                const oz = (hash(sl.z, sl.x + i) - 0.5) * 1.1;
+                const ox = (hash(sl.x + i, sl.z) - 0.5) * 3.2;
+                const oz = (hash(sl.z, sl.x + i) - 0.5) * 3.2;
                 const obj = cloneNormalized(s, v.height * (0.85 + hash(i, sl.x) * 0.35), 0.02, false);
-                const gx = sl.x + sl.nx * 4.5 + ox;
-                const gz = sl.z + sl.nz * 4.5 + oz;
+                const depth = 4.5 + hash(sl.x + v.height, sl.z) * 2.5;
+                const gx = sl.x + sl.nx * depth + ox;
+                const gz = sl.z + sl.nz * depth + oz;
                 if (nearest(gx, gz) <= 3.5 || hitsAnyBuilding(gx, gz, 0.8)) return;
                 obj.position.set(gx, 0, gz);
                 obj.rotation.y = i * 1.7;
