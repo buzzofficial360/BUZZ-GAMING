@@ -57,3 +57,6 @@ Menus déroulants communs, accordéon mécanique et accès au plein écran depui
 
 ## Pneus et stands
 Usure par roue selon masse, direction et vitesse normale du choc. État sauvegardé par voiture. Retour des stands vers la piste et réparation depuis la boucle de course avec le tarif du garage. Tests tyre-test, garage-test et drive-test, compilation et types réussis. Zone testée mathématiquement. Entrée et réparation en course à vérifier en pilotage.
+
+## Caméra intérieure
+Réglage depuis le volant du GLB, hausse limitée à 5,5 cm et recul entre 44 et 52 cm. Test géométrique de 16 cas synthétiques, lint et build. La visibilité du capot et du tableau de bord reste à examiner voiture par voiture.

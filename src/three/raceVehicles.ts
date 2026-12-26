@@ -1,3 +1,4 @@
+import { cockpitEye } from './cockpitEye'
 /**
  * BUZZ360 V7/V8 — Detailed 3D vehicle meshes (10 distinct silhouettes).
  * Fixes transmission glass pass overhead on mobile/SwiftShader and eliminates
@@ -2440,7 +2441,8 @@ function suppliedCar(id:string,color:number,rimColor?:number,finish?:VehicleStyl
   if(!swBox.isEmpty()){
    const swCenter=swBox.getCenter(new THREE.Vector3());
    // Eye position slightly behind (-Z) and above (+Y) the real steering wheel, aligned horizontally with driver seat (LHD/RHD/center aware)
-   interiorEyeLocal=new THREE.Vector3(swCenter.x, swCenter.y + (bSize.y < 0.7 ? 0.28 : 0.24), swCenter.z - (bSize.z < 2.6 ? 0.44 : 0.50));
+   const eye=cockpitEye(swCenter.y,bSize.y,bSize.z);
+   interiorEyeLocal=new THREE.Vector3(swCenter.x,eye.y,swCenter.z-eye.setback);
    hasInterior=true;
   }
  }

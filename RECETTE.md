@@ -36,7 +36,7 @@ Base du [cahier actualisé](YOU_RACING_DIRECTIVES_FINALES_49.txt) au commit adee
 | 30 | DÉGÂTS PROGRESSIFS ET CREVAISONS | Partiel | e6e651c • tyre-test.mjs | Vérifier déformations et tenue sur chaque surface |
 | 31 | REPAIR VEHICLE | Partiel | e6e651c • limites de la zone et garage-test.mjs | Piloter aux stands et comparer temps, tours et classement |
 | 32 | PANNEAUX ET LED | Non commencé | adee528 • NON TESTÉ | Contrôler les panneaux et LED en sens inverse |
-| 33 | CAMÉRA COCKPIT | Non commencé | adee528 • NON TESTÉ | Vérifier la hauteur du cockpit par modèle |
+| 33 | CAMÉRA COCKPIT | Partiel | cockpit-test.mjs • 16 combinaisons de dimensions | Vérifier la vue réelle de chaque GLB |
 | 34 | INTÉRIEURS AUTOMOBILES | Non commencé | adee528 • NON TESTÉ | Inventorier les intérieurs et instruments |
 | 35 | NAVIGATION SANS GARAGE FORCÉ | Partiel | 0a0513b • conservation testée en simulation | Retour après changement de catégorie |
 | 36 | OBSTACLES FANTÔMES EN DRIFT | Partiel | 59c880b • empreinte du GLB | Piloter en Drift près des bâtiments |
