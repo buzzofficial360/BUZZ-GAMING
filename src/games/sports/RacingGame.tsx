@@ -1,3 +1,4 @@
+import {switchVehicle} from '../../three/garageProfiles';
 import {gridSlot} from '../../three/raceGrid';
 import {driftVelocity} from '../../three/drift';
 import { autoRender } from '../../three/autoRender';
@@ -283,9 +284,9 @@ const DEFAULT_GARAGE: GarageConfig = {
   unlockedCars: [...STARTER_CARS],
 };
 
-function loadGarageConfig(): GarageConfig {
+function loadGarageConfig(key=GARAGE_STORAGE_KEY): GarageConfig {
   try {
-    const raw = localStorage.getItem(GARAGE_STORAGE_KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) return { ...DEFAULT_GARAGE, carDamage: {}, unlockedCars: [...STARTER_CARS] };
     const p = JSON.parse(raw) as Partial<GarageConfig>;
     const savedUnlocked = Array.isArray(p.unlockedCars)
@@ -335,7 +336,9 @@ function loadGarageConfig(): GarageConfig {
 
 function saveGarageConfig(cfg: GarageConfig) {
   try {
-    localStorage.setItem(GARAGE_STORAGE_KEY, JSON.stringify(cfg));
+    const json=JSON.stringify(cfg)
+    localStorage.setItem(GARAGE_STORAGE_KEY, json)
+    localStorage.setItem(GARAGE_STORAGE_KEY+':'+cfg.modelKey,json)
   } catch {
     // ignore quota errors
   }
@@ -574,7 +577,7 @@ export function RacingGame({
   const [autoGas,setAutoGas]=useState(()=>localStorage.getItem('you-drift-auto')==='1')
   const autoGasRef=useRef(autoGas)
   autoGasRef.current=autoGas
-  const [knownCar,setKnownCar]=useState(()=>!!localStorage.getItem(GARAGE_STORAGE_KEY))
+  const [knownCar,setKnownCar]=useState(()=>{try{return !!localStorage.getItem(GARAGE_STORAGE_KEY)}catch{return false}})
   const [routeReady, setRouteReady] = useState(false);
   const [vehicleConfirmed, setVehicleConfirmed] = useState(false);
   const [liftReady, setLiftReady] = useState(false);
@@ -1045,6 +1048,23 @@ export function RacingGame({
     });
   }, []);
 
+  const selectModel = (car:typeof UPLOADED_CAR_CATALOG[number]) => {
+    const current=garageRef.current
+    saveGarageConfig(current)
+    const key=GARAGE_STORAGE_KEY+':'+car.id
+    let saved:GarageConfig|undefined
+    try {
+      if(localStorage.getItem(key))saved=loadGarageConfig(key)
+    } catch { /* Storage may be disabled in private browsing. */ }
+    const defaults={...DEFAULT_GARAGE,modelKey:car.id,
+      paintIdx:Math.min(PAINT_PALETTE.length-1,car.defaultPaintIdx),spoiler:car.defaultSpoiler}
+    const next=switchVehicle(current,defaults,saved)
+    styleBaseline.current=null
+    setGarage(next)
+    saveGarageConfig(next)
+    setKnownCar(true)
+  }
+
   const finishStyle = (accept: boolean) => {
     const baseline = styleBaseline.current;
     if (baseline) {
@@ -1510,7 +1530,8 @@ export function RacingGame({
     let nextCpIdx = 1;
     let checkpointLeft = 24;
     let checkpointsPassed = 0;
-    let countdownTimer = isOpenCity ? 0 : 3.2;
+    let countdownTimer = isOpenCity ? 0 : 3;
+    let lastCountdownFrame:number|undefined;
     let lastBeepInt = 4;
     let dragDist = 0;
 
@@ -1889,7 +1910,8 @@ export function RacingGame({
       if(!loadingFinished){loadingFinished=true;setRaceLoading(100);setRaceLoadingLabel('');}
       if(!pausedRef.current) adapt(dt);
 
-      if (pausedRef.current) {
+      if (pausedRef.current || document.hidden) {
+        lastCountdownFrame=undefined
         audio.update({
           active: false,
           muted: true,
@@ -1974,7 +1996,9 @@ export function RacingGame({
 
       let countdownState = -1;
       if (countdownTimer > 0) {
-        countdownTimer = Math.max(0, countdownTimer - dt);
+        // Render time is uncapped. Physics dt stays bounded for collision stability.
+        countdownTimer = Math.max(0, countdownTimer - (elapsed - (lastCountdownFrame ?? elapsed)));
+        lastCountdownFrame=elapsed;
         const ceil = Math.ceil(countdownTimer);
         if (ceil !== lastBeepInt && ceil <= 3 && ceil >= 0) {
           lastBeepInt = ceil;
@@ -3309,7 +3333,7 @@ export function RacingGame({
                         disabled={!unlocked}
                         className={`ws-car-card${selected ? ' active' : ''}`}
                         style={{ opacity: unlocked ? 1 : 0.55, cursor: unlocked ? 'pointer' : 'not-allowed', padding: '6px 9px' }}
-                        onClick={() => { if (!unlocked) return; const request=++carSelectionRequest.current; void prepareSuppliedCar(car.id).then(ok=>{if(ok && request===carSelectionRequest.current) updateGarage({...DEFAULT_GARAGE,credits:garage.credits,unlockedCars:garage.unlockedCars,carDamage:garage.carDamage,modelKey:car.id,paintIdx:car.defaultPaintIdx,customParts:undefined,customPaint:undefined,vinylId:undefined});}).catch(() => {}); }}
+                        onClick={() => { if (!unlocked) return; const request=++carSelectionRequest.current; void prepareSuppliedCar(car.id).then(ok=>{if(ok && request===carSelectionRequest.current) selectModel(car);}).catch(() => {}); }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: 9, minWidth: 0 }}>
                           {car.previewImage && (
@@ -4032,7 +4056,7 @@ export function RacingGame({
           />
 
           {!routeReady && !vehicleConfirmed && garageVisited && <div style={{position:'absolute',top:12,left:'50%',transform:'translateX(-50%)',width:'min(76vw,850px)',zIndex:80,pointerEvents:'auto',touchAction:'none',userSelect:'none'}} onMouseLeave={()=>setCarPreviewId(null)}>
-            <div style={{display:'flex',touchAction:'pan-y',gap:5,justifyContent:'center',alignItems:'flex-start',padding:5,height:105}} aria-label="Sélection des véhicules" onPointerDown={e=>{wheelTouch.current=e.clientX;wheelDragging.current=true;wheelMoved.current=false;}} onPointerMove={e=>{if(!wheelDragging.current)return;const dx=e.clientX-wheelTouch.current;if(Math.abs(dx)>18){wheelMoved.current=true;const steps=Math.trunc(dx/18);wheelTouch.current+=steps*18;setWheelIndex(i=>((i-steps)%wheelCars.length+wheelCars.length)%wheelCars.length);}}} onPointerUp={()=>{wheelDragging.current=false;}} onPointerCancel={()=>{wheelDragging.current=false;}} onPointerLeave={()=>{wheelDragging.current=false;}} onClickCapture={e=>{if(wheelMoved.current){e.preventDefault();e.stopPropagation();wheelMoved.current=false;}}} onWheel={e=>{e.stopPropagation();setWheelIndex(i=>(i+((e.deltaY||e.deltaX)>0?1:-1)+wheelCars.length)%wheelCars.length);}}><button className="buzz-car-arrow" aria-label="Voiture précédente" type="button" onClick={()=>setWheelIndex(i=>(i-1+wheelCars.length)%wheelCars.length)}>‹</button>{[-2,-1,0,1,2].map((offset)=>wheelCars[(wheelIndex+offset+wheelCars.length)%wheelCars.length]).map((car,i)=><button key={car.id} type="button" aria-pressed={garage.modelKey===car.id} onMouseEnter={()=>setCarPreviewId(car.id)} onFocus={()=>{if(!window.matchMedia('(hover: none)').matches)setCarPreviewId(car.id);}} onBlur={()=>setCarPreviewId(null)} onClick={e=>{if(wheelMoved.current){wheelMoved.current=false;return;}setWheelIndex(wheelCars.findIndex(c=>c.id===car.id));const request=++carSelectionRequest.current;setCarPreviewId(null);void prepareSuppliedCar(car.id).then(ok=>{if(ok && request===carSelectionRequest.current){setVehicleConfirmed(true);setHubStep("mode");setPhase("hub");updateGarage({...DEFAULT_GARAGE,credits:garage.credits,unlockedCars:garage.unlockedCars,carDamage:garage.carDamage,modelKey:car.id,paintIdx:car.defaultPaintIdx,customParts:undefined,customPaint:undefined,vinylId:undefined});}});}} style={{flex:'0 1 105px',minWidth:0,transform:`translateY(${(2-Math.abs(i-2))*12}px) scale(${1-Math.abs(i-2)*.13})`,transition:'transform .09s',background:'#111c29',color:'white',border:garage.modelKey===car.id?'2px solid #38bdf8':'1px solid #405065',borderRadius:18,padding:4,fontSize:10}}><img draggable={false} src={UPLOADED_CAR_IMAGES[car.id]} alt="" style={{width:"100%",height:53,objectFit:'cover',borderRadius:4}}/>{car.label}</button>)}<button className="buzz-car-arrow" aria-label="Voiture suivante" type="button" onClick={()=>setWheelIndex(i=>(i+1)%wheelCars.length)}>›</button></div>
+            <div style={{display:'flex',touchAction:'pan-y',gap:5,justifyContent:'center',alignItems:'flex-start',padding:5,height:105}} aria-label="Sélection des véhicules" onPointerDown={e=>{wheelTouch.current=e.clientX;wheelDragging.current=true;wheelMoved.current=false;}} onPointerMove={e=>{if(!wheelDragging.current)return;const dx=e.clientX-wheelTouch.current;if(Math.abs(dx)>18){wheelMoved.current=true;const steps=Math.trunc(dx/18);wheelTouch.current+=steps*18;setWheelIndex(i=>((i-steps)%wheelCars.length+wheelCars.length)%wheelCars.length);}}} onPointerUp={()=>{wheelDragging.current=false;}} onPointerCancel={()=>{wheelDragging.current=false;}} onPointerLeave={()=>{wheelDragging.current=false;}} onClickCapture={e=>{if(wheelMoved.current){e.preventDefault();e.stopPropagation();wheelMoved.current=false;}}} onWheel={e=>{e.stopPropagation();setWheelIndex(i=>(i+((e.deltaY||e.deltaX)>0?1:-1)+wheelCars.length)%wheelCars.length);}}><button className="buzz-car-arrow" aria-label="Voiture précédente" type="button" onClick={()=>setWheelIndex(i=>(i-1+wheelCars.length)%wheelCars.length)}>‹</button>{[-2,-1,0,1,2].map((offset)=>wheelCars[(wheelIndex+offset+wheelCars.length)%wheelCars.length]).map((car,i)=><button key={car.id} type="button" aria-pressed={garage.modelKey===car.id} onMouseEnter={()=>setCarPreviewId(car.id)} onFocus={()=>{if(!window.matchMedia('(hover: none)').matches)setCarPreviewId(car.id);}} onBlur={()=>setCarPreviewId(null)} onClick={e=>{if(wheelMoved.current){wheelMoved.current=false;return;}setWheelIndex(wheelCars.findIndex(c=>c.id===car.id));const request=++carSelectionRequest.current;setCarPreviewId(null);void prepareSuppliedCar(car.id).then(ok=>{if(ok && request===carSelectionRequest.current){setVehicleConfirmed(true);setHubStep("mode");setPhase("hub");selectModel(car);}});}} style={{flex:'0 1 105px',minWidth:0,transform:`translateY(${(2-Math.abs(i-2))*12}px) scale(${1-Math.abs(i-2)*.13})`,transition:'transform .09s',background:'#111c29',color:'white',border:garage.modelKey===car.id?'2px solid #38bdf8':'1px solid #405065',borderRadius:18,padding:4,fontSize:10}}><img draggable={false} src={UPLOADED_CAR_IMAGES[car.id]} alt="" style={{width:"100%",height:53,objectFit:'cover',borderRadius:4}}/>{car.label}</button>)}<button className="buzz-car-arrow" aria-label="Voiture suivante" type="button" onClick={()=>setWheelIndex(i=>(i+1)%wheelCars.length)}>›</button></div>
             <div aria-hidden={!carPreview} style={{position:'absolute',top:'100%',left:'50%',transform:`translateX(-50%) scale(${carPreview?1:.94})`,opacity:carPreview?1:0,transition:'opacity 160ms ease, transform 160ms ease',pointerEvents:'none',width:'min(300px,65vw)',background:'#101a27',border:'1px solid #38bdf8',borderRadius:10,padding:7,color:'white',textAlign:'center',boxShadow:'0 8px 24px #0009'}}>{carPreview && <><img src={UPLOADED_CAR_IMAGES[carPreview.id]} alt={carPreview.label} style={{width:'100%',height:'auto',maxHeight:'24vh',objectFit:'contain',borderRadius:6}}/><div style={{fontSize:13,fontWeight:700}}>{carPreview.label}</div></>}</div>
           </div>}
 
@@ -4069,12 +4093,7 @@ export function RacingGame({
               const request = ++carSelectionRequest.current;
               void prepareSuppliedCar(car.id).then(ok => {
               if (!ok || request !== carSelectionRequest.current) return;
-              updateGarage({
-                modelKey: car.id,
-                paintIdx: Math.min(PAINT_PALETTE.length - 1, car.defaultPaintIdx),
-                spoiler: car.defaultSpoiler,
-              });
-              setKnownCar(true);
+              selectModel(car)
               setShowroomOpen(false);
               });
             }}
@@ -4291,7 +4310,7 @@ export function RacingGame({
                 </button>
               </div>
               <div style={{ background: 'rgba(8,14,24,0.78)', color: '#e2e8f0', borderRadius: 8, padding: '3px 10px', fontSize: 10, fontWeight: 600 }}>
-                ↑/Z Accél. · ↓/S Frein · ←→ Dir. · Espace Drift · Maj NOS · C Caméra · R Piste
+                {formatKeyCode(controlsCfg.keys.gas)}{meta.mode==='drift' && controlsCfg.keys.nos==='Space'?' / Espace':''} Accél. · {formatKeyCode(controlsCfg.keys.brake)} Frein · {formatKeyCode(controlsCfg.keys.left)} {formatKeyCode(controlsCfg.keys.right)} Dir. · {formatKeyCode(controlsCfg.keys.handbrake)} Frein à main · {meta.mode==='drift' && controlsCfg.keys.nos==='Space'?'N':formatKeyCode(controlsCfg.keys.nos)} NOS · {formatKeyCode(controlsCfg.keys.cam)} Caméra · {formatKeyCode(controlsCfg.keys.reset)} Piste
               </div>
             </div>
           )}

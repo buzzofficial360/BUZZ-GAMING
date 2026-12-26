@@ -29,3 +29,7 @@ Build réussi. scripts/test-racing.mjs contrôle les liaisons et 867 boucles urb
 
 ## Contrôle TypeScript
 Les six copies historiques de RacingGame conservent leurs fonctionnalités. Validation de vinylId avant lecture et retrait de la propriété nativeAsset obsolète laissée à undefined. npm run lint réussi sur tout le projet.
+
+## V9 • 19, 23, 35, 40, 45, 49 partiels
+RacingGame.tsx et garageProfiles.ts conservent peinture, kits et réglages mécaniques par modèle, avec crédits et registre des dégâts partagés. scripts/garage-test.mjs vérifie le changement A → B → A, la conservation des crédits et la restauration des réglages. Le compte à rebours suit le temps écoulé au lieu du pas physique plafonné. L'aide clavier affiche les touches configurées.
+Chromium logiciel local 900 × 540, accueil → Circuit auto → page 2 → sélection du véhicule par Entrée → Non · Jouer → départ direct → flèche haut → 79 km/h affichés → Échap → pause. Rendu logiciel très lent. Pas de mesure de vitesse maximale en jeu. Montage visuel des kits, course complète et smartphone physique NON TESTÉS. npm run lint et npm run build réussis.
