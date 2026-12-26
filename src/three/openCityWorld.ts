@@ -2442,10 +2442,10 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
                 const sz = slot.d / (swap ? m.size.x : m.size.z);
                 const sy = slot.h / m.size.y;
                 let score = Math.max(sx, sy, sz) / Math.max(0.01, Math.min(sx, sy, sz));
-                if(city.id==='barcelone'){
+                {
                   const compact = Math.min(slot.w,slot.d)<12;
-                  const historic = /arcade-house|archway-house|hill-town-houses|pastel-burgher/.test(m.name);
-                  const broad = /boulevard-block|office-building|arcaded-square/.test(m.name);
+                  const historic = /arcade-house|archway-house|hill-town-houses|pastel-burgher|gable-house|half-timbered|terrace-houses/.test(m.name);
+                  const broad = /boulevard-block|office-building|arcaded-square|grand-ring|warehouse-row|tower-block|shopping-arcade/.test(m.name);
                   if(compact && broad)score*=1.65;
                   if(!compact && slot.h>16 && historic)score*=1.35;
                 }
