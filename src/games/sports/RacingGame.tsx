@@ -81,7 +81,7 @@ import {
   UPLOADED_CAR_CATALOG,
   UPLOADED_CAR_IMAGES,
   WEATHER_META,
-  computeCarStats,
+  computeCarStats, driveAcceleration, gearLimits,
   loadRacingMeta,
   recordRaceResult,
   resolveGraphics,
@@ -502,6 +502,8 @@ interface RivalState {
   airV: number;
   spinAngle: number;
   steerAngle: number;
+  model: typeof UPLOADED_CAR_CATALOG[number];
+  top: number;
   carSpecId: string;
   paintHex: number;
   rimHex: number;
@@ -1411,7 +1413,9 @@ export function RacingGame({
     const nitroBoost = 1 + cfg.nitroTier * 0.10;
     const rainGrip = isRain ? 0.84 : 1.0;
 
-    const normalTop = 76 * carSpec.speedMult * engineBoost;
+    const stats = computeCarStats(carSpec, cfg.engineTier, cfg.tireTier, cfg.brakeTier, cfg.suspensionTier, cfg.nitroTier, cfg.engineBlock, cfg.turbo, cfg.airFilter)
+    const normalTop = stats.topSpeedKmh / 3.6
+    const gearRatio = gearLimits(stats.topSpeedKmh)
     // Real gaming race pacing: target <= 2m55s per race, strictly 1-3 laps max (never 10 laps or 11 km!)
     const averageRaceSpeed = currentMeta.mode === 'drift' ? 14 : hubCategory === 'rally' ? 18 : 21;
     const targetSeconds = currentMeta.mode === 'drift' ? 95 : 135;
@@ -1525,6 +1529,7 @@ export function RacingGame({
         airV: 0,
         spinAngle: 0,
         steerAngle: 0,
+        model: rSpec, top: computeCarStats(rSpec,0,0,0,0,0).topSpeedKmh / 3.6,
         carSpecId: rSpec.id,
         paintHex: rPaint,
         rimHex: rRim,
@@ -1976,9 +1981,10 @@ export function RacingGame({
         const damagePenalty = 1 - damage * 0.16;
         const isDriftCircuit = spec.circuitStyle === 'drift';
         const surfaceSpeed = openCity ? (offRoad ? 0.85 : 1) : offRoad ? 0.62 : onSand ? 0.90 : 1;
-        const gearCapMult = isManual ? (manualGearRef.current === 0 ? 0.35 : Math.min(1.06, 0.28 + manualGearRef.current * 0.135)) : 1;
-        const maxSpeed = (openCity ? Math.min(normalTop, 33) : normalTop) * surfaceSpeed * gearCapMult * (nosActive ? 1.28 * nitroBoost : 1) * damagePenalty;
-        const accelPower = (openCity ? 6.8 : 12.5) * carSpec.accelMult * accelBoost * (1 - 0.65 * THREE.MathUtils.clamp(Math.max(0, fwdSpeed) / Math.max(1, maxSpeed), 0, 1)) * (nosActive ? 1.65 : 1) * damagePenalty * (isManual && manualGearRef.current === 0 ? 0.4 : 1) * (inp.clutch ? 0.15 : 1);
+        const gearTop = isManual && manualGearRef.current > 0 ? gearRatio[manualGearRef.current] / 3.6 : normalTop
+        const maxSpeed = gearTop * surfaceSpeed * (nosActive ? 1.28 * nitroBoost : 1) * damagePenalty
+        const accelPower = driveAcceleration(carSpec, stats.powerHp, fwdSpeed, normalTop * (nosActive ? 1.28 * nitroBoost : 1),
+          tireBoost * surfaceSpeed, nosActive ? 1.65 : 1) * damagePenalty * (inp.clutch ? 0 : 1)
         const brakePower = 15 * carSpec.brakeMult * brakeBoost;
 
         if (throttle > 0 && (!isManual || manualGearRef.current > 0)) {
@@ -1996,7 +2002,7 @@ export function RacingGame({
         if (handbrake && fwdSpeed > 4.5) {
           fwdSpeed = Math.max(4.5, fwdSpeed - (isDriftCircuit ? 4.2 : 7.5) * dt);
         }
-        fwdSpeed = Math.min(fwdSpeed, maxSpeed);
+        if (fwdSpeed > maxSpeed) fwdSpeed = Math.max(maxSpeed, fwdSpeed - dt * (accelPower + 6));
 
         // Steering: assisted (smooth speed-sensitive damping) vs UNASSISTED (direct raw response & full manual counter-steer!)
         const keySteer = (inp.left ? 1 : 0) - (inp.right ? 1 : 0);
@@ -2349,7 +2355,7 @@ export function RacingGame({
           r.u,
           speedR,
           r.targetLane + r.mistakeLaneOffset,
-          normalTop * r.skill,
+          r.top * Math.min(1, r.skill),
           r.skill,
           currentMeta.difficulty,
           p,
@@ -2393,8 +2399,10 @@ export function RacingGame({
           const mistakeSlow = r.mistakeTimer > 0 ? 0.76 : 1.0;
           const nosBoostR = r.nos > 0 && line.straight && Math.random() < diffMeta.nitroUse * 0.14 * p.aggression ? 1.11 : 1.0;
           const targetSpd = line.desired * mistakeSlow * nosBoostR * (1 - r.damage * 0.14);
-          const accelRate = targetSpd > r.speed ? 1.32 + 0.25 * p.consistency : 2.9 + 0.6 * p.brakeQuality;
-          r.speed += (targetSpd - r.speed) * Math.min(1, dt * accelRate);
+          const rivalTop = r.top * nosBoostR
+          const acceleration = driveAcceleration(r.model, r.model.powerHp, r.speed, rivalTop, 1, nosBoostR)
+          r.speed += THREE.MathUtils.clamp(Math.min(rivalTop, targetSpd) - r.speed,
+            -15 * r.model.brakeMult * p.brakeQuality * dt, acceleration * dt)
           r.pos.x += Math.sin(r.heading) * r.speed * dt;
           r.pos.z += Math.cos(r.heading) * r.speed * dt;
           const rProj = track.projectToTrack(r.pos, r.u);
@@ -2518,7 +2526,7 @@ export function RacingGame({
 
       // Audio telemetry update (respects Manual or Auto gearbox!)
       const speedKmh = Math.abs(fwdSpeed) * 3.6;
-      const gearRatio = [0, 68, 128, 186, 248, 315, 420];
+
       let gear = fwdSpeed < -1 ? 0 : 1;
       if (isManual) {
         gear = manualGearRef.current;

@@ -861,12 +861,17 @@ export function computeCarStats(
   const nitroBoost = 1 + nitroTier * 0.1;
 
   const powerHp = Math.round((car.powerHp + eb.hpBonus * 0.45 + tb.hpBonus * 0.45 + af.hpBonus * 0.5) * (1 + engineTier * 0.12));
-  const topSpeedKmh = Math.round(52 * car.speedMult * engineBoost * 3.6);
+  const topSpeedKmh = Math.round(76 * car.speedMult * engineBoost * 3.6);
   const accelScore = Math.min(100, Math.round(car.accelMult * accelBoost * 66));
   const brakeScore = Math.min(100, Math.round(car.brakeMult * brakeBoost * 72));
   const handlingScore = Math.min(100, Math.round(((car.gripMult + car.handlingMult) * 0.5) * tireBoost * suspBoost * 68));
   const nitroScore = Math.min(100, Math.round(56 * nitroBoost));
-  const zeroToHundred = Math.max(1.6, Number((4.9 / (car.accelMult * accelBoost)).toFixed(1)));
+  let v = 0, frames = 0
+  while (v < 100/3.6 && frames < 1800) {
+    v += driveAcceleration(car, powerHp, v, topSpeedKmh/3.6, tireBoost) / 60
+    frames++
+  }
+  const zeroToHundred = Math.round(frames/6)/10
 
   return {
     powerHp,
@@ -877,4 +882,21 @@ export function computeCarStats(
     nitroScore,
     zeroToHundred,
   };
+}
+
+
+// SI units. Approximate wheel power after transmission losses, limited by
+// driven-axle traction at launch and aerodynamic resistance at speed.
+export function driveAcceleration(car: CarSpec, hp: number, speed: number, top: number, grip=1, boost=1) {
+  const v = Math.max(0, speed)
+  const traction = 9.81 * car.gripMult * grip *
+    (car.drivetrain === 'AWD' ? 1.05 : car.drivetrain === 'FWD' ? .67 : .92)
+  const specificPower = hp * 735.5 * .86 / car.weightKg
+  const thrust = Math.min(traction, specificPower * boost / Math.max(v, 21 / car.accelMult))
+  const drag = specificPower / top * (v / top) ** 2
+  return Math.max(0, thrust - drag)
+}
+
+export function gearLimits(topKmh: number) {
+  return [0,.24,.41,.57,.72,.87,1].map(f => f * topKmh)
 }
