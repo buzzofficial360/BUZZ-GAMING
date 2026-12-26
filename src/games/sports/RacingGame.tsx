@@ -1,3 +1,4 @@
+import { autoRender } from '../../three/autoRender';
 import { cityModeRoutes, variedCityRoute, deriveCityRoutes, cityRouteCache, featuredRoadGraphCache, type RoadPoint } from '../../three/urbanRoutes';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { loadModelGltf, type ModelKey } from '../../three/assetLoader';
@@ -73,7 +74,6 @@ import {
   AIR_FILTERS,
   DIFFICULTY_META,
   ENGINE_BLOCKS,
-  GRAPHICS_META,
   LIVERIES,
   RACE_MODE_META,
   TIME_META,
@@ -89,7 +89,6 @@ import {
   type AirFilterId,
   type DifficultyLevel,
   type EngineBlockId,
-  type GraphicsQuality,
   type LiveryId,
   type RaceMode,
   type RacingMetaSettings,
@@ -569,10 +568,8 @@ export function RacingGame({
   const [meta, setMeta] = useState<RacingMetaSettings>(() => loadRacingMeta());
   const [raceLoading,setRaceLoading]=useState(0);
   const [raceLoadingLabel,setRaceLoadingLabel]=useState('Préparation de la course…');
-  const [phase, setPhase] = useState<'hub' | 'garage' | 'race'>('garage')
-  const [resolution,setResolutionState]=useState(()=>localStorage.getItem('buzz-race-resolution')||(/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)?'720':'ultra'));
-  const setResolution=(value:string)=>{setResolutionState(value);localStorage.setItem('buzz-race-resolution',value);};
-  const resolutionRef=useRef(resolution);resolutionRef.current=resolution;
+  const [phase, setPhase] = useState<'hub' | 'garage' | 'race'>('hub')
+  const [knownCar,setKnownCar]=useState(()=>!!localStorage.getItem(GARAGE_STORAGE_KEY))
   const [routeReady, setRouteReady] = useState(false);
   const [vehicleConfirmed, setVehicleConfirmed] = useState(false);
   const [liftReady, setLiftReady] = useState(false);
@@ -1052,7 +1049,7 @@ export function RacingGame({
       saveGarageConfig(next);
     }
     setPanelOpen(false);
-    if (accept) { setHoodOpen(false); setTrunkOpen(false); setGarageVisited(true); setHubStep('mode'); setPhase('hub'); }
+    if (accept) { setHoodOpen(false); setTrunkOpen(false); setGarageVisited(true); if(!routeReady){setHubStep('mode'); setPhase('hub');} }
   };
   const openStyle = () => {
     styleBaseline.current = null;
@@ -1148,7 +1145,7 @@ export function RacingGame({
     }
     const currentMeta = metaRef.current;
     const carSpec = UPLOADED_CAR_CATALOG.find((c) => c.id === cfg.modelKey) ?? UPLOADED_CAR_CATALOG[0];
-    const gfx = resolveGraphics(currentMeta.graphics, isSoftwareGl);
+    const gfx = resolveGraphics('auto', isSoftwareGl);
     let spec = raceTrackSpec(CAR_TRACK_ORDER[(Math.max(1, effectiveLevel) - 1) % CAR_TRACK_ORDER.length], effectiveLevel, 'car');
     if (isUrbanCategory(hubCategory) && currentMeta.mode !== 'freeroam') {
       const cityRoutes = cityRaceList(selectedCityIdRef.current,hubCategory);
@@ -1828,7 +1825,7 @@ export function RacingGame({
       });
     };
 
-    let lastResolution='';
+    const adapt=autoRender(ctx.renderer,isSoftwareGl);
     let lastGpsSearch=-Infinity;
     let loadingFinished=false;
     let lastLoadPct = -1;
@@ -1842,7 +1839,7 @@ export function RacingGame({
         return;
       }
       if(!loadingFinished){loadingFinished=true;setRaceLoading(100);setRaceLoadingLabel('');}
-      if(lastResolution!==resolutionRef.current){lastResolution=resolutionRef.current;ctx.renderer.setPixelRatio(isSoftwareGl ? 0.5 : lastResolution==='ultra'?Math.min(2,Math.max(1.5,window.devicePixelRatio||1)):Math.min(2,(lastResolution==='720'?720:1080)/Math.max(1,container.clientHeight)));}
+      if(!pausedRef.current) adapt(dt);
 
       if (pausedRef.current) {
         audio.update({
@@ -2884,7 +2881,8 @@ export function RacingGame({
       setRouteReady(true);
       setPanelOpen(false);
       setGarageDeparting(false);
-      setVehicleConfirmed(true);
+      setVehicleConfirmed(false);
+      setShowroomOpen(!knownCar);
       setRaceLoading(0);setPhase('garage');
     };
     const modes: Array<{id: typeof hubCategory; label: string; image: string; free?: boolean; training?: boolean}> = [
@@ -2903,7 +2901,7 @@ export function RacingGame({
       <div className="hub-shell">
         <div className="hub-topbar">
           <div className="hub-brand">
-            <span className="hub-yellow-tag">BUZZ360 Racing</span>
+            <span className="hub-yellow-tag">YOU RACING</span>
             <span className="hub-title">Villes, Libre &amp; Circuits</span>
           </div>
           <div className="hz-top-meta">
@@ -2920,7 +2918,7 @@ export function RacingGame({
           <span>{hubStep === 'mode' ? '1 · Mode de jeu' : hubStep === 'city' ? 'Choisir une ville' : hubStep === 'track' ? '3 · Parcours' : 'Départ'}</span>
         </div>
         {hubStep === 'mode' && <div className="buzz-step-content"><div className="buzz-swipe" tabIndex={0}>{modes.map((m,i) => <button key={i} type="button" className="buzz-mode-card" onClick={() => chooseMode(m.id, !!m.free, !!m.training)}><img src={'/assets/aistudio/'+m.image} alt=""/><strong>{m.label}</strong></button>)}</div><p>Glissez horizontalement pour découvrir les modes.</p></div>}
-        {hubStep === 'city' && <div className="buzz-step-content"><div className="buzz-swipe" tabIndex={0}>{CITY_CATALOG.map(city => {const selected=cityPicked && selectedCityId===city.id; return <div key={city.id} style={{flex:'0 0 clamp(170px, 23%, 280px)',minWidth:0,display:'flex',flexDirection:'column',alignItems:'center',gap:8}}><button disabled={cityLaunching} type="button" className="buzz-mode-card" style={{width:'100%',...(selected?{transform:'scale(1.04)',outline:'2px solid #22baff'}:{})}} onClick={() => {setCityPicked(true);setSelectedCityId(city.id); const route=URBAN_CIRCUITS.find(u=>u.cityId===city.id); if(route){setSelectedUrbanId(route.id);setSelectedLevel(route.trackLevel);} void fetchCityMapJson(city.id).catch(()=>{});}}><img alt={city.name} src={`/assets/aistudio/city-${city.id}.webp`} loading="lazy" decoding="async"/><strong>{city.name}</strong></button>{selected && <button disabled={cityLaunching} type="button" className="hub-btn-primary" onClick={async()=>{if(!freeChoice){setHubStep('track');return;}setCityLaunching(true);try{await fetchCityMapJson(city.id);}catch{}finally{setCityLaunching(false);enterGarage();}}}>{cityLaunching?'Chargement…':freeChoice?'Aller au garage':'Choisir le parcours'}</button>}</div>})}</div></div>}
+        {hubStep === 'city' && <div className="buzz-step-content"><div className="buzz-swipe" tabIndex={0}>{CITY_CATALOG.map(city => {const selected=cityPicked && selectedCityId===city.id; return <div key={city.id} style={{flex:'0 0 clamp(170px, 23%, 280px)',minWidth:0,display:'flex',flexDirection:'column',alignItems:'center',gap:8}}><button disabled={cityLaunching} type="button" className="buzz-mode-card" style={{width:'100%',...(selected?{transform:'scale(1.04)',outline:'2px solid #22baff'}:{})}} onClick={() => {setCityPicked(true);setSelectedCityId(city.id); const route=URBAN_CIRCUITS.find(u=>u.cityId===city.id); if(route){setSelectedUrbanId(route.id);setSelectedLevel(route.trackLevel);} void fetchCityMapJson(city.id).catch(()=>{});}}><img alt={city.name} src={`/assets/aistudio/city-${city.id}.webp`} loading="lazy" decoding="async"/><strong>{city.name}</strong></button>{selected && <button disabled={cityLaunching} type="button" className="hub-btn-primary" onClick={async()=>{if(!freeChoice){setHubStep('track');return;}setCityLaunching(true);try{await fetchCityMapJson(city.id);}catch{}finally{setCityLaunching(false);enterGarage();}}}>{cityLaunching?'Chargement…':freeChoice?'Choisir le véhicule':'Choisir le parcours'}</button>}</div>})}</div></div>}
         {(hubStep === 'mode' || hubStep === 'city') && <div className="buzz-carousel-arrows">{[-1,1].map(dir => <button key={dir} type="button" aria-label={dir < 0 ? 'Précédent' : 'Suivant'} onClick={e => {const list=e.currentTarget.closest('.hub-shell')?.querySelector('.buzz-swipe');if(list) list.scrollBy({left:dir*Math.max(260,list.clientWidth*0.72),behavior:'smooth'});}}>{dir < 0 ? '‹' : '›'}</button>)}</div>}
         <div className="hub-body buzz-step-body" hidden={hubStep !== 'track' && hubStep !== 'setup'}>
           <div className="hub-col" style={{display:hubStep === 'setup' ? undefined : 'none'}} hidden={hubStep !== 'setup'}>
@@ -2945,7 +2943,6 @@ export function RacingGame({
             <section className="hub-section-box">
               <div className="hub-section-head">
                 <span>Réglages avant le départ</span>
-                <span>{GRAPHICS_META[meta.graphics].label}</span>
               </div>
               <div className="hub-setup-grid">
                 <div className="hub-setup-item">
@@ -2979,16 +2976,6 @@ export function RacingGame({
                     <button type="button" className={`hub-chip${!controlsCfg.driftAssist ? ' active' : ''}`} onClick={() => updateControls({ driftAssist: false })}>
                       Désactivée
                     </button>
-                  </div>
-                </div>
-                <div className="hub-setup-item">
-                  <span className="hub-setup-lbl">Qualité affichage (Smartphone / PC)</span>
-                  <div className="hub-seg">
-                    {(['auto', 'low', 'medium', 'high', 'ultra'] as GraphicsQuality[]).map((g) => (
-                      <button key={g} type="button" className={`hub-chip${meta.graphics === g ? ' active' : ''}`} onClick={() => updateMeta({ graphics: g })}>
-                        {GRAPHICS_META[g].label}
-                      </button>
-                    ))}
                   </div>
                 </div>
               </div>
@@ -3180,7 +3167,7 @@ export function RacingGame({
 
         {(hubStep === 'track' || hubStep === 'setup') && <div className="hub-footer">
           <div className="hub-summary"><div className="hub-summary-main">{freeChoice ? activeCity.name + ' · Libre' : isUrbanCategory(hubCategory) ? (activeUrban?.name ?? "Aucun parcours disponible") : trackSpec.name}</div></div>
-          <button type="button" className="hub-btn-primary" disabled={isUrbanCategory(hubCategory) && !freeChoice && !activeUrban} onClick={() => enterGarage()}>{'Lancer la course →'}</button>
+          <button type="button" className="hub-btn-primary" disabled={isUrbanCategory(hubCategory) && !freeChoice && !activeUrban} onClick={() => enterGarage()}>{'Choisir le véhicule →'}</button>
         </div>}
       </div>
     );
@@ -3203,7 +3190,7 @@ export function RacingGame({
 
     return (
       <div className={`race-garage-shell buzz-premium-garage${panelOpen && liftReady ? '' : ' panel-hidden'}`}>
-        {(vehicleConfirmed || routeReady) && !garageDeparting && (
+        {vehicleConfirmed && !garageDeparting && (
         <aside className="buzz49-workshop" style={{position:"absolute",inset:0,zIndex:90,pointerEvents:"none",display:"flex",flexDirection:"column",alignItems:"center",background:"transparent"}}>
           
           <style>{`#buzz-paint-menu-shared,#buzz-paint-menu-shared *{box-sizing:border-box}#buzz-paint-menu-shared{background:rgba(8,14,24,0.88)!important;backdrop-filter:blur(8px);border:1px solid rgba(103,232,249,0.24)!important;border-radius:12px!important;padding:6px 4px!important}#buzz-paint-menu-shared :is(button,div,span,img,details,summary){background-color:transparent!important;box-shadow:none!important;border-color:transparent!important}#buzz-paint-menu-shared :is(button,div,span,img,details,summary)::before,#buzz-paint-menu-shared :is(button,div,span,img,details,summary)::after{content:none!important}#buzz-paint-menu-shared button{color:#f8fafc!important;text-shadow:0 1px 4px rgba(0,0,0,.95)!important;background-image:none!important;border:0!important;min-width:0!important;min-height:0!important;height:auto!important;transform:none!important;padding:4px 3px!important;white-space:normal!important;font-weight:700!important}#buzz-paint-menu-shared button[aria-pressed=true],#buzz-paint-menu-shared button.active{color:#00d9ff!important;text-shadow:0 0 10px rgba(0,217,255,.72),0 1px 3px rgba(0,0,0,.95)!important;outline:none!important}#buzz-paint-menu-shared :is(.buzz-parts-carousel,.buzz-parts-rail,.buzz-part-options,.ws-grid-2){display:flex!important;flex-direction:column!important;align-items:center!important;gap:5px!important;width:100%!important;min-width:0!important;height:auto!important;max-height:none!important;overflow:visible!important;padding:0!important;background:transparent!important;border:0!important}#buzz-paint-menu-shared .ws-choice{display:flex!important;flex-direction:column!important;align-items:center!important;width:100%!important;font-size:11px!important;gap:2px!important;color:#cbd5e1!important}#buzz-paint-menu-shared .buzz-part-thumb{width:82px!important;max-width:100%!important;height:52px!important;object-fit:contain!important;background:transparent!important;filter:drop-shadow(0 2px 5px rgba(0,0,0,.65))!important}#buzz-paint-menu-shared .ws-stats-box{display:none!important}#buzz-paint-menu-shared button:not(.ws-choice)[style*="border-radius: 50%"]{background-color:revert-layer}#buzz-paint-menu-shared img{border:0!important;border-radius:0!important}#buzz-paint-menu-shared details,#buzz-paint-menu-shared summary{border:0!important;background:transparent!important;padding:2px!important;color:#f8fafc!important;text-shadow:0 1px 3px rgba(0,0,0,.9)!important}#buzz-paint-menu-shared .ws-choice{border-radius:0!important;box-shadow:none!important;background:transparent!important}`}</style>
@@ -3694,22 +3681,6 @@ export function RacingGame({
                   </div>
                 </div>
 
-                <div className="ws-field">
-                  <div className="ws-field-label">Qualité graphique</div>
-                  <div className="ws-grid-3">
-                    {(['auto', 'low', 'medium', 'high', 'ultra'] as GraphicsQuality[]).map((g) => (
-                      <button
-                        key={g}
-                        type="button"
-                        className={`ws-choice${meta.graphics === g ? ' active' : ''}`}
-                        onClick={() => updateMeta({ graphics: g })}
-                      >
-                        {GRAPHICS_META[g].label}
-                      </button>
-                    ))}
-                  </div>
-                  <div style={{ fontSize: 10, color: '#94a3b8' }}>{GRAPHICS_META[meta.graphics].description}</div>
-                </div>
               </>
             )}
 
@@ -3843,7 +3814,7 @@ export function RacingGame({
                                 try {
                                   if (navigator.share) {
                                     await navigator.share({
-                                      title: 'BUZZ360 Racing — Invitation',
+                                      title: 'YOU RACING — Invitation',
                                       text: `Rejoins mon salon ${mpRoom.code} pour une course en direct !`,
                                       url: inviteUrl,
                                     });
@@ -3953,7 +3924,7 @@ export function RacingGame({
               className="ws-launch-btn"
               onClick={() => {
                 setMpRaceActive(false);
-                if (routeReady) setGarageDeparting(true); else { setHubStep('mode'); setPhase('hub'); }
+                if (routeReady) setPhase('race'); else { setHubStep('mode'); setPhase('hub'); }
               }}
             >
               {routeReady ? "Lancer la course solo" : "Choisir ma course →"}
@@ -3963,11 +3934,9 @@ export function RacingGame({
         )}
 
         <div className="race-garage-stage">
-          <button type="button" aria-label="Retour au menu précédent" className="hub-btn-secondary" style={{position:'absolute',top:6,left:6,zIndex:110,pointerEvents:'auto',width:32,height:32,minHeight:0,padding:0}} onClick={()=>{if(showroomOpen){setShowroomOpen(false);return;}if(panelOpen){saveGarageConfig(garage);setPanelOpen(false);setHoodOpen(false);setTrunkOpen(false);return;}setGarageDeparting(false);if(routeReady){setRouteReady(false);setHubStep(freeChoice?'city':'track');setPhase('hub');return;}if(vehicleConfirmed){setVehicleConfirmed(false);setLiftReady(false);return;}setHubStep('mode');setPhase('hub');}}>←</button>
+          <button type="button" aria-label="Retour au menu précédent" className="hub-btn-secondary" style={{position:'absolute',top:6,left:6,zIndex:110,pointerEvents:'auto',width:32,height:32,minHeight:0,padding:0}} onClick={()=>{if(showroomOpen){++carSelectionRequest.current;setShowroomOpen(false);if(knownCar)return;}if(panelOpen){saveGarageConfig(garage);setPanelOpen(false);setHoodOpen(false);setTrunkOpen(false);return;}setGarageDeparting(false);if(routeReady){setRouteReady(false);setHubStep(freeChoice?'city':'track');setPhase('hub');return;}if(vehicleConfirmed){setVehicleConfirmed(false);setLiftReady(false);return;}setHubStep('mode');setPhase('hub');}}>←</button>
           <RaceGaragePreview
             paused={paused}
-            resolution={resolution}
-            onResolution={setResolution}
             partFocus={panelOpen && !styleCategory.startsWith("Peinture:") && !styleCategory.startsWith("Néons:") ? partFocus : undefined}
             customParts={garage.customParts}
             modelKey={garage.modelKey}
@@ -4007,13 +3976,21 @@ export function RacingGame({
             <div aria-hidden={!carPreview} style={{position:'absolute',top:'100%',left:'50%',transform:`translateX(-50%) scale(${carPreview?1:.94})`,opacity:carPreview?1:0,transition:'opacity 160ms ease, transform 160ms ease',pointerEvents:'none',width:'min(300px,65vw)',background:'#101a27',border:'1px solid #38bdf8',borderRadius:10,padding:7,color:'white',textAlign:'center',boxShadow:'0 8px 24px #0009'}}>{carPreview && <><img src={UPLOADED_CAR_IMAGES[carPreview.id]} alt={carPreview.label} style={{width:'100%',height:'auto',maxHeight:'24vh',objectFit:'contain',borderRadius:6}}/><div style={{fontSize:13,fontWeight:700}}>{carPreview.label}</div></>}</div>
           </div>}
 
-          <div className="buzz-new-launch">
-            {!garageDeparting && (
+          {routeReady && !vehicleConfirmed && !showroomOpen && knownCar && <section style={{position:'absolute',bottom:'max(12px,env(safe-area-inset-bottom))',left:'50%',transform:'translateX(-50%)',width:'min(94%,440px)',maxHeight:'68dvh',overflowY:'auto',zIndex:110,background:'#10151fee',padding:12,borderRadius:16,color:'white',textAlign:'center',pointerEvents:'auto'}}>
+            <strong>{activeCar.label} · Voulez-vous changer de véhicule ?</strong>
+            <div style={{display:'flex',flexWrap:'wrap',justifyContent:'center',gap:6,marginTop:8}}>
+            <button className="hub-btn-primary" onClick={()=>setPhase('race')}>▶ Non · Jouer</button>
+            <button className="hub-btn-secondary" onClick={()=>setShowroomOpen(true)}>⇄ Oui · Changer</button>
+            <button className="hub-btn-secondary" onClick={()=>{setVehicleConfirmed(true);setLiftReady(true)}}>⚙ Modifier</button>
+            </div>
+          </section>}
+          <div className="buzz-new-launch" hidden={routeReady && !vehicleConfirmed}>
+            {!garageDeparting && (!routeReady || vehicleConfirmed) && (
               <button
                 type="button"
                 className="ws-launch-btn"
                 style={{ width: 'auto', minHeight: 32, padding: '0 12px', pointerEvents: 'auto', background:'#ed8b19', color:'#171717', fontSize:12 }}
-                onClick={() => {if(routeReady){setMpRaceActive(false);setPanelOpen(false);setHoodOpen(false);setTrunkOpen(false);setGarageDeparting(true);}else if(!vehicleConfirmed){setCarPreviewId(null);setVehicleConfirmed(true);setLiftReady(true);setPanelOpen(false);setStyleCategory('');setHubStep('mode');setPhase('hub');}else{setGarageVisited(true);setHubStep('mode');setPhase('hub');}}}
+                onClick={() => {if(routeReady){setMpRaceActive(false);setPanelOpen(false);setHoodOpen(false);setTrunkOpen(false);setPhase('race');}else if(!vehicleConfirmed){setCarPreviewId(null);setVehicleConfirmed(true);setLiftReady(true);setPanelOpen(false);setStyleCategory('');setHubStep('mode');setPhase('hub');}else{setGarageVisited(true);setHubStep('mode');setPhase('hub');}}}
               >
                 {routeReady ? 'Lancer la course' : vehicleConfirmed ? 'Choisir ma course →' : 'Choisir ce véhicule'}
               </button>
@@ -4021,11 +3998,11 @@ export function RacingGame({
           </div>
         </div>
 
-        {showroomOpen && !routeReady && (
+        {showroomOpen && (
           <CarShowroomGrid
             cars={UPLOADED_CAR_CATALOG}
             selectedCarId={garage.modelKey}
-            unlockedIds={garage.unlockedCars}
+            unlockedIds={UPLOADED_CAR_CATALOG.map(car=>car.id)}
             credits={garage.credits}
             points={meta.championshipPoints}
             onSelect={(car) => {
@@ -4037,10 +4014,11 @@ export function RacingGame({
                 paintIdx: Math.min(PAINT_PALETTE.length - 1, car.defaultPaintIdx),
                 spoiler: car.defaultSpoiler,
               });
+              setKnownCar(true);
               setShowroomOpen(false);
               });
             }}
-            onClose={() => setShowroomOpen(false)}
+            onClose={() => {++carSelectionRequest.current;setShowroomOpen(false);if(!knownCar){setHubStep(freeChoice?'city':'track');setPhase('hub')}}}
           />
         )}
       </div>
@@ -4338,14 +4316,11 @@ export function RacingGame({
               <button type="button" onClick={() => setLocalPaused(false)}>✕</button>
             </div>
             <div className="race-pause-scroll">
-              <div className="hub-setup-item"><span className="hub-setup-lbl">Résolution</span>
-                <div className="hub-seg">{['720','1080','ultra'].map(r=><button type="button" className={'hub-chip'+(resolution===r?' active':'')} key={r} onClick={()=>setResolution(r)}>{r==='ultra'?'Ultra HD':r+'p'}</button>)}</div>
-              </div>
               <div className="race-pause-actions">
                 <button type="button" className="hub-btn-primary" onClick={() => setLocalPaused(false)}>Reprendre</button>
                 <button type="button" className="hub-btn-secondary" onClick={() => { setLocalPaused(false); resetReqRef.current = true; }}>↺ Remise sur la piste</button>
-                <button type="button" className="hub-btn-secondary" onClick={() => { setLocalPaused(false); setGarageDeparting(false); setLiftReady(false); setPanelOpen(false); setRouteReady(true); setGarageVisited(true); setPhase('garage'); }}>Garage</button>
-                <button type="button" className="hub-btn-secondary" onClick={()=>{setLocalPaused(false);setRouteReady(false);setVehicleConfirmed(false);setGarageVisited(true);setGarageDeparting(false);setPanelOpen(false);setMpRaceActive(false);setPhase('garage');}}>Changer de véhicule</button>
+                <button type="button" className="hub-btn-secondary" onClick={() => { setLocalPaused(false); setGarageDeparting(false); setLiftReady(true); setVehicleConfirmed(true); setPanelOpen(false); setRouteReady(true); setGarageVisited(true); setPhase('garage'); }}>Garage</button>
+                <button type="button" className="hub-btn-secondary" onClick={()=>{setLocalPaused(false);setRouteReady(true);setShowroomOpen(true);setVehicleConfirmed(false);setGarageVisited(true);setGarageDeparting(false);setPanelOpen(false);setMpRaceActive(false);setPhase('garage');}}>Changer de véhicule</button>
                 <button type="button" className="hub-btn-secondary" onClick={() => { setLocalPaused(false); setGarageDeparting(false); setMpRaceActive(false); setHubStep(freeChoice ? 'city' : 'track'); setPhase('hub'); }}>Retour aux parcours</button>
               </div>
 
@@ -4388,16 +4363,6 @@ export function RacingGame({
                     <button type="button" className={`hub-chip${controlsCfg.steerType === 'joystick' ? ' active' : ''}`} onClick={() => updateControls({ steerType: 'joystick' })}>Joystick</button>
                     <button type="button" className={`hub-chip${controlsCfg.steerType === 'wheel' ? ' active' : ''}`} onClick={() => updateControls({ steerType: 'wheel' })}>Volant</button>
                     <button type="button" className={`hub-chip${controlsCfg.steerType === 'gyro' ? ' active' : ''}`} onClick={() => { updateControls({ steerType: 'gyro' }); void chooseSteerMode('gyro'); }}>Gyro</button>
-                  </div>
-                </div>
-                <div className="hub-setup-item">
-                  <span className="hub-setup-lbl">Qualité affichage</span>
-                  <div className="hub-seg">
-                    {(['auto', 'low', 'medium', 'high', 'ultra'] as GraphicsQuality[]).map((g) => (
-                      <button key={g} type="button" className={`hub-chip${meta.graphics === g ? ' active' : ''}`} onClick={() => updateMeta({ graphics: g })}>
-                        {GRAPHICS_META[g].label}
-                      </button>
-                    ))}
                   </div>
                 </div>
               </div>

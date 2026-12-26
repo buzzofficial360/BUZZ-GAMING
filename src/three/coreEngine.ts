@@ -162,6 +162,9 @@ export function createManagedThree(
     resizeCbs.forEach((cb) => cb(w, h));
   };
   window.addEventListener('resize', handleResize);
+  document.addEventListener('fullscreenchange', handleResize);
+  window.visualViewport?.addEventListener('resize',handleResize);
+  window.addEventListener('orientationchange',handleResize);
 
   const handleContextLost = (e: Event) => {
     e.preventDefault();
@@ -231,6 +234,9 @@ export function createManagedThree(
     window.cancelAnimationFrame(frameId);
     window.clearTimeout(frameId);
     window.removeEventListener('resize', handleResize);
+  document.removeEventListener('fullscreenchange', handleResize);
+  window.visualViewport?.removeEventListener('resize',handleResize);
+  window.removeEventListener('orientationchange',handleResize);
     renderer.domElement.removeEventListener('webglcontextlost', handleContextLost);
     resizeCbs = [];
 

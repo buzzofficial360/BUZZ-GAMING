@@ -11,3 +11,6 @@ openCityWorld.ts et parcel.ts adaptent le contour OSM au rectangle orienté du m
 
 ## V5 • 21, 39, 43 partiels
 RacingGame.tsx remplace la limite de 60 par des pages de 12 après filtrage, ajoute les tracés urbains et retire le dessin générique du résumé. scripts/check-routes.ts vérifie coordonnées et SVG de 500 parcours auto, 500 chemins distincts dont 102 Grand Prix. Distances entre points et raccord final dans controles.tsv (numéro, style, points, minimum, maximum, fermeture en mètres). Pas de contrôle de jouabilité, tours estimés, villes NON TESTÉES.
+
+## V6 • 23, 35, 40, 44, 46, 49 partiels
+RacingGame.tsx et RaceGaragePreview.tsx ouvrent les modes avant le catalogue, départ direct et choix de conservation. Suppression des sélecteurs graphiques actifs, résolution dynamique commune autoRender.ts. coreEngine.ts écoute plein écran et orientation. Build réussi, test synthétique de baisse et remontée progressive scripts/render-test.mjs réussi. Chromium local sur npm run dev, accueil → Circuit auto → page 2 → catalogue constaté. Course après sélection, retours, personnalisation, adaptation matérielle et smartphone NON TESTÉS. 11 erreurs tsc dans les anciennes copies.

@@ -1,3 +1,4 @@
+import { autoRender } from '../../three/autoRender';
 import { applyCustomWheels, applyVinyl, applyCustomParts, applyMechanicalParts, getEngineLayout, updateCustomPaint, updateUnderGlow, type CustomParts } from './CustomParts';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
@@ -1143,7 +1144,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
     loading.style.fontSize='clamp(28px,6vw,72px)'; loading.style.textShadow='0 3px 12px #000';
     skip.onclick = () => { if (propsRef.current.departing) { departureTime = 5; } else { cinematicTime = 13; } };
     const counter=document.createElement('div');loading.appendChild(counter);
-    let lastResolution='';
+    const adapt=autoRender(renderer,isSoftwareGl);
     let rafId = 0;
     let prevTime = performance.now();
 
@@ -1154,8 +1155,7 @@ export function RaceGaragePreview(props: RaceGaragePreviewProps) {
       const dt = Math.min(0.05, (now - prevTime) * 0.001);
       prevTime = now;
 
-      const resolution=propsRef.current.resolution||'ultra';
-      if(resolution!==lastResolution){lastResolution=resolution;renderer.setPixelRatio(isSoftwareGl ? 0.5 : resolution==='ultra'?Math.min(1.5,window.devicePixelRatio||1):Math.min(2,(resolution==='720'?720:1080)/Math.max(1,container.clientHeight)));}
+      adapt(dt);
       if(propsRef.current.paused)return;
       const elapsed = now * 0.001;
 
