@@ -2197,8 +2197,13 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
           }
         }
 
+        // Preserve named historic footprints until a matching landmark GLB is verified.
+        const heritageInfo = (info ?? {}) as Record<string, unknown>;
+        const heritageName = String(heritageInfo.name ?? heritageInfo['name:ca'] ?? heritageInfo['name:en'] ?? '');
+        const protectedHistoric = Boolean(heritageInfo.historic || heritageInfo.heritage || heritageInfo.wikidata) ||
+          /sagrada fam[ií]lia|casa batll[oó]|casa mil[aà]|la pedrera|catedral|palau de la m[uú]sica|santa maria del mar/i.test(heritageName);
         let proxy: THREE.Group | undefined;
-        if (canFit) {
+        if (canFit && !protectedHistoric) {
           detailSlots.splice(detailStart);
           const fallback = new THREE.Group();
           for (const [positions, material, uvs] of [[walls.splice(ws), facade, wallUV.splice(us)], [roofs.splice(rs), roof, []]] as Array<[number[], THREE.Material, number[]]>) {
