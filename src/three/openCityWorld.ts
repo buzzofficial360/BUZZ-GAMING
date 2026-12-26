@@ -2201,6 +2201,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
         const heritageInfo = (info ?? {}) as Record<string, unknown>;
         const heritageName = String(heritageInfo.name ?? heritageInfo['name:ca'] ?? heritageInfo['name:en'] ?? '');
         const protectedHistoric = Boolean(heritageInfo.historic || heritageInfo.heritage || heritageInfo.wikidata) ||
+          /cathedral|cathédrale|kathedrale|basilica|basilique|palace|palais|castle|château|schloss|museum|musée|monument|town hall|city hall|rathaus|mosque|mosquée/i.test(heritageName) ||
           /sagrada fam[ií]lia|casa batll[oó]|casa mil[aà]|la pedrera|catedral|palau de la m[uú]sica|santa maria del mar/i.test(heritageName);
         let proxy: THREE.Group | undefined;
         if (canFit && !protectedHistoric) {
