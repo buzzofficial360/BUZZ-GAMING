@@ -2757,6 +2757,32 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
         }
       })();
 
+      // Only populate playgrounds explicitly present in the OSM export.
+      const playgrounds = (Array.isArray(data.playgrounds) ? data.playgrounds : []) as Array<{x:number;z:number;polygon?:number[][]}>;
+      if (playgrounds.length) {
+        void (async () => {
+          const sources = await Promise.all(['child','woman-in-denim-jacket','man-in-polo-shirt'].map(n=>local('07 - Personnages',n).catch(()=>null)));
+          if (disposed || !sources[0]) return;
+          const sites = playgrounds.filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.z))
+            .sort((a,b)=>Math.hypot(a.x-osmSpawn!.x,a.z-osmSpawn!.z)-Math.hypot(b.x-osmSpawn!.x,b.z-osmSpawn!.z))
+            .slice(0,isMobileDevice?2:6);
+          for (const site of sites) {
+            for(let j=0;j<4;j++){
+              const source=sources[j<2?0:j-1];
+              if(!source)continue;
+              const angle=j*Math.PI/2+hash(site.x,site.z);
+              const x=site.x+Math.cos(angle)*1.6,z=site.z+Math.sin(angle)*1.6;
+              if(site.polygon && !inside(x,z,site.polygon))continue;
+              if(nearest(x,z)<3 || hitsAnyBuilding(x,z,0.6)||queryNearbyColliders(x,z,0.6).length)continue;
+              const actor=cloneNormalized(source,j<2?1.12+j*0.15:1.72,0.02,false);
+              actor.position.x=x;actor.position.z=z;
+              actor.rotation.y=Math.atan2(site.x-x,site.z-z);
+              props.add(actor);
+            }
+          }
+        })().catch(()=>{});
+      }
+
       // Sort driveable segments by distance from spawn so vehicles surround the player immediately!
       const driveableSegs = segments
         .filter((s) => Math.hypot(s.bx - s.ax, s.bz - s.az) > 18 && s.w >= 6.5)
