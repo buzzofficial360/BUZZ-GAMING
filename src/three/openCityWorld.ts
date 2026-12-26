@@ -24,6 +24,31 @@ import {
   type FeaturedCityId,
 } from './cityStreetsAndRoutes';
 
+// Local GLB species palettes, shared by procedural and OSM worlds.
+const CITY_TREE_SPECIES: Record<string, string[]> = {
+  berlin: ['birch-tree','birch-tree_2','apple-tree','pine-tree'],
+  londres: ['birch-tree','birch-tree_2','apple-tree'],
+  bruxelles: ['birch-tree','birch-tree_2','apple-tree'],
+  bruges: ['birch-tree','birch-tree_2','apple-tree'],
+  paris: ['birch-tree','birch-tree_2','apple-tree'],
+  rotterdam: ['birch-tree','birch-tree_2','apple-tree'],
+  tokyo: ['birch-tree','apple-tree','pine-tree'],
+  new_york: ['birch-tree','birch-tree_2','apple-tree'],
+  barcelone: ['olive-tree','stone-pine','cypress-tree','jacaranda-tree','palm_tree_1'],
+  marseille: ['olive-tree','stone-pine','cypress-tree','palm_tree_1'],
+  lisbonne: ['jacaranda-tree','olive-tree','stone-pine','palm_tree_1'],
+  dubrovnik: ['cypress-tree','olive-tree','stone-pine'],
+  istanbul: ['cypress-tree','pine-tree','birch-tree'],
+  miami: ['palm_tree_1','palm_tree_1','acacia-tree','jacaranda-tree'],
+  san_francisco: ['cypress-tree','pine-tree','stone-pine','palm_tree_1'],
+};
+function cityTreeScenes(id: string, aniso = 8): Promise<(THREE.Object3D | null)[]> {
+  const species = CITY_TREE_SPECIES[id] || CITY_TREE_SPECIES.berlin;
+  return Promise.all(species.map(name => name === 'palm_tree_1'
+    ? loadModelGltf('palm_tree_1').then(g => g.scene).catch(() => null)
+    : loadRefreshGlb('BUZZ-GLB-FINAL/12 - Vegetation/' + name, aniso, 10000)));
+}
+
 const BLOCK_SIZE = 96; // Distance between avenue centerlines
 const ROAD_WIDTH = 18; // Wide 2-way avenue with generous drift space
 const STREAM_RADIUS = 2; // 5x5 rolling chunks around the car (~480m × 480m active)
@@ -379,10 +404,7 @@ function buildProceduralCityWorld(city: CityDefinition, isNight: boolean): OpenC
   const bollardGeo = new THREE.CylinderGeometry(0.08, 0.09, 0.82, 8);
 
   // Determine city vegetation species (real GLB models!)
-  const isPalmCity = ['barcelona', 'miami', 'lisbon', 'marseille', 'dubrovnik'].includes(city.id);
-  const treeKeys: ModelKey[] = isPalmCity
-    ? ['palm_tree_1', 'birch_tree_1']
-    : ['birch_tree_1', 'pine_tree_1', 'pine_tree_3'];
+  const isPalmCity = ['barcelone', 'miami', 'lisbonne', 'marseille'].includes(city.id);
 
   // Cached real GLB scenes loaded once per city world
   const glbCache: {
@@ -929,13 +951,9 @@ function buildProceduralCityWorld(city: CityDefinition, isNight: boolean): OpenC
     for (const chunk of chunks.values()) populateChunkBuildings(chunk);
   });
   void Promise.allSettled([
-    ...treeKeys.map((k) =>
-      loadModelGltf(k).then((g) => {
-        glbCache.trees.push(g.scene);
-      }).catch((err) => {
-        console.error(`[BUZZ City] Impossible de charger l'arbre /assets/models/${k}.glb :`, err);
-      }),
-    ),
+    cityTreeScenes(city.id).then(scenes => {
+      if (!disposed) glbCache.trees = scenes.filter((t): t is THREE.Object3D => Boolean(t));
+    }),
     loadModelGltf('bush_1').then((g) => {
       glbCache.bush = g.scene;
     }).catch((err) => console.error('[BUZZ City] bush_1.glb :', err)),
@@ -2289,17 +2307,13 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
       // Resolve the local selection before assigning any parcels.
       const coreBuildingNames = [...new Set(allBuildingNames)].slice(0, isMobileDevice ? 5 : 10);
 
-      const coreTreeFiles = featuredProfile
-        ? featuredProfile.trees
-        : city.id === 'barcelone' ? ['olive-tree', 'birch-tree'] : ['birch-tree'];
-      const treeKeys: ModelKey[] = city.id === 'barcelone' ? ['palm_tree_1', 'birch_tree_1'] : ['birch_tree_1', 'pine_tree_1'];
+      // Use the same geographically appropriate GLB palette in OSM mode.
 
       const local = (folder:string, file:string) =>
         loadRefreshGlb('BUZZ-GLB-FINAL/' + folder + '/' + file, maxAniso);
-      const [coreBuildingScenes, treeScenesA, treeScenesB, streetLightGltf, athleteGltf] = await Promise.all([
+      const [coreBuildingScenes, treeScenesA, streetLightGltf, athleteGltf] = await Promise.all([
         Promise.all(coreBuildingNames.map((n) => loadRefreshGlb(n, maxAniso, 10000))),
-        Promise.all(coreTreeFiles.map((f) => loadRefreshGlb(f, maxAniso, 10000))),
-        Promise.allSettled(treeKeys.map((k) => loadModelGltf(k))),
+        cityTreeScenes(city.id, maxAniso),
         loadModelGltf('streetlight').catch(() => null),
         loadModelGltf('athlete').catch(() => null),
 
@@ -2489,7 +2503,6 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
       // --- 4) DENSE TREES, GREENERY & STREETLIGHTS (guaranteed visible right from the start line!) ---
       const trees: THREE.Object3D[] = [
         ...treeScenesA.filter((t): t is THREE.Object3D => Boolean(t)),
-        ...treeScenesB.flatMap((r) => (r.status === 'fulfilled' ? [r.value.scene] : [])),
       ];
       const usableSlots = streetSlots.filter((s) => nearest(s.x, s.z) > 0.35 && !hitsAnyBuilding(s.x, s.z, 0.22));
       if (trees.length) {
