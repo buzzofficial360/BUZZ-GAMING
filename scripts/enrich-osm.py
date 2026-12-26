@@ -94,6 +94,8 @@ def enrich(path, source):
     temporary.replace(path)
     print(path.stem,total,matched,named,len(heights),len(signals))
 if __name__=='__main__':
+    selected = set(sys.argv[2:])
     for path in sorted(Path('public/assets/maps').glob('*.json')):
+        if selected and path.stem not in selected: continue
         cache=Path(sys.argv[1])/path.stem
         if cache.is_file(): enrich(path,json.loads(cache.read_text()))
