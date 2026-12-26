@@ -71,7 +71,7 @@ def enrich(path, source):
         exact=[wid for wid,n in counts.items() if n==len(pts) and n>=3]
         if len(exact)==1:
             wid=exact[0]
-            heights[i]=dict(osmId=wid,**{k:v for k,v in objects[wid].items() if k in ('height','building:levels','building','name')})
+            heights[i]=dict(osmId=wid,**{k:v for k,v in objects[wid].items() if k in ('height','building:levels','building','name','name:ca','name:en','name:fr','historic','heritage','wikidata','tourism','architect','building:architecture','building:material','building:colour')})
     data.update(buildingInfo=heights,controls=signals,intersections=[xy for xy,v in intersections.items() if len(v)>=3],
                 osmSource={'copyright':'© OpenStreetMap contributors','license':'https://www.openstreetmap.org/copyright','timestamp':source['osm3s']['timestamp_osm_base']})
     path.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n')
