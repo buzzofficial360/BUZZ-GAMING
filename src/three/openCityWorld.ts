@@ -1,3 +1,4 @@
+import {storefronts,windowRoom,paneMask} from './fronts';
 import {streetActor,people,dogs,cats,makeLead} from './streetLife';
 import { modelFootprint } from './parcel';
 import * as THREE from 'three';
@@ -1411,10 +1412,10 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
     san_francisco: ['#d5c9b5', '#b9c9c4', '#d6b7a4', '#b6b9c8'],
   };
   const belgian = city.id === 'bruxelles' || city.id === 'brussels';
-  const tileW = featuredId ? 512 : 256;
-  const tileH = featuredId ? 512 : 256;
+  const tileW = featuredId && !isMobileDevice ? 512 : 256;
+  const tileH = tileW;
   const colors = palettes[city.id] || (belgian ? palettes.bruxelles : palettes.paris);
-  const tileCount = belgian ? 12 : colors.length;
+  const tileCount = belgian ? 12 : Math.max(6,colors.length);
 
   const atlas = document.createElement('canvas');
   atlas.width = tileCount * tileW;
@@ -1425,7 +1426,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
   roughCanvas.width = atlas.width;
   roughCanvas.height = tileH;
   const rctx = roughCanvas.getContext('2d')!;
-  rctx.fillStyle = '#e0e0e0';
+  rctx.fillStyle = '#ffe0e0';
   rctx.fillRect(0, 0, roughCanvas.width, tileH);
 
   const emitCanvas = document.createElement('canvas');
@@ -1534,6 +1535,8 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
         ctx.fillStyle = grad;
         ctx.fillRect(gx, gy, gw, gh);
 
+        windowRoom(ctx,gx,gy,gw,gh,k*7+j,lit)
+
         // Crisp diagonal sky reflection sheen
         ctx.fillStyle = 'rgba(255,255,255,0.16)';
         ctx.beginPath();
@@ -1550,8 +1553,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
         if (isLon) ctx.fillRect(gx, gy + gh * 0.24 - s, gw, 2 * s);
 
         // Glossy glass roughness mask (dark = smooth mirror reflection)
-        rctx.fillStyle = '#181818';
-        rctx.fillRect(ox + gx, gy, gw, gh);
+        paneMask(rctx,ox+gx,gy,gw,gh)
 
         // Warm lit interior emissive mask at night
         if (lit) {
@@ -1587,13 +1589,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
   shops.width = atlas.width;
   shops.height = tileH;
   const sc = shops.getContext('2d')!;
-  const shopLabels = city.id === 'barcelone'
-    ? ['CAFÈ', 'TAPAS', 'FORN', 'GELATS', 'RESTAURANT', 'MODA']
-    : city.id === 'londres'
-      ? ['PUB', 'BAKERY', 'COFFEE', 'BOOKS', 'BISTRO', 'TAILOR']
-      : city.id === 'berlin'
-        ? ['CAFÉ', 'BÄCKEREI', 'KÜCHE', 'BAR', 'KUNST', 'MODE']
-        : ['CAFÉ', 'BOULANGERIE', 'BISTRO', 'ÉPICERIE', 'LIBRAIRIE', 'MODE'];
+  const shopLabels=storefronts(city.id)
   const awningCols = city.id === 'barcelone'
     ? ['#b91c1c', '#15803d', '#c2410c', '#1e40af']
     : city.id === 'londres'
@@ -1632,6 +1628,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
         }
         sc.fillStyle = g;
         sc.fillRect(ax, 84 * s, 70 * s, 154 * s);
+        windowRoom(sc,ax,84*s,70*s,154*s,k*3+j,isNight,true)
         sc.strokeStyle = '#d6cbb6';
         sc.lineWidth = 4 * s;
         sc.strokeRect(ax, 84 * s, 70 * s, 154 * s);
@@ -1656,6 +1653,8 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
   const facade = new THREE.MeshStandardMaterial({
     map: facadeTex,
     roughnessMap: facadeRoughTex,
+    aoMap: facadeRoughTex,
+    aoMapIntensity: .8,
     bumpMap: facadeTex,
     bumpScale: 0.16,
     roughness: 0.96,

@@ -48,3 +48,6 @@ openCityWorld.ts et streetLife.ts chargent progressivement six tenues, quatre ra
 
 ## 15 et 55 • Nouvel essai tactile
 Après de23521, Chromium 844 × 390 émulé, Paris, recherche « rue », choix de la troisième proposition, apparition de Modifier GPS puis annulation et retour du bouton GPS. L’essai précédent avait échoué sur une rue inaccessible.
+
+## 02 • Façades
+fronts.ts et openCityWorld.ts ajoutent des intérieurs simulés dans les textures avec éclairage, étagères et mobilier. Enseignes localisées sur les 15 cartes. Masque d’occlusion et rugosité partagent une texture. Test Canvas Chromium sur 12 variantes jour/nuit, limites du dessin, enseignes Tokyo et Istanbul, occlusion en haut et au milieu 114/248, rugosité 24. Build et TypeScript réussis. Relief POM et vérification visuelle de chaque quartier NON TESTÉS.
