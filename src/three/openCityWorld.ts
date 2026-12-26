@@ -2480,6 +2480,20 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
                   const warm = ['barcelone','lisbonne','marseille','dubrovnik','miami'].includes(city.id);
                   copy.color.r*=warm ? 1.01+tint*0.025 : 1;
                   copy.color.b*=warm ? 0.97+tint*0.025 : 1;
+                  // Preserve authored UVs and maps; improve sampling on large masonry facades.
+                  if(city.id==='barcelone' && slot.h>=16){
+                    for(const tex of [copy.map,copy.normalMap,copy.roughnessMap,copy.aoMap,copy.bumpMap]){
+                      if(!tex)continue;
+                      tex.anisotropy=Math.max(tex.anisotropy,Math.min(maxAniso,isMobileDevice?4:16));
+                      if(tex.generateMipmaps)tex.minFilter=THREE.LinearMipmapLinearFilter;
+                      tex.needsUpdate=true;
+                    }
+                    copy.metalness=0;
+                    copy.roughness=copy.roughnessMap?1:0.83;
+                    if(copy.normalMap)copy.normalScale.multiplyScalar(1.2);
+                    if(copy.aoMap)copy.aoMapIntensity=1.1;
+                    if(copy.bumpMap)copy.bumpScale=Math.max(copy.bumpScale,0.025);
+                  }
                   return copy;
                 };
                 node.material=Array.isArray(node.material)?node.material.map(vary):vary(node.material);
