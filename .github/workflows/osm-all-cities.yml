@@ -1,0 +1,27 @@
+name: OSM all cities
+on:
+  push:
+    branches: [you-racing-pc-correctifs]
+    paths: ['.github/workflows/osm-all-cities.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  maps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - name: Backup maps
+        run: |
+          mkdir -p /tmp/original
+          cp public/assets/maps/*.json /tmp/original/
+      - name: Enrich cities sequentially
+        run: |
+          python3 scripts/fetch-osm-enrichment.py /tmp/osm-cache
+          python3 scripts/enrich-osm.py /tmp/osm-cache
+          python3 scripts/check-osm-enrichment.py /tmp/original public/assets/maps
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-osm-maps
+          path: public/assets/maps/*.json
