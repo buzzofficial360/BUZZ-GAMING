@@ -34,7 +34,7 @@ const CITY_TREE_SPECIES: Record<string, string[]> = {
   rotterdam: ['birch-tree','birch-tree_2','apple-tree'],
   tokyo: ['birch-tree','apple-tree','pine-tree'],
   new_york: ['birch-tree','birch-tree_2','apple-tree'],
-  barcelone: ['palm_tree_1','palm_tree_1','pine-tree'],
+  barcelone: ['palm_tree_1','palm_tree_1','pine_tree_3'],
   marseille: ['olive-tree','stone-pine','cypress-tree','palm_tree_1'],
   lisbonne: ['jacaranda-tree','olive-tree','stone-pine','palm_tree_1'],
   dubrovnik: ['cypress-tree','olive-tree','stone-pine'],
@@ -46,6 +46,7 @@ function cityTreeScenes(id: string, aniso = 8): Promise<(THREE.Object3D | null)[
   const species = CITY_TREE_SPECIES[id] || CITY_TREE_SPECIES.berlin;
   return Promise.all(species.map(name => name === 'palm_tree_1'
     ? loadModelGltf('palm_tree_1').then(g => g.scene).catch(() => null)
+    : name === 'pine_tree_3' ? loadModelGltf('pine_tree_3').then(g => g.scene).catch(() => null)
     : loadRefreshGlb('BUZZ-GLB-FINAL/12 - Vegetation/' + name, aniso, 10000)));
 }
 
@@ -2512,23 +2513,24 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
       ];
       const usableSlots = streetSlots.filter((s) => nearest(s.x, s.z) > 0.35 && !hitsAnyBuilding(s.x, s.z, 0.22));
       if (trees.length) {
-        const grassGeo = new THREE.CircleGeometry(0.85, 16);
-        grassGeo.rotateX(-Math.PI / 2);
-        const grassMat = new THREE.MeshStandardMaterial({ color: 0x52763b, roughness: 1 });
         const treeCap = isMobileDevice ? 95 : 185;
-        usableSlots.filter((_,i)=>i%5!==0)
-          .filter((s) => s.tree && nearest(s.x, s.z) > 1.05 && !hitsAnyBuilding(s.x, s.z, 1.0))
-          .slice(0, treeCap)
-          .forEach((slot, i) => {
-            const h = hash(slot.x, slot.z);
-            const obj = cloneNormalized(trees[i % trees.length], 4.8 + h * 3.4, 0.14, false);
-            obj.position.set(slot.x, 0, slot.z);
-            obj.rotation.y = h * Math.PI * 2;
-            const grass = new THREE.Mesh(grassGeo, grassMat);
-            grass.position.set(slot.x, 0.155, slot.z);
-            streetProps.push(grass); props.add(grass);
-            streetProps.push(obj); props.add(obj);
-          });
+        const planted: {x:number; z:number}[] = [];
+        for (const slot of usableSlots.filter(s => s.tree)) {
+          if (planted.length >= treeCap) break;
+          // Move beyond the sidewalk, toward the interior of the grass verge.
+          const point = [4, 3, 5, 2.5].map(d => ({
+            x: slot.x + slot.nx * d, z: slot.z + slot.nz * d
+          })).find(p => nearest(p.x,p.z) > 3.5 &&
+            !hitsAnyBuilding(p.x,p.z,2.0) &&
+            planted.every(q => Math.hypot(p.x-q.x,p.z-q.z) > 5));
+          if (!point) continue;
+          const h = hash(point.x, point.z);
+          const obj = cloneNormalized(trees[planted.length % trees.length], 4.8 + h * 3.4, 0.02, false);
+          obj.position.set(point.x, 0, point.z);
+          obj.rotation.y = h * Math.PI * 2;
+          planted.push(point);
+          streetProps.push(obj); props.add(obj);
+        }
       }
       if (streetLightGltf) {
         const lampCap = isMobileDevice ? 55 : 105;
