@@ -1,3 +1,4 @@
+import {routeGuide,streetKey} from '../../three/gpsGuide';
 import {switchVehicle} from '../../three/garageProfiles';
 import {gridSlot} from '../../three/raceGrid';
 import {driftVelocity} from '../../three/drift';
@@ -613,8 +614,8 @@ export function RacingGame({
   const [selectedCityId, setSelectedCityId] = useState<string>('paris');
   const [, refreshCityRoutes] = useState(0);
   const [cityMapStatus,setCityMapStatus] = useState<'loading'|'ready'|'error'>('loading');
-  const [trainingMode, setTrainingMode] = useState(false);
   const [gpsModalOpen, setGpsModalOpen] = useState(false);
+  const [gpsVoice,setGpsVoice]=useState(false)
   const [gpsQuery, setGpsQuery] = useState('');
   const [gpsTarget, setGpsTarget] = useState<{ x: number; z: number; label: string } | null>(null);
   const [gpsRoute, setGpsRoute] = useState<OsmRoutePoint[] | null>(null);
@@ -625,8 +626,6 @@ export function RacingGame({
   gpsTargetRef.current = gpsTarget;
   const gpsRouteRef = useRef(gpsRoute);
   gpsRouteRef.current = gpsRoute;
-  const trainingModeRef = useRef(trainingMode);
-  trainingModeRef.current = trainingMode;
   useEffect(()=>{let active=true;const id=selectedCityId;if(cityRouteCache[id] && featuredRoadGraphCache[id]){setCityMapStatus('ready');return;}setCityMapStatus('loading');void fetchCityMapJson(id).then(data=>{if(!active)return;if(!Array.isArray(data.roads))throw Error('Carte invalide');cityRouteCache[id]=isFeaturedCity(id)?[]:deriveCityRoutes(data.roads);{featuredRoadGraphCache[id]=buildCityRoadGraph(id as FeaturedCityId,data.roads);}refreshCityRoutes(v=>v+1);setCityMapStatus('ready');}).catch(()=>{if(active)setCityMapStatus('error');});return()=>{active=false;};},[selectedCityId]);
 
   const [selectedUrbanId, setSelectedUrbanId] = useState<string>('paris_grand_tour');
@@ -731,6 +730,22 @@ export function RacingGame({
     manualMode: false,
   });
 
+  const lastInstruction=useRef('')
+  useEffect(()=>{
+    if(!gpsVoice || !('speechSynthesis' in window) || phase!=='race' || !gpsTarget || localMuted || paused || localPaused){
+      if(lastInstruction.current && 'speechSynthesis' in window)window.speechSynthesis.cancel()
+      lastInstruction.current=''
+      return
+    }
+    const nav=hud.gps
+    if(!nav || !gpsRoute || nav.distance>85)return
+    const id=[gpsTarget.x,gpsTarget.z,nav.turn,Math.round((nav.remaining-nav.distance)/5)].join('/')
+    if(lastInstruction.current===id || window.speechSynthesis.speaking)return
+    lastInstruction.current=id
+    const prompt=new SpeechSynthesisUtterance(nav.turn+' dans '+nav.distance+' mètres')
+    prompt.lang='fr-FR'
+    window.speechSynthesis.speak(prompt)
+  },[gpsVoice,phase,gpsTarget,gpsRoute,hud.gps,localMuted,paused,localPaused])
   const containerRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<ReturnType<typeof createRaceAudio> | null>(null);
   const localPauseRef=useRef(localPaused);
@@ -2771,8 +2786,8 @@ export function RacingGame({
           turn: Math.abs(turnAngle) < 0.18 ? 'Continue tout droit' : turnAngle > 0 ? 'Virage à droite' : 'Virage à gauche',
           targetMap: track.worldToMap(gpsTargetPt.x,gpsTargetPt.z),
         } : undefined;
-        // Interactive A* GPS guidance & automatic off-route recalculation in Training mode
-        if (openCity && trainingModeRef.current && gpsTargetRef.current) {
+        // Interactive A* GPS guidance & automatic off-route recalculation in free roam
+        if (openCity && gpsTargetRef.current) {
           const tgt = gpsTargetRef.current;
           const distToGoal = Math.hypot(tgt.x - playerPos.x, tgt.z - playerPos.z);
           if (distToGoal < 24) {
@@ -2783,34 +2798,21 @@ export function RacingGame({
             const curRoute = gpsRouteRef.current;
             const gGraph = featuredRoadGraphCache[cityDef.id];
             if (gGraph && curRoute && curRoute.length >= 2) {
-              // Find closest point on route to measure deviation & next waypoint
-              let minD = Infinity, bestIdx = 0;
-              for (let ri = 0; ri < curRoute.length; ri++) {
-                const pt = curRoute[ri];
-                const d = Math.hypot(pt[0] - playerPos.x, pt[2] - playerPos.z);
-                if (d < minD) { minD = d; bestIdx = ri; }
-              }
+              const guide=routeGuide(curRoute,playerPos.x,playerPos.z)
+              const minD=guide?.deviation ?? Infinity
               if (minD > 34 && elapsed-lastGpsSearch>2) {
                 lastGpsSearch=elapsed;
                 const recomputed = findOsmGpsPath(gGraph, playerPos.x, playerPos.z, tgt.x, tgt.z);
                 if (recomputed.length > 1) setGpsRoute(recomputed);
               }
-              let nextIdx = Math.min(curRoute.length - 1, bestIdx + 1);
-              let turnAngle=0;
-              for(;nextIdx<curRoute.length-1;nextIdx++){
-                const [a,b,c]=[curRoute[nextIdx-1],curRoute[nextIdx],curRoute[nextIdx+1]];
-                const dx=b[0]-a[0],dz=b[2]-a[2],ex=c[0]-b[0],ez=c[2]-b[2];
-                turnAngle=Math.atan2(dx*ez-dz*ex,dx*ex+dz*ez);
-                if(Math.abs(turnAngle)>0.55) break;
-              }
-              const np = curRoute[nextIdx];
+              const np=guide?.point ?? curRoute[curRoute.length-1]
               const relAngle = Math.atan2(Math.sin(Math.atan2(np[0]-playerPos.x,np[2]-playerPos.z)-heading), Math.cos(Math.atan2(np[0]-playerPos.x,np[2]-playerPos.z)-heading));
               activeGps = {
                 angle: relAngle,
-                distance: Math.round(Math.hypot(np[0]-playerPos.x,np[2]-playerPos.z)),
+                distance: Math.round(guide?.distance ?? distToGoal),
                 deviation: Math.round(minD),
-                remaining: Math.round(distToGoal),
-                turn: nextIdx===curRoute.length-1 ? 'Destination' : turnAngle > 0 ? 'Tournez à droite' : 'Tournez à gauche',
+                remaining: Math.round(guide?.remaining ?? distToGoal),
+                turn: guide?.turn ?? 'Destination',
                 targetMap: cityMapPoint(tgt.x, tgt.z),
               };
             }
@@ -2944,11 +2946,10 @@ export function RacingGame({
       <button className="hub-chip" disabled={current+1>=pages} onClick={()=>setPage(current+1)}>Suivant ›</button>
     </nav>
 
-    const chooseMode = (cid: typeof hubCategory, free = false, training = false) => {
+    const chooseMode = (cid: typeof hubCategory, free = false) => {
       setHubCategory(cid);
       setFreeChoice(free);
-      setTrainingMode(training);
-      setGpsTarget(null); setGpsRoute(null); setGpsArrived(false); setGpsModalOpen(false);
+      setGpsTarget(null); setGpsRoute(null); setGpsArrived(false); setGpsModalOpen(false);setGpsQuery('');
       updateMeta({ mode: free ? 'freeroam' : cid === 'drift' ? 'drift' : cid === 'drag' ? 'drag' : 'race' });
       setCircuitQuery('');
       setCircuitFilter(cid === 'drag' ? 'speed' : cid === 'mountain' ? 'touge' : cid === 'rally' || cid === 'drift' ? 'drift' : cid === 'circuit' ? 'circuit' : cid === 'country' ? 'speed' : 'all');
@@ -2969,9 +2970,8 @@ export function RacingGame({
       setShowroomOpen(!knownCar);
       setRaceLoading(0);setPhase('garage');
     };
-    const modes: Array<{id: typeof hubCategory; label: string; image: string; free?: boolean; training?: boolean}> = [
-      {id:'cities',label:'Exploration libre',image:'classic-v8-fastback_d35b23bd.webp',free:true},
-      {id:'cities',label:'Entraînement GPS',image:'electric-super-gt_3f08989e.webp',free:true,training:true},
+    const modes: Array<{id: typeof hubCategory; label: string; image: string; free?: boolean; }> = [
+      {id:'cities',label:'Exploration libre · GPS',image:'classic-v8-fastback_d35b23bd.webp',free:true},
       {id:'cities',label:'Courses en ville',image:'gt-race-supercar_c77dd79c.webp'},
       {id:'circuit',label:'Circuit auto',image:'gt-race-car_3542e6d1.webp'},
       {id:'drift',label:'Drift',image:'black-sports-car_0b88abb8.webp'},
@@ -3001,7 +3001,7 @@ export function RacingGame({
           {<button type="button" className="hub-btn-secondary" onClick={() => hubStep === 'mode' ? (setRouteReady(false),setGarageDeparting(false),setPhase('garage')) : setHubStep(hubStep === 'setup' ? (freeChoice ? 'city' : 'track') : hubStep === 'track' && isUrbanCategory(hubCategory) ? 'city' : 'mode')} aria-label="Retour">←</button>}
           <span>{hubStep === 'mode' ? '1 · Mode de jeu' : hubStep === 'city' ? 'Choisir une ville' : hubStep === 'track' ? '3 · Parcours' : 'Départ'}</span>
         </div>
-        {hubStep === 'mode' && <div className="buzz-step-content"><div className="buzz-swipe" tabIndex={0}>{modes.map((m,i) => <button key={i} type="button" className="buzz-mode-card" onClick={() => chooseMode(m.id, !!m.free, !!m.training)}><img src={'/assets/aistudio/'+m.image} alt=""/><strong>{m.label}</strong></button>)}</div><p>Glissez horizontalement pour découvrir les modes.</p></div>}
+        {hubStep === 'mode' && <div className="buzz-step-content"><div className="buzz-swipe" tabIndex={0}>{modes.map((m,i) => <button key={i} type="button" className="buzz-mode-card" onClick={() => chooseMode(m.id, !!m.free)}><img src={'/assets/aistudio/'+m.image} alt=""/><strong>{m.label}</strong></button>)}</div><p>Glissez horizontalement pour découvrir les modes.</p></div>}
         {hubStep === 'city' && <div className="buzz-step-content"><div className="buzz-swipe" tabIndex={0}>{CITY_CATALOG.map(city => {const selected=cityPicked && selectedCityId===city.id; return <div key={city.id} style={{flex:'0 0 clamp(170px, 23%, 280px)',minWidth:0,display:'flex',flexDirection:'column',alignItems:'center',gap:8}}><button disabled={cityLaunching} type="button" className="buzz-mode-card" style={{width:'100%',...(selected?{transform:'scale(1.04)',outline:'2px solid #22baff'}:{})}} onClick={() => {setCityPicked(true);setSelectedCityId(city.id); const route=URBAN_CIRCUITS.find(u=>u.cityId===city.id); if(route){setSelectedUrbanId(route.id);setSelectedLevel(route.trackLevel);} void fetchCityMapJson(city.id).catch(()=>{});}}><img alt={city.name} src={`/assets/aistudio/city-${city.id}.webp`} loading="lazy" decoding="async"/><strong>{city.name}</strong></button>{selected && <button disabled={cityLaunching} type="button" className="hub-btn-primary" onClick={async()=>{if(!freeChoice){setHubStep('track');return;}setCityLaunching(true);try{await fetchCityMapJson(city.id);}catch{}finally{setCityLaunching(false);enterGarage();}}}>{cityLaunching?'Chargement…':freeChoice?'Choisir le véhicule':'Choisir le parcours'}</button>}</div>})}</div></div>}
         {(hubStep === 'mode' || hubStep === 'city') && <div className="buzz-carousel-arrows">{[-1,1].map(dir => <button key={dir} type="button" aria-label={dir < 0 ? 'Précédent' : 'Suivant'} onClick={e => {const list=e.currentTarget.closest('.hub-shell')?.querySelector('.buzz-swipe');if(list) list.scrollBy({left:dir*Math.max(260,list.clientWidth*0.72),behavior:'smooth'});}}>{dir < 0 ? '‹' : '›'}</button>)}</div>}
         <div className="hub-body buzz-step-body" hidden={hubStep !== 'track' && hubStep !== 'setup'}>
@@ -4123,10 +4123,11 @@ export function RacingGame({
       </div>
 
       {!hud.isOpenCity && <div style={{position:'absolute',top:'calc(max(12px, env(safe-area-inset-top)) + 44px)',right:'max(12px, env(safe-area-inset-right))',zIndex:12,pointerEvents:'none',background:'rgba(5,15,25,.82)',color:'#fff',borderRadius:12,padding:'6px 12px',textAlign:'right'}}><div style={{fontSize:10,letterSpacing:1}}>{hubCategory === 'elimination' ? 'RESTANTS' : 'POSITION'}</div><b style={{fontSize:24}}>{hud.rank}/{hud.totalCars}</b><div style={{fontSize:10}}>TOUR {hud.lap}/{hud.totalLaps}</div></div>}
-      {hud.gps && (!hud.isOpenCity || (trainingMode && gpsRoute)) && <div aria-label="Flèche de direction GPS" style={{position:'absolute',top:54,left:'50%',transform:'translateX(-50%)',background:'rgba(5,15,25,.72)',borderRadius:999,width:50,height:50,display:'flex',alignItems:'center',justifyContent:'center',pointerEvents:'none',zIndex:12,boxShadow:'0 4px 16px rgba(0,0,0,.4)'}}><span style={{display:'inline-block',transform:`rotate(${hud.gps.angle}rad)`,fontSize:32,lineHeight:1,fontWeight:900,color: hud.wrongWay ? '#fb7185' : (hud.gps.turn.includes('Virage') || hud.gps.turn.includes('Tournez')) && Math.floor(hud.raceTime*3)%2===0 ? '#ffcf32' : '#39efaa'}}>↑</span></div>}
-      {hud.isOpenCity && trainingMode && gpsRoute && hud.gps && (
+      {hud.gps && (!hud.isOpenCity || (gpsRoute)) && <div aria-label="Flèche de direction GPS" style={{position:'absolute',top:54,left:'50%',transform:'translateX(-50%)',background:'rgba(5,15,25,.72)',borderRadius:999,width:50,height:50,display:'flex',alignItems:'center',justifyContent:'center',pointerEvents:'none',zIndex:12,boxShadow:'0 4px 16px rgba(0,0,0,.4)'}}><span style={{display:'inline-block',transform:`rotate(${hud.gps.angle}rad)`,fontSize:32,lineHeight:1,fontWeight:900,color: hud.wrongWay ? '#fb7185' : (hud.gps.turn.includes('Virage') || hud.gps.turn.includes('Tournez')) && Math.floor(hud.raceTime*3)%2===0 ? '#ffcf32' : '#39efaa'}}>↑</span></div>}
+      {hud.isOpenCity && gpsRoute && hud.gps && (
         <div style={{position:'absolute',right:12,top:54,maxWidth:'35vw',background:'#08131fea',color:'white',padding:'6px 10px',borderRadius:10,fontSize:12,pointerEvents:'none'}}>
           {hud.gps.turn} · {hud.gps.distance} m
+          <div>{gpsTarget?.label} · {(hud.gps.remaining/1000).toFixed(2)} km</div>
         </div>
       )}
       {/* V52C1 — instrument cluster, anchored inside the viewport */}
@@ -4154,10 +4155,10 @@ export function RacingGame({
             <svg viewBox={[(hud.playerMap[0]-24),(hud.playerMap[1]-13.5),48,27].join(' ')} className="w-full h-full" style={{display:"block"}} aria-label="Carte GPS centrée sur la voiture">
               <path d={hud.svgPath} fill="none" stroke="#64748b" strokeWidth={7} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
               <path d={hud.svgPath} fill="none" stroke={hud.isOpenCity?"#dbe5ef":"#ad68ff"} strokeWidth={3} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
-              {trainingMode && gpsRoute && gpsRoute.length > 1 && (
+              {gpsRoute && gpsRoute.length > 1 && (
                 <path d={gpsRoute.map((p, i) => `${i ? 'L' : 'M'}${(50 + p[0] / 20).toFixed(2)},${(50 + p[2] / 20).toFixed(2)}`).join(' ')} fill="none" stroke="#ad68ff" strokeWidth={4} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
               )}
-              {trainingMode && gpsTarget && (
+              {gpsTarget && (
                 <circle cx={50 + gpsTarget.x / 20} cy={50 + gpsTarget.z / 20} r={1.2} fill="#ef4444" stroke="#fff" strokeWidth="1" vectorEffect="non-scaling-stroke" />
               )}
               {hud.rivalMaps.map(([x,y],i)=><circle key={i} cx={x} cy={y} r={0.55} fill="#fb7185"/>)}
@@ -4168,11 +4169,11 @@ export function RacingGame({
             {hud.isOpenCity && <small>© OpenStreetMap</small>}
           </button>
         )}
-        {/* Bouton Carte GPS interactif en mode Entraînement */}
-        {hud.isOpenCity && trainingMode && (
+        {/* Bouton Carte GPS interactif en exploration libre */}
+        {hud.isOpenCity && (
           <div style={{position:'absolute',left:12,bottom:"auto",top:84,zIndex:16,display:'flex',gap:6,alignItems:'center'}}>
             <button type="button" onClick={() => { setGpsArrived(false); setGpsModalOpen(true); }} style={{background:'rgba(8,18,30,.9)',color:'#fff',border:'1px solid #38bdf8',borderRadius:10,padding:'6px 12px',fontSize:12,fontWeight:700,cursor:'pointer'}}>
-              {gpsTarget ? 'Changer destination' : 'Carte GPS'}
+              {gpsTarget ? '↗ Modifier GPS' : '⌖ GPS'}
             </button>
             {gpsTarget && (
               <button type="button" onClick={() => { setGpsTarget(null); setGpsRoute(null); }} style={{background:'rgba(127,29,29,.85)',color:'#fff',border:0,borderRadius:10,padding:'6px 9px',fontSize:12,cursor:'pointer'}} aria-label="Annuler la destination">
@@ -4181,31 +4182,35 @@ export function RacingGame({
             )}
           </div>
         )}
-        {gpsArrived && trainingMode && (
+        {gpsArrived && (
           <div style={{position:'absolute',top:98,left:'50%',transform:'translateX(-50%)',zIndex:22,background:'rgba(5,150,105,.92)',color:'#fff',padding:'6px 16px',borderRadius:12,fontSize:13,fontWeight:700,pointerEvents:'auto',display:'flex',gap:10,alignItems:'center'}}>
             <span>Destination atteinte ! Continuez à explorer librement.</span>
             <button type="button" onClick={() => setGpsArrived(false)} style={{background:'transparent',border:0,color:'#fff',fontSize:16,cursor:'pointer'}}>×</button>
           </div>
         )}
-        {gpsModalOpen && trainingMode && (() => {
+        {gpsModalOpen && (() => {
           const gGraph = featuredRoadGraphCache[selectedCityId];
-          const matches = (gGraph?.streetIndex || []).filter(s => !gpsQuery.trim() || s.name.toLowerCase().includes(gpsQuery.toLowerCase())).slice(0, 12);
+          const matches = (gGraph?.streetIndex || []).filter(s => !gpsQuery.trim() || streetKey(s.name).includes(streetKey(gpsQuery))).slice(0, 12);
           const selectDestination = (tx: number, tz: number, label: string) => {
             setGpsArrived(false);
-            setGpsTarget({ x: tx, z: tz, label });
-            if (gGraph) {
+            if(!gGraph)return;
+            {
               const route = findOsmGpsPath(gGraph, playerWorldPosRef.current.x, playerWorldPosRef.current.z, tx, tz);
-              if(!route.length){setGpsTarget(null);setGpsRoute(null);window.alert('Aucun trajet routier trouvé pour cette destination.');return;}
+              if(!route.length){window.alert('Aucun trajet routier trouvé pour cette destination.');return;}
+              if(route.length===1)route.unshift([playerWorldPosRef.current.x,0,playerWorldPosRef.current.z])
+              const end=route[route.length-1];
+              setGpsTarget({ x:end[0],z:end[2],label });
               setGpsRoute(route);
             }
             setGpsModalOpen(false);
           };
           return (
             <div style={{position:'absolute',inset:0,zIndex:900,background:'rgba(4,10,18,.82)',display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
-              <div style={{width:'min(94vw,640px)',maxHeight:'calc(100dvh - 32px)',overflowY:'auto',flexShrink:0,background:'#0c1929',border:'1px solid #334155',borderRadius:16,padding:14,color:'#fff',display:'flex',flexDirection:'column',gap:10}}>
+              <div role="dialog" aria-label="GPS" style={{width:'min(94vw,480px)',maxHeight:'calc(100dvh - 32px)',overflowY:'auto',flexShrink:0,background:'#0c1929',border:'1px solid #334155',borderRadius:16,padding:14,color:'#fff',display:'flex',flexDirection:'column',gap:10}}>
                 <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
-                  <strong style={{fontSize:15}}>Carte GPS interactive — Choisir une destination</strong>
-                  <button type="button" onClick={() => setGpsModalOpen(false)} style={{background:'transparent',border:0,color:'#cbd5e1',fontSize:22,cursor:'pointer'}}>×</button>
+                  <strong style={{fontSize:15}}>⌖ Destination</strong>
+                  {'speechSynthesis' in window && <button type="button" className="hub-chip" aria-pressed={gpsVoice} onClick={()=>setGpsVoice(v=>!v)}>{gpsVoice?'🔊 Voix active':'🔇 Voix'}</button>}
+                  <button type="button" aria-label="Fermer le GPS" onClick={() => setGpsModalOpen(false)} style={{background:'transparent',border:0,color:'#cbd5e1',fontSize:22,cursor:'pointer'}}>×</button>
                 </div>
                 <input
                   type="text"
@@ -4216,7 +4221,7 @@ export function RacingGame({
                 />
                 <div style={{display:'grid',gridTemplateColumns:'minmax(0,1fr) clamp(108px,32vw,180px)',gridTemplateRows:'minmax(0,1fr)',gap:10,height:'clamp(112px,calc(100dvh - 212px),260px)',flexShrink:0}}>
                   <svg
-                    viewBox="0 0 100 100"
+                    aria-label="Carte des rues" viewBox="0 0 100 100"
                     style={{width:'100%',height:'100%',minWidth:0,background:'#07111e',borderRadius:12,cursor:'crosshair',border:'1px solid #1e293b'}}
                     onClick={e => {
                       const matrix=e.currentTarget.getScreenCTM();
@@ -4236,6 +4241,7 @@ export function RacingGame({
                     <circle cx={50 + playerWorldPosRef.current.x / 20} cy={50 + playerWorldPosRef.current.z / 20} r={1.6} fill="#facc15" stroke="#fff" strokeWidth={0.4} />
                   </svg>
                   <div style={{overflowY:'auto',minHeight:0,overflowWrap:'anywhere',display:'flex',flexDirection:'column',gap:5}}>
+                    {!matches.length && <span role="status">{gGraph?"Aucune rue trouvée":"Chargement…"}</span>}
                     {matches.map((item, idx) => (
                       <button
                         key={idx}

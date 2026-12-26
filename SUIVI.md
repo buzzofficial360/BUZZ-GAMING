@@ -36,3 +36,6 @@ Chromium logiciel local 900 × 540, accueil → Circuit auto → page 2 → sél
 
 ## 52 • Workers
 Base adee528. Configuration active wrangler.jsonc, préparation Vite et Worker commun. npm run build et simulation Wrangler 4.177.0 réussis. scripts/worker-test.mjs a vérifié les deux modèles de football octet par octet via fragments, puis R2 local, HEAD et cache 304. Aucun transfert distant, wrangler whoami non authentifié. Voir R2.md.
+
+## 15 et 55 • Navigation
+Exploration libre et GPS réunis. RacingGame.tsx et gpsGuide.ts mesurent l'écart aux segments, les distances routières et les virages, acceptent une recherche sans accents et proposent la voix facultative. Build, TypeScript, scripts/gps-test.mjs et scripts/test-racing.mjs réussis. Ouverture de la carte de Paris dans Chromium tactile émulé 844 × 390, panneau de 480 × 341,5. Voix sur appareil et guidage jusqu'à destination NON TESTÉS.
