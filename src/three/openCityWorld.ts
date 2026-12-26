@@ -34,7 +34,7 @@ const CITY_TREE_SPECIES: Record<string, string[]> = {
   rotterdam: ['birch-tree','birch-tree_2','apple-tree'],
   tokyo: ['birch-tree','apple-tree','pine-tree'],
   new_york: ['birch-tree','birch-tree_2','apple-tree'],
-  barcelone: ['olive-tree','stone-pine','cypress-tree','jacaranda-tree','palm_tree_1'],
+  barcelone: ['palm_tree_1','palm_tree_1','pine-tree'],
   marseille: ['olive-tree','stone-pine','cypress-tree','palm_tree_1'],
   lisbonne: ['jacaranda-tree','olive-tree','stone-pine','palm_tree_1'],
   dubrovnik: ['cypress-tree','olive-tree','stone-pine'],
@@ -401,6 +401,9 @@ function buildProceduralCityWorld(city: CityDefinition, isNight: boolean): OpenC
   const signalBoxGeo = new THREE.BoxGeometry(0.55, 1.5, 0.45);
   const lightDotGeo = new THREE.CircleGeometry(0.16, 12);
   const planterGeo = new THREE.BoxGeometry(2.3, 0.32, 2.3);
+  const planterGrassGeo = new THREE.BoxGeometry(2.12, 0.045, 2.12);
+  const planterGrassMat = new THREE.MeshStandardMaterial({ color: 0x52763b, roughness: 1 });
+  disposables.push(planterGrassGeo, planterGrassMat);
   const bollardGeo = new THREE.CylinderGeometry(0.08, 0.09, 0.82, 8);
 
   // Determine city vegetation species (real GLB models!)
@@ -433,7 +436,7 @@ function buildProceduralCityWorld(city: CityDefinition, isNight: boolean): OpenC
     entry.propSlots.forEach((slot, idx) => {
       if (slot.kind === 'tree' && glbCache.trees.length > 0) {
         const src = glbCache.trees[(Math.abs(entry.cx + entry.cz) + idx) % glbCache.trees.length];
-        const inst = cloneNormalized(src, (isPalmCity ? 8.2 : 7.0) * slot.scale, 0.28, false);
+        const inst = cloneNormalized(src, (isPalmCity ? 8.2 : 7.0) * slot.scale, 0.38, false);
         inst.position.set(slot.x, 0, slot.z);
         inst.rotation.y = slot.rotY;
         entry.propGroup.add(inst);
@@ -692,6 +695,9 @@ function buildProceduralCityWorld(city: CityDefinition, isNight: boolean): OpenC
         const planter = new THREE.Mesh(planterGeo, foundMat);
         planter.position.set(tx, 0.17, tz);
         cGrp.add(planter);
+        const grass = new THREE.Mesh(planterGrassGeo, planterGrassMat);
+        grass.position.set(tx, 0.35, tz);
+        cGrp.add(grass);
 
         propSlots.push({
           x: tx,
@@ -2506,15 +2512,21 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
       ];
       const usableSlots = streetSlots.filter((s) => nearest(s.x, s.z) > 0.35 && !hitsAnyBuilding(s.x, s.z, 0.22));
       if (trees.length) {
+        const grassGeo = new THREE.CircleGeometry(0.85, 16);
+        grassGeo.rotateX(-Math.PI / 2);
+        const grassMat = new THREE.MeshStandardMaterial({ color: 0x52763b, roughness: 1 });
         const treeCap = isMobileDevice ? 95 : 185;
         usableSlots.filter((_,i)=>i%5!==0)
-          .filter((s) => s.tree)
+          .filter((s) => s.tree && nearest(s.x, s.z) > 1.05 && !hitsAnyBuilding(s.x, s.z, 1.0))
           .slice(0, treeCap)
           .forEach((slot, i) => {
             const h = hash(slot.x, slot.z);
             const obj = cloneNormalized(trees[i % trees.length], 4.8 + h * 3.4, 0.14, false);
             obj.position.set(slot.x, 0, slot.z);
             obj.rotation.y = h * Math.PI * 2;
+            const grass = new THREE.Mesh(grassGeo, grassMat);
+            grass.position.set(slot.x, 0.155, slot.z);
+            streetProps.push(grass); props.add(grass);
             streetProps.push(obj); props.add(obj);
           });
       }
