@@ -2724,25 +2724,45 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
         }
         return best;
       };
+      let placedFountains = 0;
       void (async () => {
         for (const [folder,name,height] of amenities) {
           if (disposed) return;
           const fountain = name.includes('fountain');
+          if (fountain && placedFountains >= (isMobileDevice ? 1 : 2)) continue;
           const source = await local(folder,name);
           if (disposed) return;
           if (!source) continue;
           const terrace = name==='cafe-terrace-set';
           const model = cloneNormalized(source,height,fountain ? 0.02 : terrace ? 0.02 : 0.14,false);
+          if (fountain && city.id === 'barcelone') {
+            model.traverse(node=>{
+              if (!(node instanceof THREE.Mesh)) return;
+              const adapt = (mat:THREE.Material) => {
+                if (!(mat instanceof THREE.MeshStandardMaterial) || mat.transparent || /water|agua|eau|glass|metal|jet/i.test(node.name+' '+mat.name)) return mat;
+                if (!/stone|marble|granite|concrete|basin|pedestal|rock|cement|pierre|marmol/i.test(node.name+' '+mat.name)) return mat;
+                const copy=mat.clone();
+                copy.color.set(0xece9e2);
+                copy.roughness=0.48;
+                copy.metalness=0;
+                if(copy.normalMap)copy.normalScale.set(1.25,1.25);
+                if(copy.aoMap)copy.aoMapIntensity=1.1;
+                liveDisposables.push(copy);
+                return copy;
+              };
+              node.material=Array.isArray(node.material)?node.material.map(adapt):adapt(node.material);
+            });
+          }
           const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
           const baseRadius = Math.hypot(size.x,size.z)/2;
           let count = 0;
           for (const slot of vacant) {
-            const scale = fountain ? 0.85 + hash(slot.x,slot.z)*0.55 : 1;
+            const scale = fountain ? (city.id==='barcelone'?1.15:0.85) + hash(slot.x,slot.z)*0.45 : 1;
             const radius = baseRadius * scale;
             const x = slot.x + slot.nx * radius, z = slot.z + slot.nz * radius;
             if (nearest(x,z)<radius || hitsAnyBuilding(x,z,radius) || queryNearbyColliders(x,z,radius+1).length) continue;
             if (terrace && (nearest(x,z)<radius+1.5 || cafeDistance(x,z)>radius+2 || cafeDistance(x,z)<radius)) continue;
-            if (fountain && (nearest(x,z)<radius+2.5 || hitsAnyBuilding(x,z,radius+2.5))) continue;
+            if (fountain && (nearest(x,z)<radius+4 || hitsAnyBuilding(x,z,radius+4) || queryNearbyColliders(x,z,radius+3).length)) continue;
             const obj=model.clone();
             obj.position.set(x,0,z);
             if (fountain) obj.scale.multiplyScalar(scale);
@@ -2791,6 +2811,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
                 });
               }).catch(()=>{});
             }
+            if (fountain) placedFountains++;
             if (++count >= (fountain ? 1 : (isMobileDevice ? 2 : 5))) break;
           }
         }
