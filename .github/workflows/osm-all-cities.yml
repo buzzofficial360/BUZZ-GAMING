@@ -12,6 +12,8 @@ jobs:
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
+      - name: Validate corrected scripts
+        run: python3 -m py_compile scripts/*osm*.py
       - name: Backup maps
         run: |
           mkdir -p /tmp/original
