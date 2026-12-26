@@ -2757,7 +2757,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
             props.add(obj);
             addStaticCollider(x,z,radius,'furniture');
             if(name==='cafe-terrace-set' && count<(isMobileDevice?1:3)){
-              const outfits=city.id==='barcelone'?['woman-in-summer-dress','man-in-polo-shirt','man-in-shorts-and-cap']:['woman-in-denim-jacket','man-in-hoodie','man-in-polo-shirt'];
+              const outfits=['barcelone','miami','lisbonne','marseille','dubrovnik'].includes(city.id)?['woman-in-summer-dress','man-in-polo-shirt','man-in-shorts-and-cap']:['woman-in-denim-jacket','man-in-hoodie','man-in-polo-shirt'];
               void Promise.all(outfits.map(n=>local('07 - Personnages',n).catch(()=>null))).then(actors=>{
                 if(disposed)return;
                 actors.forEach((source,j)=>{
