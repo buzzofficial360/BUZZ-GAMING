@@ -1,0 +1,29 @@
+name: OSM Barcelona pilot
+on:
+  push:
+    branches: [you-racing-pc-correctifs]
+    paths: ['.github/workflows/osm-barcelona.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate scripts
+        run: python3 -m py_compile scripts/*osm*.py
+      - name: Backup original map
+        run: |
+          mkdir -p /tmp/original
+          cp public/assets/maps/barcelone.json /tmp/original/
+      - name: Fetch and enrich Barcelona
+        run: |
+          python3 scripts/fetch-osm-enrichment.py /tmp/osm-cache --city barcelone --refresh
+          python3 scripts/enrich-osm.py /tmp/osm-cache barcelone
+          python3 scripts/check-osm-enrichment.py /tmp/original public/assets/maps
+      - uses: actions/upload-artifact@v4
+        with:
+          name: barcelona-verified-map
+          path: public/assets/maps/barcelone.json
