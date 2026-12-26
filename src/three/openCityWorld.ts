@@ -2378,7 +2378,13 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
             'hill-town-houses':'13 - Batiments a localiser','turret-corner-house':'13 - Batiments a localiser',
             'boulevard-block-row':'13 - Batiments a localiser','pastel-burgher-houses':'13 - Batiments a localiser',
             'arcaded-square-range':'99 - A identifier','bakery':'99 - A identifier',
-            'high-street-shops':'12 - Vegetation','office-building':'13 - Batiments a localiser'
+            'high-street-shops':'12 - Vegetation','office-building':'13 - Batiments a localiser',
+            'grand-ring-facades':'13 - Batiments a localiser','half-timbered-townhouse':'13 - Batiments a localiser',
+            'tower-block':'13 - Batiments a localiser','brick-terrace-houses':'11 - Terrasses et mobilier',
+            'portland-stone-row':'99 - A identifier','brick-warehouse-row':'13 - Batiments a localiser',
+            'mansard-house':'13 - Batiments a localiser','stepped-gable-house':'13 - Batiments a localiser',
+            'bell-gable-house':'13 - Batiments a localiser','gabled-canal-houses':'13 - Batiments a localiser',
+            'glass-shopping-arcade':'13 - Batiments a localiser'
           };
           if (knownFolders[n]) {
             const direct = await local(knownFolders[n],n).catch(()=>null);
