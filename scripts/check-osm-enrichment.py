@@ -24,6 +24,10 @@ def main():
             for key in a.get("buildingInfo", {}):
                 if key not in b.get("buildingInfo", {}):
                     raise ValueError(f"Building metadata lost: {key}")
+            old_controls = {tuple(c[:3]) for c in a.get("controls", [])}
+            new_controls = {tuple(c[:3]) for c in b.get("controls", [])}
+            if not old_controls.issubset(new_controls):
+                raise ValueError("Existing traffic controls lost")
             print(path.stem, "OK", len(b.get("playgrounds", [])), "playgrounds")
         except Exception as exc:
             errors.append(path.name)
