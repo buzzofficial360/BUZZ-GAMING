@@ -84,7 +84,10 @@ def enrich(path, source):
     existing_controls.update({tuple(c[:3]): c for c in signals})
     data.update(buildingInfo=heights,controls=list(existing_controls.values()),intersections=[xy for xy,v in intersections.items() if len(v)>=3],
                 osmSource={'copyright':'© OpenStreetMap contributors','license':'https://www.openstreetmap.org/copyright','timestamp':source['osm3s']['timestamp_osm_base']})
-    if playgrounds: data['playgrounds'] = playgrounds
+    if playgrounds:
+        known = {p['osmId']: p for p in data.get('playgrounds', []) if 'osmId' in p}
+        known.update({p['osmId']: p for p in playgrounds})
+        data['playgrounds'] = list(known.values())
     temporary = path.with_suffix('.json.tmp')
     temporary.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n')
     temporary.replace(path)
