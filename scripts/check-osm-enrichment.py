@@ -9,7 +9,7 @@ def main():
     parser.add_argument("enriched", type=Path)
     args = parser.parse_args()
     errors = []
-    originals = sorted(args.original.glob("*.json"))
+    originals = sorted(p for p in args.original.glob("*.json") if not p.name.endswith(".circuits.json"))
     if not originals:
         raise SystemExit("No original maps found")
     for path in originals:
