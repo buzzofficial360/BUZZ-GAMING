@@ -2733,25 +2733,36 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
         ['11 - Terrasses et mobilier','cafe-terrace-set',2.5],
         ['09 - Motos et velos','city-bicycles',1.25],
         ['11 - Terrasses et mobilier','terrace-fountain',1.4],
+        ['11 - Terrasses et mobilier','city-park-fountain-jets',2.4],
+        ['11 - Terrasses et mobilier','wedding-venue-fountain-float',1.15],
       ] as const;
       const vacant = usableSlots.filter((_,i)=>i%5===0);
       void (async () => {
         for (const [folder,name,height] of amenities) {
           if (disposed) return;
+          const fountain = name.includes('fountain');
           const source = await local(folder,name);
           if (disposed) return;
           if (!source) continue;
-          const model = cloneNormalized(source,height,name === 'terrace-fountain' ? 0.02 : 0.14,false);
+          const model = cloneNormalized(source,height,fountain ? 0.02 : 0.14,false);
           const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
-          const radius = Math.hypot(size.x,size.z)/2;
+          const baseRadius = Math.hypot(size.x,size.z)/2;
           let count = 0;
           for (const slot of vacant) {
+            const scale = fountain ? 0.85 + hash(slot.x,slot.z)*0.55 : 1;
+            const radius = baseRadius * scale;
             const x = slot.x + slot.nx * radius, z = slot.z + slot.nz * radius;
             if (nearest(x,z)<radius || hitsAnyBuilding(x,z,radius) || queryNearbyColliders(x,z,radius+1).length) continue;
-            if (name === 'terrace-fountain' && (nearest(x,z)<radius+2.5 || hitsAnyBuilding(x,z,radius+2.5))) continue;
+            if (fountain && (nearest(x,z)<radius+2.5 || hitsAnyBuilding(x,z,radius+2.5))) continue;
             const obj=model.clone();
             obj.position.set(x,0,z);
-            if (name === 'terrace-fountain') {
+            if (fountain) obj.scale.multiplyScalar(scale);
+            if (fountain && source.animations.length) {
+              const mixer = new THREE.AnimationMixer(obj);
+              for (const clip of source.animations) mixer.clipAction(clip).play();
+              liveMixers.push(mixer);
+              liveUpdaters.push((dt)=>mixer.update(dt));
+            } else if (fountain) {
               const n = isMobileDevice ? 32 : 72;
               const positions = new Float32Array(n * 3);
               const geo = new THREE.BufferGeometry();
@@ -2775,7 +2786,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
             obj.rotation.y=Math.atan2(slot.nx,slot.nz);
             props.add(obj);
             addStaticCollider(x,z,radius,'furniture');
-            if (++count >= (name === 'terrace-fountain' ? (isMobileDevice ? 1 : 2) : (isMobileDevice ? 2 : 5))) break;
+            if (++count >= (fountain ? 1 : (isMobileDevice ? 2 : 5))) break;
           }
         }
       })();
