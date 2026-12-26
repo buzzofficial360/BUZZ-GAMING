@@ -10,15 +10,21 @@ def enrich(path, source):
     def point(p):
         return (round((p['lon']-lon)*lon_scale, 1), round((lat-p['lat'])*111320, 1))
     ways, vertices = defaultdict(list), defaultdict(list)
-    objects, signals = {}, []
+    objects, signals, playgrounds = {}, [], []
     endpoints = {tuple(p) for r in data["roads"] for p in r[1]}
     for w in source['elements']:
         tags = w.get('tags', {})
         if w['type']=='node':
             x,z = point(w)
-            signals.append([x,z,tags['highway'],w['id']])
+            if tags.get('leisure') == 'playground':
+                playgrounds.append({'osmId': w['id'], 'x': x, 'z': z, 'name': tags.get('name', '')})
+            if 'highway' in tags:
+                signals.append([x,z,tags['highway'],w['id']])
             continue
-        coords = [point(p) for p in w['geometry']]
+        coords = [point(p) for p in w.get('geometry', [])]
+        if not coords: continue
+        if tags.get('leisure') == 'playground':
+            playgrounds.append({'osmId': w['id'], 'x': sum(p[0] for p in coords)/len(coords), 'z': sum(p[1] for p in coords)/len(coords), 'polygon': coords, 'name': tags.get('name', '')})
         objects[w['id']]=tags
         if 'highway' in tags:
             # The local export simplifies bends. Match only ordered subpaths
@@ -74,6 +80,7 @@ def enrich(path, source):
             heights[i]=dict(osmId=wid,**{k:v for k,v in objects[wid].items() if k in ('height','building:levels','building','name','name:ca','name:en','name:fr','historic','heritage','wikidata','tourism','architect','building:architecture','building:material','building:colour')})
     data.update(buildingInfo=heights,controls=signals,intersections=[xy for xy,v in intersections.items() if len(v)>=3],
                 osmSource={'copyright':'© OpenStreetMap contributors','license':'https://www.openstreetmap.org/copyright','timestamp':source['osm3s']['timestamp_osm_base']})
+    if playgrounds: data['playgrounds'] = playgrounds
     path.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n')
     print(path.stem,total,matched,named,len(heights),len(signals))
 if __name__=='__main__':
