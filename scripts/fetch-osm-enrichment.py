@@ -13,6 +13,7 @@ def main():
     args.cache.mkdir(parents=True, exist_ok=True)
     failed = []
     for path in sorted(Path("public/assets/maps").glob("*.json")):
+        if path.name.endswith('.circuits.json'): continue
         if args.city and path.stem not in args.city:
             continue
         target = args.cache / path.stem
