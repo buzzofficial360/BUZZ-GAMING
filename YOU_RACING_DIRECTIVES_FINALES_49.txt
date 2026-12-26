@@ -1,0 +1,265 @@
+YOU RACING — VERSION FINALE DES ESSAIS — 49 RUBRIQUES DU CAHIER DES CHARGES — DIRECTIVES CUMULATIVES DES TESTS DU 26/12/2026
+Complément au cahier maître existant : ne pas effacer les directives antérieures.
+Dépôt BUZZ-GAMING, branche grok-recovery. Travailler point par point, vérifier chaque correction, conserver les acquis et les ressources. Ne pas lancer le développement mondial. Ne pas modifier main. Aucun point ne doit être déclaré terminé sans test réel.
+
+01 — VITESSE ET CONDUITE (premier chantier)
+Corriger les véhicules annoncés à 500 km/h qui plafonnent vers 100 km/h. Vérifier unités, rapports, limiteurs, physique, couple, accélération, poids, freinage, adhérence, turbo et NOS. Différencier citadines, sportives, supercars et hypercars. Accélération puissante mais progressive, direction réactive, caméra fluide. Conserver les modèles actuels. Appliquer cette physique à tous les modes, toutes les villes et tous les circuits, y compris les adversaires IA. Une hypercar doit pouvoir dépasser une Fiat Punto en ligne droite dans des conditions comparables ; pas de compensation artificielle annulant les différences de performances. Ne pas instaurer de blocage de véhicules maintenant.
+
+02 — ARCHITECTURE ET MATÉRIAUX
+Respecter chaque ville et chaque quartier : façades, hauteurs, toits, balcons, commerces, vitrines, monuments, styles locaux. Éviter les répétitions. Exploiter les GLB existants et les données OSM, références Panoramax/Mapillary disponibles et autorisées. Construire les matériaux couche par couche : albedo, normal map, roughness, ambient occlusion, profondeur POM lorsque compatible. Ce sont cinq techniques complémentaires, pas cinq moteurs indépendants. Ajouter des intérieurs simulés derrière les fenêtres et vitrines. Adapter les matériaux aux surfaces et réduire les effets coûteux à distance. Le texte original de Gwen n'a pas été vérifié : conserver aussi ses exigences existantes dans le dépôt.
+
+03 — VILLES COMPLÈTES
+Agrandir toutes les villes existantes : centres, périphéries, quartiers, villages et localités proches, zones industrielles et commerciales. Couverture et architecture aussi importantes que les graphismes. Respecter les données géographiques, noms et limites réels. Afficher quartiers et localités au GPS, permettre leur recherche, ajouter panneaux d'entrée/sortie. Exemple régional : La Louvière, Haine-Saint-Pierre, Saint-Vaast, Houdeng, Strépy-Bracquegnies, Trivières ; Frameries est une commune distincte. Ne pas lancer maintenant une nouvelle carte mondiale.
+
+04 — RÉSEAU ROUTIER
+Corriger faux culs-de-sac, interruptions, bâtiments sur chaussée, intersections, ronds-points, ponts, tunnels, reliefs, marquages et balises. Rues interconnectées, boucles et itinéraires alternatifs. Conserver les vraies impasses. Respecter les noms, le sens de circulation local et les données OSM. Vérifier les raccords entre quartiers.
+
+05 — SOLS
+Pavés correctement placés sur les rues réellement pavées, asphalte ailleurs, trottoirs et bordures cohérents. À Istanbul notamment, remplacer les surfaces poussiéreuses injustifiées derrière les bâtiments par gravier, béton ou matériau adapté. Textures PBR et relief pour sable/gravier, sans modéliser chaque grain.
+
+06 — MER ET GÉOGRAPHIE
+Supprimer les pelouses à la place de l'eau. Respecter côtes, reliefs, fleuves, rivières, ports, quais, plages de sable et zones rocheuses réelles. Mer animée, vagues, reflets, écume. Sable volant avec vent et passage des véhicules sur terrain sableux. Utiliser les GLB de yachts et bateaux disponibles ; bateaux au loin, navigation, balancement, sillages, marinas.
+
+07 — VÉGÉTATION
+Arbres réalistes, espèces et tailles variées, branches et feuillages détaillés, herbes hautes/basses adaptées, mouvement naturel avec le vent, placement cohérent selon région.
+
+08 — ANIMAUX
+Plusieurs races de chats et chiens, couleurs, tailles et proportions réalistes, détails améliorés. Chiens promenés en laisse visible, mouvements synchronisés avec maître, marche, course, repos, reniflement. Traversées naturelles.
+
+09 — PIÉTONS
+Exploiter les modèles humains existants, vêtements et apparences variés, démarche naturelle (bras, jambes, bassin), pieds ancrés au sol, transitions marche/course/arrêt, adaptation aux pentes et escaliers, regard et tête naturels. Éviter animations robotiques et synchronisées. Exploiter animations Mixamo compatibles et autorisées.
+
+10 — VIE URBAINE
+Terrasses de cafés avec personnes assises, buvant, mangeant, discutant ; serveurs, bancs, familles, enfants jouant dans les parcs, sacs de courses, groupes, cyclistes et joggeurs. Varier activités et fréquentation selon heure.
+
+11 — COLLISIONS
+Ne plus traverser piétons, fontaines, arbres, bâtiments et mobilier. Corriger fontaines mal positionnées. Réactions de tout le groupe de piétons à l'approche dangereuse d'un véhicule, fuite, évitement, chute à l'impact, légers effets de sang non graphiques désactivables. Vérifier collisions et placement sans bloquer injustement la route.
+
+12 — VÉHICULES
+Ne pas remplacer les voitures actuelles. Corriger leurs bugs, netteté, peinture, reflets, vitres, phares, roues et dimensions. Ajouter GLB inutilisés sans doublons, objectif 50+ si ressources disponibles. Conducteurs visibles dans voitures, motos et scooters. Performances et personnalisation propres à chaque modèle. Préserver les kits existants.
+
+13 — IDENTITÉ LOCALE DES SERVICES
+Conserver les modèles de police, pompiers et ambulances ; modifier en priorité textures, couleurs, inscriptions locales plutôt que reconstruire les GLB. Exemples Anvers Politie/Brandweer, New York NYPD/FDNY, Londres Police/London Fire Brigade, Istanbul Polis/İtfaiye, Paris Police nationale/Sapeurs-pompiers. Vérifier livrées réelles, plaques, gyrophares, sirènes, uniformes, taxis, bus, véhicules municipaux et panneaux locaux. Circulation à gauche à Londres. Remplacer les modèles uniquement si nécessaire et ressources disponibles.
+
+14 — EXPLORATION À PIED
+Sortir de la voiture, ouvrir/fermer portières avec animations, marcher, courir, entrer dans un autre véhicule accessible. Commandes contextuelles PC et mobile. Conserver le dernier véhicule utilisé.
+
+15 — GPS
+Fusionner exploration libre et navigation GPS. Bouton GPS en haut, mini-carte, noms de rues/quartiers/villages, recherche destination, recalcul automatique, guidage vocal facultatif, changement de destination et désactivation sans rechargement. Mode course indépendant.
+
+16 — LIAISONS ENTRE VILLES
+Relier les villes existantes par liaisons fictives, sans prétendre reproduire la géographie mondiale. Ordre des connexions à choisir selon cohérence du jeu. Panneau annonçant destination (ex. sortie Istanbul vers New York), écran de transition avec image autorisée de la destination et bienvenue, chargement de la nouvelle ville pendant cet écran, reprise directe de la conduite. Conserver le dernier véhicule réellement utilisé, même changé en route, ses couleurs, jantes, kits, modifications, dégâts éventuels, carburant/NOS si actifs, argent, progression, caméra et réglages. Aucun retour imposé au garage/menu. Garder sélection directe de ville au départ.
+
+17 — STREAMING ET FLUIDITÉ
+Précharger selon vitesse/direction, LOD proches détaillés et lointains simplifiés, transitions invisibles, aucun pop-in de bâtiments, arbres, fontaines, véhicules ni textures. Chargement asynchrone, budgets mémoire, profils adaptatifs PC/mobile, caméra et physique fluides même à grande vitesse. Ne jamais charger tous les GLB simultanément. Tester sur smartphone modeste. Priorité à la fluidité plutôt qu'aux effets coûteux.
+
+18 — CLOUDFLARE ET R2
+Corriger le déploiement preview grok-recovery. wrangler.jsonc présent avec previews ; vérifier la configuration réelle. Échec connu : free_soccer_pitch.glb dépasse 25 MiB par asset statique. Utiliser les buckets créés you-gaming-vehicles et you-gaming-worlds, vérifier bindings et accès, automatiser transfert des assets, adapter URL et chargement à la demande, exclure les gros assets du bundle statique sans supprimer les originaux. Ne pas toucher aux anciens buckets. Ne pas exposer de secrets ni activer de dépenses non autorisées. Vérifier build, preview, accès assets, CORS/cache et erreurs. Ne pas modifier main.
+
+19 — MENUS ET COURSE
+Remplacer le bouton « Choisir une ville » concerné par « Retour au choix du circuit » ; permettre autre circuit/ville sans repasser au garage, conserver véhicule et modifications. Retour au garage distinct si utile. Le parcours de préparation suit la règle 25 : type de course → ville si nécessaire → circuit → choix ou conservation du véhicule → personnalisation facultative → course. Vérifier compte à rebours, IA, dépassements, collisions, parcours distincts, mini-carte, indication virage, chronomètre, classement, tours, arrivée, récompenses, retour menu. Bugs confirmés par les tests : voitures qui n’avancent pas ou restent bloquées par des murs invisibles en course en ville. Corriger les collisions, les limites et les blocs de béton, adapter leur taille et placement. Conserver la conception actuelle des courses et les piétons correctement ancrés au sol. Appliquer les améliorations urbaines aux courses. Vérifier chaque parcours de bout en bout. Préserver les directives antérieures de garage et course.
+
+20 — VALIDATION ET LIVRAISON
+Inventorier le code et assets existants avant modification. Travailler par lots testables dans l'ordre ci-dessus, sans supprimer les acquis. Éviter les changements hors périmètre. Rapporter fichiers modifiés, tests exécutés, résultats et points non résolus ; ne pas prétendre avoir testé ce qui ne l'a pas été. Vérifier npm run build (ou commande réelle du dépôt), serveur local npm run dev, preview Cloudflare, PC et mobile. Préserver les anciens fichiers maîtres et fusionner ces nouvelles directives sans perdre les anciennes. Ne pas déployer sur main sans validation utilisateur.
+
+21 — APERÇUS ET PAGINATION DES CIRCUITS
+Conserver le système de sélection existant, les noms, numéros, distances, catégories et la recherche. Afficher pour chaque circuit le véritable tracé vu du dessus, issu des données du parcours, et le nombre de tours prévu. Corriger les cartes écrasées verticalement observées dans Circuit automobile (500 circuits annoncés, catégorie Grand Prix 102). Ne pas afficher tous les circuits à la fois : pagination de 12 cartes par défaut, ajustable entre 10 et 20 selon l’écran, boutons Précédent/Suivant et numéro de page. Appliquer recherche et filtres avant pagination, revenir à la première page au changement de filtre, conserver une navigation fluide PC et smartphone. Charger seulement les aperçus nécessaires, sans charger les modèles 3D des circuits non sélectionnés. Vérifier la diversité, la jouabilité et la correspondance entre aperçu et parcours de chacun des 500 circuits annoncés ; ne pas supprimer le catalogue à cause du bug visuel. Appliquer obligatoirement les aperçus et la pagination à tous les catalogues de courses.
+
+22 — PROGRESSION FUTURE (HORS PÉRIMÈTRE ACTUEL)
+Le joueur commencera ultérieurement avec une citadine et débloquera des véhicules plus puissants progressivement, sans attente excessive. Exemples envisagés : un ou deux véhicules par course ou un véhicule toutes les deux à trois courses. Le propriétaire décidera des règles exactes et des blocages plus tard. Ne pas les programmer maintenant ; conserver les véhicules accessibles pour les tests. Le développement mondial reste également reporté.
+
+
+23 — CHOIX DU VÉHICULE ET NAVIGATION ENTRE COURSES
+Depuis la préparation de chaque course, proposer trois actions distinctes : Garder le véhicule (sans passage imposé au garage), Modifier le véhicule (personnalisation actuelle), Changer de véhicule (ouvrir la sélection complète du garage, puis personnalisation facultative). Corriger le retour garage qui ouvre uniquement la modification du véhicule actuel. Permettre de changer de parcours, ville et type de course (ville, circuit automobile, rallye, drift, drag selon modes disponibles) sans recommencer tout le processus. Conserver les réglages et modifications propres à chaque véhicule, ainsi que le parcours sélectionné lors du passage au garage. Tester chaque retour et transition PC/mobile.
+
+24 — ADAPTATION DES VÉHICULES AU TYPE DE COURSE
+Recommander les véhicules et réglages adaptés au parcours : rallye (pneus terre, suspension, motricité), circuit automobile (pneus sport, aérodynamique, suspension), ville (adhérence, accélération, freinage), drift (braquage, différentiel, frein à main), drag (transmission, accélération, motricité). Exploiter les véhicules et kits existants. Adapter la physique aux surfaces et réglages réels. Ne pas modifier automatiquement les choix du joueur sans confirmation, ne pas imposer de blocage ni de progression maintenant. Garder la possibilité de conserver, modifier ou changer de véhicule à chaque changement de type de course.
+
+
+25 — ORDRE OBLIGATOIRE DE SÉLECTION DU VÉHICULE
+Dans toutes les catégories et tous les circuits, après le choix de la course ou du parcours, proposer de garder le véhicule actuel, de le modifier volontairement ou de choisir un autre véhicule. Le bouton de changement de véhicule doit ouvrir le catalogue de sélection des voitures, jamais directement les améliorations de la voiture actuelle. Après validation du nouveau véhicule seulement, proposer sa personnalisation facultative, puis lancer la course. Si le joueur garde son véhicule, préserver ses réglages et permettre le départ direct. Appliquer cette logique également au retour de course, au changement de parcours et au changement de catégorie. Cette règle précise et prévaut sur toute ambiguïté des rubriques 19, 23 et 24. Tester chaque chemin de navigation sans imposer de retour au garage ni de blocage de progression.
+
+
+26 — CONTRÔLE TRANSVERSAL ET PRÉCISIONS DES ESSAIS
+Priorité absolue : commencer par les performances de conduite, puis architecture, extension des villes, routes et autres corrections. Vérifier la vitesse réellement atteinte et l’accélération de chaque modèle, en conduite libre, course en ville, circuit automobile, rallye, drift, drag et tous les autres modes existants. Tester une citadine et une hypercar sur une même ligne droite avec conditions comparables ; ne pas appliquer un pourcentage arbitraire de puissance ou un plafond identique. Les valeurs doivent correspondre aux modèles et versions représentés. Ne pas modifier le système de déblocage avant décision du propriétaire.
+Conserver ce qui a été apprécié pendant les essais : conception des courses en ville, piétons au sol et animations existantes satisfaisantes, modèles de voitures améliorés. Ce compliment ne constitue pas une validation du menu. Les barrières et grands blocs en béton doivent délimiter le parcours sans emprisonner les véhicules ; vérifier grille de départ, trajectoires IA, largeur utile, collisions invisibles et franchissement de la ligne d’arrivée. Tester aussi les retours après abandon ou fin de course.
+Dans tous les catalogues, le dessin doit correspondre au parcours réellement chargé, jamais à une vignette générique. Afficher distance, nom, catégorie, numéro et tours lisiblement. Pagination de 12 par défaut (choix technique adaptable entre 10 et 20), navigation entre pages et recherche sur le catalogue entier. Contrôler le nombre annoncé de circuits et de catégories sans inventer des parcours ni supprimer arbitrairement les ressources.
+Le choix « Changer de véhicule » ouvre obligatoirement la sélection des modèles ; la personnalisation n’est accessible qu’après choix explicite d’un modèle ou via « Modifier le véhicule actuel ». Depuis une ville ou après une course, permettre de changer de parcours ou de catégorie sans perdre les choix déjà faits. Le véhicule de rallye peut être adapté au circuit, avec réglages facultatifs et sans restriction nouvelle. Tester les trois actions dans chaque catégorie.
+Vérifier également la mini-carte en bas à gauche, l’indication du prochain virage en haut à droite, le nom de rue courant, la continuité de la conduite sans arrêt automatique, le classement final et le mode éliminatoire si déjà présent. Conserver les commandes PC/mobile, les caméras, le garage et les kits existants ; ne pas introduire de régression.
+
+27 — MATRICE DE RECETTE AVANT LIVRAISON
+Pour chaque rubrique 01 à 47, indiquer : état initial, fichiers concernés, modification réalisée, test effectué, résultat observé, défaut restant. Pour les points non testables, indiquer explicitement NON TESTÉ. Vérifier toutes les catégories et villes existantes ; pour chaque parcours annoncé, contrôler au minimum les données, la continuité, les points de départ/arrivée et la correspondance du tracé ; compléter par des essais joués et consigner précisément leur couverture. Tester les transitions entre villes, la persistance du véhicule, les trois actions du garage, le GPS et les performances sur PC et smartphone modeste. Aucun déploiement sur main sans accord. Les rubriques de développement mondial et déblocage restent reportées. Ce document consolide les essais du 26 décembre ; il ne remplace pas le cahier maître historique dont le contenu intégral n’a pas été vérifié.
+
+
+28 — BARRIÈRES ET COLLISIONS À GRANDE VITESSE
+Les voitures traversent les blocs de béton à grande vitesse. Corriger le tunneling avec détection continue (CCD ou balayage du volume), pas de collision uniquement par image. Barrières solides, ralentissement ou arrêt cohérent, dégâts proportionnels, étincelles/fumée facultatives, immobilisation si choc grave, récupération si bloqué. Pas d'explosion systématique. Tester notamment à 300 km/h et à la vitesse maximale du modèle.
+
+29 — MOTEUR PHYSIQUE COMMUN
+Mutualiser conduite, collisions, adhérence, freinage, dégâts et IA dans tous les modes. Les différences de surface et de réglages restent spécifiques au parcours et au véhicule. Éviter les correctifs dupliqués par circuit. Tester les régressions en exploration, ville, Grand Prix, Drift, Rallye, Drag, montagne et autres modes existants.
+
+30 — DÉGÂTS PROGRESSIFS ET CREVAISONS
+Après plusieurs impacts (exemple observé : trois ou quatre chocs), dégradation progressive des pneus et du comportement ; un choc grave peut crever plus tôt. État individuel des pneus, perte de grip, direction affectée, déformations compatibles avec les modèles, comportement différent selon voiture et impact. Ne pas imposer un nombre fixe de chocs indépendant de leur gravité. Préserver les réglages et dégâts lors des transitions.
+
+31 — REPAIR VEHICLE
+À l'entrée de la zone des stands, afficher un bouton anglais REPAIR VEHICLE. Utiliser le garage de réparation existant, réparer pneus et dégâts, conserver le véhicule et ses modifications, puis retourner à la course. Conserver un état de course cohérent (position, tours, temps et classement selon règles existantes). Ne pas créer maintenant un nouveau système de mécaniciens animés ou de stands complexes. La réparation doit rester accessible sans multiplier les boutons redondants.
+
+32 — PANNEAUX ET LED
+Panneaux orientés vers les véhicules arrivant dans le bon sens, flèches correspondant au prochain virage, entrée/sortie des stands, panneaux lumineux avec petites LED clignotantes. Aucun panneau flottant ou pointant hors du parcours. Visibilité jour/nuit et à haute vitesse, sens inverse si parcours inversé, coût graphique adapté.
+
+33 — CAMÉRA COCKPIT
+Conserver le cockpit apprécié. Relever légèrement la caméra pour apercevoir le capot sans masquer la route ; position adaptée à chaque véhicule, tableau de bord visible, pas de caméra identique imposée à tous. Réglage facultatif de hauteur/recul si compatible.
+
+34 — INTÉRIEURS AUTOMOBILES
+Chaque cockpit fidèle au modèle représenté : volant, compteurs, tableau de bord, sièges, console, matériaux, position du conducteur. Instruments fonctionnels (vitesse, régime, rapport, carburant et alertes si simulés). Utiliser les intérieurs GLB disponibles ; reconstruire les manquants à partir de références autorisées, sans remplacer les voitures. Optimiser pour mobile.
+
+35 — NAVIGATION SANS GARAGE FORCÉ
+En changeant de catégorie avec un véhicule déjà choisi, demander « Voulez-vous changer de véhicule ? Oui / Non ». Non : conserver véhicule et réglages, continuer directement. Oui : ouvrir le catalogue du garage, sélectionner, puis proposer une personnalisation facultative. Revenir au parcours sélectionné sans nouvelle question ni boucle. Le joueur peut modifier volontairement son véhicule. Voir règle finale 40, qui prévaut sur l'ancien démarrage par voiture.
+
+36 — OBSTACLES FANTÔMES EN DRIFT
+Le joueur rencontre des bâtiments invisibles et des blocages. Inspecter les colliders orphelins, volumes trop grands, anciens bâtiments, couches de collision, coordonnées et chargement des chunks. Supprimer uniquement les collisions injustifiées, conserver les obstacles visibles. Appliquer à tous les modes, voir 43.
+
+37 — VÉRITABLE DRIFT
+Le bouton gauche/droite donne actuellement une impression de frein à main. Implémenter une glisse progressive et maintenable à l'accélérateur, contre-braquage, transfert de masse, enchaînements gauche/droite, grip et différentiel adaptés à la traction/propulsion/intégrale. Frein à main facultatif pour amorcer, pas de freinage brutal systématique. Fumée et traces proportionnelles, score angle/vitesse/durée/enchaînement. Tester chaque parcours et plusieurs véhicules.
+
+38 — COMMANDES DRIFT SIMPLIFIÉES
+Proposer accélération automatique facultative, sur smartphone et si utile sur PC, pour jouer à deux doigts. Frein prioritaire et désactivation possible. PC : proposer barre d'espace pour accélérer en Drift, flèches gauche/droite pour direction ; remapper le NOS dans ce mode pour éviter conflit, conserver commandes configurables. Smartphone : joystick et bouton Drift accessibles avec deux pouces, frein accessible. Pas de pilotage automatique de la direction. Conserver disposition droitier/gaucher.
+
+39 — TRACÉS SCHÉMATIQUES PARTOUT
+Même composant de fiche pour toutes les catégories, avec tracé réel vu du dessus généré depuis les coordonnées du parcours, départ, arrivée, sens, distance, nom, numéro, tours si applicable. Pagination 12 par défaut (10–20 selon écran), recherche et filtres sur catalogue entier. Pas de dessin générique utilisé comme vrai tracé. Vérifier les 500 circuits annoncés et tous les autres parcours.
+
+40 — NOUVEL ORDRE D'ACCUEIL (RÈGLE FINALE)
+Supprimer la sélection obligatoire de voiture au démarrage. Accueil → choix du mode/type de course → ville si nécessaire et parcours → choix du véhicule ou conservation du véhicule mémorisé → personnalisation facultative → jouer. Si véhicule déjà choisi, proposition Oui/Non de la rubrique 35. Si aucun véhicule, ouvrir catalogue. Pas de passage forcé aux améliorations. Retour aux parcours sans perdre le véhicule. Cette règle remplace tout ancien ordre contradictoire, notamment dans les rubriques 19, 23 et 25.
+
+41 — DÉPARTS ET RÉAPPARITIONS
+Le joueur apparaît parfois hors de la route. Positionner chaque véhicule joueur et IA sur la surface carrossable réelle, aligné avec la tangente du parcours et le sens de circulation. Adapter la grille à la largeur, vérifier l'espacement et le sol, éviter murs, bâtiments, chevauchements et positions aériennes. Attendre la disponibilité des collisions avant départ. Même validation pour remise sur piste et réapparition. Contrôler automatiquement tous les parcours et tester les cas limites.
+
+42 — RALLYE
+Remplacer la vignette cubique du menu Rallye par une image réaliste d'une vraie voiture de rallye (référence visuelle autorisée ou rendu d'un modèle existant). Inventorier les GLB existants et ajouter deux à quatre modèles de rallye distincts selon disponibilité, sans doublons. Ne pas imposer de voiture de rallye : le joueur reste libre de prendre n'importe quel véhicule. Recommander pneus terre/gravier/asphalte, suspension, transmission, protections et réglages adaptés. Ne pas inventer la présence de GLB non vérifiés. Poussière, boue et gravier adaptés aux surfaces.
+
+43 — VALIDATION GLOBALE DES COLLISIONS
+Le même bug de murs transparents apparaît dans plusieurs modes. Corriger la cause commune et valider toutes les villes et tous les circuits, pas seulement ceux essayés. Vérifier continuité, largeur utile, obstacles visibles/invisibles, volumes de collision, raccords de chunks, départ/arrivée, IA et remise sur piste. Créer un validateur automatique des données et compléter par des essais réels. Ne pas supprimer toutes les collisions pour contourner le bug. Consigner chaque parcours validé et les défauts restants.
+
+44 — PLEIN ÉCRAN ET REDIMENSIONNEMENT
+Le passage plein écran provoque un écran qui ne suit pas. Synchroniser taille du canvas, renderer, caméra (aspect/projection), viewport, coordonnées des entrées, HUD, mini-carte et commandes. Gérer resize, fullscreenchange, orientation et dimensions mobiles réellement disponibles, avec zones sûres. Conserver la course et les réglages, ne pas redémarrer. Tester entrée/sortie plein écran, rotation et retour fenêtre sur PC et smartphone.
+
+45 — MENU PAUSE ET RÉGLAGES
+Supprimer les doublons et panneaux encombrants. Pause compact : Reprendre, Remise sur la piste, Garage, Retour aux parcours, Plein écran/Paysage. Garage : choix/modification/réparation du véhicule, boîte auto/manuelle, direction assistée, aide Drift, embrayage, accélération automatique. Regrouper commandes PC/mobile : droitier/gaucher, joystick/volant/gyro, taille/transparence, positions, pédales écran, réinitialisation. Réglages de conduite mémorisés par véhicule ; préférences d'entrée par appareil/profil. Réparation rapide REPAIR VEHICLE dans les stands. Ne pas ajouter de boutons de réparation redondants dans Pause. Les réglages généraux peuvent aussi être accessibles depuis les paramètres sans imposer un garage.
+
+46 — QUALITÉ GRAPHIQUE AUTOMATIQUE UNIQUEMENT
+Supprimer de l'interface les boutons 720p, 1080p, Ultra HD et les profils Auto/Fluide/Moyen/Élevé/Ultra PC. Ne pas seulement masquer les boutons : mettre en place une vraie adaptation. Détecter capacités disponibles et mesurer les temps de rendu au démarrage puis en jeu ; adapter résolution interne, textures, LOD, distance, ombres, reflets, végétation, densité piétons et particules, streaming et mémoire. Éviter oscillations avec seuils/hystérésis et transitions douces. Conserver physique et collisions indépendantes de la qualité graphique. PC puissant : meilleur rendu soutenable ; smartphone modeste : fluidité prioritaire. Aucun réglage manuel de résolution/qualité exigé du joueur.
+
+47 — MENUS DÉROULANTS PARTOUT
+Reprendre le principe du menu de peinture du garage. Composant commun compact, vertical, rétractable, un sous-menu ouvert à la fois, icônes lisibles et zones tactiles confortables, libellés courts, fermeture rapide, défilement interne si nécessaire, aucun débordement. Appliquer à Pause, garage, carrosserie, peinture, roues, performances, conduite, commandes, réparation, GPS, réglages et sélection. Conserver aperçus des pièces/jantes/peintures/véhicules et les fiches de circuits. Éviter les grandes fenêtres qui masquent la route, notamment sur smartphone. Ne pas supprimer les fonctions utiles : les regrouper.
+
+============================================================
+ANNEXE — MAQUETTES TEXTUELLES À REPRODUIRE (PAS DU CODE FINAL)
+============================================================
+A. FLUX PRINCIPAL
+[YOU RACING] → [Mode de jeu] → [Ville / parcours] → [Véhicule]
+Si véhicule mémorisé : « Voulez-vous changer de véhicule ? »
+  NON → [Jouer directement] (modifier facultativement)
+  OUI → [Catalogue garage] → [Personnaliser ? facultatif] → [Jouer]
+Retour parcours : conserver véhicule et réglages. Aucun aller-retour forcé.
+
+B. FICHE CIRCUIT (exemple de disposition, tracé fictif)
+┌─────────────────────┐
+│ Grand Prix T102     │
+│   ┌───────┐         │
+│ D→┘       └──┐      │
+│   ┌────┐     │      │
+│   └────┴─────┘      │
+│ Distance / tours    │
+└─────────────────────┘
+[Précédent]  Page 1/N  [Suivant]
+Le dessin final doit provenir des vraies données du circuit, dans tous les modes.
+
+C. DÉPART (vue du dessus)
+INCORRECT                CORRECT
+ herbe |route| [auto]    herbe | ↑  ↑ | herbe
+       |     |                 | ↑  ↑ |
+       |     |                 |======| départ
+Les voitures sont sur le sol carrossable, alignées et espacées.
+
+D. DRIFT
+PC : [←] [→] direction ; [ESPACE] accélération (NOS remappé).
+Mobile paysage : [AUTO ACCÉL. ON/OFF] en haut ; joystick d'un côté, Drift et frein de l'autre. Disposition inversable. Glisse continue, contre-braquage et vitesse contrôlée.
+
+E. PAUSE — PETIT MENU SUPERPOSÉ AU JEU
+                         [Ⅱ]
+                         ┌─────────────────┐
+                         │ ▶ Reprendre     │
+                         │ ↻ Remise piste  │
+                         │ ⚒ Garage        │
+                         │ ↗ Parcours      │
+                         │ ⛶ Plein écran   │
+                         └─────────────────┘
+La route reste visible derrière. Pas de boutons HD, résolution ou qualité.
+
+F. GARAGE — ACCORDÉON (un seul ouvert)
+  ▸ Carrosserie
+  ▾ Peinture
+      ● Couleur principale
+      ● Couleur secondaire
+      ● Finitions
+  ▸ Roues
+  ▸ Performances
+  ▸ Conduite
+  ▸ Commandes
+  ▸ Réparation
+Icônes reconnaissables, aperçus réels des pièces, boutons tactiles confortables. Même composant dans les autres sous-menus.
+
+G. MOTEUR ADAPTATIF (interne, pas un menu utilisateur)
+[Mesure appareil + temps de rendu] → [Budget graphique automatique]
+→ [Résolution interne / LOD / textures / effets / streaming]
+→ [Mesure continue + ajustement progressif]
+
+H. TRANSITION ENTRE VILLES
+[Panneau : vous arrivez à New York] → [Image réelle autorisée + Bienvenue + chargement] → [Reprise avec le dernier véhicule et son état].
+
+============================================================
+CONSIGNES DE REPRISE ET ÉCONOMIE DE QUOTA
+============================================================
+Lire intégralement ce document et le cahier maître historique du dépôt avant de modifier. Les règles finales 35–49 prévalent en cas de contradiction sur le même sujet. Commencer par vitesse/physique, puis architecture, villes et routes. Mutualiser les correctifs transversaux. Sauvegarder par lots cohérents sur grok-recovery, tenir un fichier de suivi avec rubriques terminées, tests et prochaines étapes. Si quota ou accès R2 bloque, consigner le blocage et reprendre au dernier point, sans recommencer. Ne jamais prétendre avoir testé les 500 circuits sans preuves. Ne pas modifier main. Pas de développement mondial ni de verrouillage de progression maintenant. Les maquettes sont des schémas de référence, non des captures du jeu ni des interfaces exécutables.
+
+
+48 — SAUVEGARDES INTERMÉDIAIRES TÉLÉCHARGEABLES
+Après chaque grand chantier fonctionnel (physique, bâtiments, circuits, menus, etc.), tester, sauvegarder par commit sur grok-recovery et produire une archive ZIP cumulative du projet, avec les ressources nécessaires ou leurs références R2. Exclure les secrets, .git et node_modules. Fournir un lien de téléchargement direct utilisable dans Google Chrome, selon le même mécanisme que la livraison précédente si disponible. Si ce mécanisme est indisponible, signaler le blocage et fournir une autre méthode de téléchargement réellement accessible. Ne pas inventer de lien. Indiquer les tests effectués, les rubriques terminées et celles restant à traiter. Continuer sans attendre une validation si le quota le permet. Ne supprimer aucune ancienne sauvegarde avant vérification de la nouvelle. Ne pas modifier main.
+
+
+49 — LANCEMENT DIRECT DE LA COURSE, SANS SORTIE DU GARAGE (RÈGLE FINALE)
+Supprimer toute séquence obligatoire de sortie du garage : animation de porte, rampe, mécanicien, trajet de sortie. Après sélection du parcours, du véhicule et éventuelle personnalisation, le bouton JOUER lance directement le chargement du parcours et place le véhicule sur la grille ou le point de départ valide. Conserver le garage et ses fonctions de personnalisation et réparation. Après réparation en course, reprendre directement la course sans animation de sortie. Cette règle remplace toute ancienne directive imposant une sortie animée.
+
+MAQUETTE I — FLUX PRINCIPAL DÉFINITIF
+[ACCUEIL YOU RACING]
+         ↓
+[CHOIX DU MODE : Grand Prix | Ville | Drift | Rallye | Drag | Exploration | autres]
+         ↓
+[CHOIX DU PARCOURS / VILLE : cartes avec tracé réel, distance, départ/arrivée]
+         ↓
+[VÉHICULE ACTUEL ?] — Oui → [Changer de véhicule ? Oui / Non]
+         | Aucun véhicule ou Oui au changement → [Catalogue / choisir véhicule]
+         | Non → conserver véhicule actuel
+         ↓
+[Modifier le véhicule ?] — Oui → [Garage : menus déroulants] — [JOUER]
+         | Non → [JOUER]
+         ↓
+[Chargement du parcours] → [Véhicule sur la route / grille] → [Départ]
+AUCUNE sortie de garage animée. Aucun retour forcé au catalogue.
+Retour depuis catalogue ou garage : revenir au parcours sélectionné, sans perdre les choix.
+
+MAQUETTE J — FICHE PARCOURS ET VÉHICULE
+┌────────────────────────────────────┐
+│ ‹ Retour aux catégories            │
+│ [Recherche] [Filtres]              │
+│ [Tracé réel] Nom / km / tours      │
+│ [Tracé réel] Nom / km / tours      │
+│ ‹ Page 1 / N ›                     │
+└────────────────────────────────────┘
+                   ↓
+┌────────────────────────────────────┐
+│ Véhicule actuel : [aperçu 3D]      │
+│ [Conserver] [Changer]              │
+│ ▸ Modifier (facultatif)            │
+│ [JOUER DIRECTEMENT]                │
+└────────────────────────────────────┘
+Les maquettes A à J sont des références de structure ; la maquette I prévaut pour la navigation et le lancement.
