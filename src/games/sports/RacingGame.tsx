@@ -4144,14 +4144,10 @@ export function RacingGame({
             <div aria-hidden={!carPreview} style={{position:'absolute',top:'100%',left:'50%',transform:`translateX(-50%) scale(${carPreview?1:.94})`,opacity:carPreview?1:0,transition:'opacity 160ms ease, transform 160ms ease',pointerEvents:'none',width:'min(300px,65vw)',background:'#101a27',border:'1px solid #38bdf8',borderRadius:10,padding:7,color:'white',textAlign:'center',boxShadow:'0 8px 24px #0009'}}>{carPreview && <><img src={UPLOADED_CAR_IMAGES[carPreview.id]} alt={carPreview.label} style={{width:'100%',height:'auto',maxHeight:'24vh',objectFit:'contain',borderRadius:6}}/><div style={{fontSize:13,fontWeight:700}}>{carPreview.label}</div></>}</div>
           </div>}
 
-          {routeReady && !vehicleConfirmed && !showroomOpen && knownCar && <section style={{position:'absolute',bottom:'max(12px,env(safe-area-inset-bottom))',left:'50%',transform:'translateX(-50%)',width:'max-content',maxWidth:'90%',maxHeight:'24dvh',overflowY:'auto',zIndex:110,background:'#10151fee',padding:12,borderRadius:16,color:'white',textAlign:'center',pointerEvents:'auto'}}>
-            <strong style={{fontSize:12}}>{activeCar.label}</strong>
-            <div style={{display:'flex',flexWrap:'wrap',justifyContent:'center',gap:6,marginTop:8}}>
+          {routeReady && !vehicleConfirmed && !showroomOpen && knownCar && <div style={{position:'absolute',bottom:'max(12px,env(safe-area-inset-bottom))',right:12,zIndex:110,display:'flex',gap:6,pointerEvents:'auto'}}>
             <button type="button" style={{background:'#087da3',color:'white',border:'1px solid #38bdf8',borderRadius:8,padding:'6px 12px',fontSize:12}} onClick={()=>setPhase('race')}>▶ Jouer</button>
-            
             <button type="button" style={{background:'#172433',color:'white',border:'1px solid #405065',borderRadius:8,padding:'6px 12px',fontSize:12}} onClick={()=>{setVehicleConfirmed(true);setLiftReady(true)}}>⚙ Modifier</button>
-            </div>
-          </section>}
+          </div>}
           <div className="buzz-new-launch" hidden={routeReady && !vehicleConfirmed}>
             {!garageDeparting && (!routeReady || vehicleConfirmed) && (
               <button
