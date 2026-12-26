@@ -284,6 +284,15 @@ function paintFacadeCanvases(
     }
   }
 
+  // Fine facade relief: joints, weathering and varied window ledges.
+  for(let k=0;k<110;k++){
+    const x=Math.abs(Math.sin(k*91.73+seed))*W;
+    const y=Math.abs(Math.sin(k*47.19+seed*3))*floorStart;
+    const localX=x%cellW,localY=y%cellH;
+    if(localX>10 && localX<cellW-10 && localY>12 && localY<cellH-10)continue;
+    g.fillStyle=k%2?'rgba(30,25,20,0.07)':'rgba(255,255,255,0.09)';
+    g.fillRect(x,y,2+(k%4),5+(k%9));
+  }
   // 4. Retail ground-floor stone arcade & illuminated shop windows
   g.fillStyle = '#1e242c';
   g.fillRect(0, floorStart, W, H - floorStart);
@@ -299,6 +308,11 @@ function paintFacadeCanvases(
     sGrad.addColorStop(1, night ? '#92400e' : '#253547');
     g.fillStyle = sGrad;
     g.fillRect(sx, sy, sw, sh);
+    g.fillStyle=spec.frameColor;
+    g.fillRect(sx+sw*0.48,sy,3,sh);
+    g.fillRect(sx,sy+sh*0.35,sw,2);
+    g.fillStyle='rgba(255,255,255,0.16)';
+    g.fillRect(sx+5,sy+4,sw-10,2);
     rg.fillStyle = '#141414';
     rg.fillRect(sx, sy, sw, sh);
     if (night) {
@@ -310,12 +324,13 @@ function paintFacadeCanvases(
   const mapTex = new THREE.CanvasTexture(colC);
   mapTex.colorSpace = THREE.SRGBColorSpace;
   mapTex.wrapS = mapTex.wrapT = THREE.RepeatWrapping;
-  mapTex.anisotropy = 8;
+  mapTex.anisotropy = 16;
+  mapTex.minFilter = THREE.LinearMipmapLinearFilter;
 
   const roughTex = new THREE.CanvasTexture(rghC);
   roughTex.colorSpace = THREE.NoColorSpace;
   roughTex.wrapS = roughTex.wrapT = THREE.RepeatWrapping;
-  roughTex.anisotropy = 4;
+  roughTex.anisotropy = 8;
 
   const emitTex = new THREE.CanvasTexture(emC);
   emitTex.colorSpace = THREE.SRGBColorSpace;
@@ -362,6 +377,8 @@ export function createArchitecturalFacadeMaterials(
         const norClone = set.normalMap.clone();
         norClone.wrapS = norClone.wrapT = THREE.RepeatWrapping;
         norClone.repeat.set(spec.pbr === 'brick' ? 3 : 2, spec.pbr === 'brick' ? 6 : 4);
+        norClone.anisotropy = 8;
+        norClone.minFilter = THREE.LinearMipmapLinearFilter;
         norClone.needsUpdate = true;
         disposables.push(norClone);
         mat.normalMap = norClone;
