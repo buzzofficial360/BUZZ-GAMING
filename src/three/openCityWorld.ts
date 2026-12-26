@@ -34,7 +34,7 @@ const CITY_TREE_SPECIES: Record<string, string[]> = {
   rotterdam: ['birch-tree','birch-tree_2','apple-tree'],
   tokyo: ['birch-tree','apple-tree','pine-tree'],
   new_york: ['birch-tree','birch-tree_2','apple-tree'],
-  barcelone: ['palm_tree_1','palm_tree_1','pine_tree_3'],
+  barcelone: ['palm_tree_1','palm_tree_1','pine-tree'],
   marseille: ['olive-tree','stone-pine','cypress-tree','palm_tree_1'],
   lisbonne: ['jacaranda-tree','olive-tree','stone-pine','palm_tree_1'],
   dubrovnik: ['cypress-tree','olive-tree','stone-pine'],
