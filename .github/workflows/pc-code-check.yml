@@ -1,0 +1,24 @@
+name: PC code check
+on:
+  push:
+    branches: [you-racing-pc-correctifs]
+    paths: ['.github/workflows/pc-code-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: TypeScript validation
+        run: npm run lint
+        continue-on-error: true
+      - name: Build game
+        run: npm run build
