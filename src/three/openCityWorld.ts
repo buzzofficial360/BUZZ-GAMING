@@ -2465,7 +2465,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
           const create = () => {
             const obj = fitGlbToSlot(pick.m.src, slot.h, slot.w * 0.96, slot.d * 0.96, slot.angle ?? 0, pick.angle, 0, false);
             obj.name = "regional-building";
-            if(city.id==='barcelone'){
+            {
               const tint = hash(slot.x*1.37,slot.z*0.81);
               obj.traverse(node=>{
                 if(!(node instanceof THREE.Mesh))return;
@@ -2476,8 +2476,9 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
                   const copy=material.clone();
                   liveDisposables.push(copy);
                   copy.color.multiplyScalar(0.94+tint*0.09);
-                  copy.color.r*=1.01+tint*0.025;
-                  copy.color.b*=0.97+tint*0.025;
+                  const warm = ['barcelone','lisbonne','marseille','dubrovnik','miami'].includes(city.id);
+                  copy.color.r*=warm ? 1.01+tint*0.025 : 1;
+                  copy.color.b*=warm ? 0.97+tint*0.025 : 1;
                   return copy;
                 };
                 node.material=Array.isArray(node.material)?node.material.map(vary):vary(node.material);
