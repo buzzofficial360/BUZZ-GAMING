@@ -32,6 +32,10 @@ def main():
             new_sites = {p["osmId"] for p in b.get("playgrounds", [])}
             if not old_sites.issubset(new_sites):
                 raise ValueError("Existing playgrounds lost")
+            old_sites = {p["osmId"] for p in a.get("playgrounds", []) if "osmId" in p}
+            new_sites = {p["osmId"] for p in b.get("playgrounds", []) if "osmId" in p}
+            if not old_sites.issubset(new_sites):
+                raise ValueError("Existing playgrounds lost")
             print(path.stem, "OK", len(b.get("playgrounds", [])), "playgrounds")
         except Exception as exc:
             errors.append(path.name)
