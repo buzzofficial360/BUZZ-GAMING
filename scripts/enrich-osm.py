@@ -5,6 +5,8 @@ from pathlib import Path
 
 def enrich(path, source):
     data = json.loads(path.read_text())
+    if source.get('remark') or not source.get('elements') or not source.get('osm3s'):
+        raise ValueError('Incomplete OSM source; original map preserved')
     lat, lon = data['center']
     lon_scale = 111320 * math.cos(math.radians(lat))
     def point(p):
@@ -50,7 +52,6 @@ def enrich(path, source):
     intersections=defaultdict(set)
     for road in data['roads']:
         kind,pts=road[:2]
-        del road[2:]
         coords=[tuple(p) for p in pts]
         candidates=None
         for a,b in zip(coords,coords[1:]):
@@ -67,21 +68,24 @@ def enrich(path, source):
         meta['osmId']=wid
         if tags.get('oneway') in ('yes','true','1','-1') or (tags.get('junction')=='roundabout' and 'oneway' not in tags):
             meta['direction']=direction*(-1 if tags.get('oneway')=='-1' else 1)
-        road.append(meta)
+        previous = road[2] if len(road)>2 and isinstance(road[2],dict) else {}
+        road[2:] = [{**previous, **meta}]
         matched+=len(pts)-1
         if meta.get('name') or meta.get('name:fr'):named+=len(pts)-1
-    heights={}
+    heights=dict(data.get('buildingInfo') or {})
     for i,polygon in enumerate(data['buildings']):
         pts=set(map(tuple,polygon))
         counts=Counter(w for p in pts for w in vertices[p])
         exact=[wid for wid,n in counts.items() if n==len(pts) and n>=3]
         if len(exact)==1:
             wid=exact[0]
-            heights[i]=dict(osmId=wid,**{k:v for k,v in objects[wid].items() if k in ('height','building:levels','building','name','name:ca','name:en','name:fr','historic','heritage','wikidata','tourism','architect','building:architecture','building:material','building:colour')})
+            heights[str(i)]={**heights.get(str(i), {}), **dict(osmId=wid,**{k:v for k,v in objects[wid].items() if k in ('height','building:levels','building','name','name:ca','name:en','name:fr','historic','heritage','wikidata','tourism','architect','building:architecture','building:material','building:colour')})}
     data.update(buildingInfo=heights,controls=signals,intersections=[xy for xy,v in intersections.items() if len(v)>=3],
                 osmSource={'copyright':'© OpenStreetMap contributors','license':'https://www.openstreetmap.org/copyright','timestamp':source['osm3s']['timestamp_osm_base']})
     if playgrounds: data['playgrounds'] = playgrounds
-    path.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n')
+    temporary = path.with_suffix('.json.tmp')
+    temporary.write_text(json.dumps(data,ensure_ascii=False,separators=(',',':'))+'\n')
+    temporary.replace(path)
     print(path.stem,total,matched,named,len(heights),len(signals))
 if __name__=='__main__':
     for path in sorted(Path('public/assets/maps').glob('*.json')):
