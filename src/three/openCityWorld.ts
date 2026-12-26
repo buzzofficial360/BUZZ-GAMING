@@ -2708,6 +2708,22 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
         ['11 - Terrasses et mobilier','wedding-venue-fountain-float',1.15],
       ] as const;
       const vacant = usableSlots.filter((_,i)=>i%5===0);
+      // A terrace must be associated with an identified food-service building.
+      const cafeFootprints = (data.buildings as number[][][]).filter((_,i)=>{
+        const info = (data.buildingInfo?.[i] ?? {}) as Record<string,unknown>;
+        return /^(cafe|restaurant|pub|bar|fast_food)$/i.test(String(info.amenity??'')) ||
+          /\b(caf[eé]|restaurant|brasserie|bistro|bistrot|pizzeria|pub)\b/i.test(String(info.name??''));
+      });
+      const cafeDistance = (x:number,z:number) => {
+        let best=Infinity;
+        for(const polygon of cafeFootprints) for(let i=0;i<polygon.length;i++){
+          const a=polygon[i],b=polygon[(i+1)%polygon.length];
+          const dx=b[0]-a[0],dz=b[1]-a[1];
+          const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)));
+          best=Math.min(best,Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz));
+        }
+        return best;
+      };
       void (async () => {
         for (const [folder,name,height] of amenities) {
           if (disposed) return;
@@ -2715,7 +2731,8 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
           const source = await local(folder,name);
           if (disposed) return;
           if (!source) continue;
-          const model = cloneNormalized(source,height,fountain ? 0.02 : 0.14,false);
+          const terrace = name==='cafe-terrace-set';
+          const model = cloneNormalized(source,height,fountain ? 0.02 : terrace ? 0.02 : 0.14,false);
           const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
           const baseRadius = Math.hypot(size.x,size.z)/2;
           let count = 0;
@@ -2724,6 +2741,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
             const radius = baseRadius * scale;
             const x = slot.x + slot.nx * radius, z = slot.z + slot.nz * radius;
             if (nearest(x,z)<radius || hitsAnyBuilding(x,z,radius) || queryNearbyColliders(x,z,radius+1).length) continue;
+            if (terrace && (nearest(x,z)<radius+1.5 || cafeDistance(x,z)>radius+2 || cafeDistance(x,z)<radius)) continue;
             if (fountain && (nearest(x,z)<radius+2.5 || hitsAnyBuilding(x,z,radius+2.5))) continue;
             const obj=model.clone();
             obj.position.set(x,0,z);
@@ -3061,7 +3079,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
       const catCount=isMobileDevice?2:cats.length
       const hydrateWalkers=async()=>{
         if(!walkSegs.length)return
-        const count=Math.min(walkSegs.length,isMobileDevice?14:32)
+        const count=Math.min(walkSegs.length,isMobileDevice?14:39)
         const densityGrid = new Map<string,number>();
         const cell = 80;
         for (const b of modelSlots) {
