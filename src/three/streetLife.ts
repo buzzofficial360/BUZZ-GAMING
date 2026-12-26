@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import {clone} from 'three/examples/jsm/utils/SkeletonUtils.js'
 
-export const people=['business-woman','man-in-hoodie','woman-in-tracksuit','older-man-in-cardigan','man-with-backpack','woman-in-denim-jacket']
+export const people=['business-woman','man-in-hoodie','woman-in-tracksuit','older-man-in-cardigan','man-with-backpack','woman-in-denim-jacket','man-in-polo-shirt','man-in-shorts-and-cap','woman-in-dungarees','woman-in-puffer-jacket','woman-in-summer-dress','business-man (1)','man-in-flannel-shirt (1)','woman-in-oversized-sweater (1)']
 export const dogs=[['beagle',.49],['dachshund',.34],['dalmatian',.75],['golden-retriever',.72]] as const
 export const cats=[['calico',.32],['black-cat',.31],['orange-tabby',.36]] as const
 
