@@ -14,6 +14,12 @@ Pour reproduire la préparation, enregistrer une réponse JSON par ville sous so
   way[highway][highway!~"^(footway|cycleway|path|steps|pedestrian|track|construction|bridleway|corridor)$"];
   way[building][~"^(height|building:levels)$"~"."];
   node[highway~"^(traffic_signals|crossing)$"];
+  way[building][name];
+  way[building][historic];
+  way[building][heritage];
+  way[building][wikidata];
+  node[leisure=playground];
+  way[leisure=playground];
 );
 out geom;
 ```
@@ -26,3 +32,5 @@ Lancer `python3 scripts/enrich-osm.py chemin-du-cache` depuis la racine du proje
 - Les métadonnées routières en troisième position conservent les attributs disponibles et un sens de circulation relatif au tracé local. Le GPS et le trafic utilisent ce sens quand il est renseigné. Les circuits sportifs sont traités comme des parcours fermés à la circulation réglementaire. Les restrictions de changement de voie, horaires et interdictions de tourner ne sont pas exhaustives.
 - Les intersections viennent des sommets communs du graphe local. Les nœuds controls localisent les feux et traversées. La position des poteaux sur le trottoir reste une approximation. Les coordonnées des monuments et commerces ne sont pas certifiées.
 - buildingInfo associe des hauteurs ou niveaux aux contours concordants. Une hauteur métrique prime sur une estimation de 3,2 m par étage. Les autres volumes sont estimés. Les modèles architecturaux conservent leurs proportions et peuvent être plus petits que l’enveloppe.
+
+- `playgrounds` conserve les positions et contours des aires de jeux importées. Les personnages ne sont ajoutés que sur les sites connus, avec vérification des dégagements. Les cartes déjà exportées doivent être réenrichies avec un cache actualisé pour activer ces données.
