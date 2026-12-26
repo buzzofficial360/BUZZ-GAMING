@@ -73,7 +73,7 @@ function prepareCityTree(scene: THREE.Object3D, aniso: number): THREE.Object3D {
           if (mat.color.g > mat.color.r && mat.color.g > mat.color.b) mat.color.multiplyScalar(0.86);
         } else if (/bark|trunk|wood|tronc|ecorce/.test(name)) {
           mat.roughness = Math.max(mat.roughness, 0.9);
-          if (mat.normalMap) mat.normalScale.set(1.35, 1.35);
+          if (mat.normalMap) mat.normalScale.set(1.55, 1.55);
           if (mat.aoMap) mat.aoMapIntensity = 1.2;
           if (mat.bumpMap) mat.bumpScale = 0.045;
           mat.metalness = 0;
@@ -737,6 +737,7 @@ function buildProceduralCityWorld(city: CityDefinition, isNight: boolean): OpenC
         const tz = bz + sz * (edge - 6);
         const seed = hash2D(cx * 7 + sx, cz * 11 + sz);
 
+        cObs.push({ x: tx, z: tz, y: 0, radius: 0.48, height: 3.5, kind: 'tree' });
         // Trees at ground level, away from the sidewalk.
         propSlots.push({
           x: tx,
@@ -2559,6 +2560,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
           obj.position.set(point.x, 0, point.z);
           obj.rotation.y = h * Math.PI * 2;
           planted.push(point);
+          realObstacles.push({ x: point.x, z: point.z, y: 0, radius: 0.48, height: 3.5, kind: 'tree' });
           streetProps.push(obj); props.add(obj);
         }
       }
@@ -2586,8 +2588,11 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
               .forEach((sl, i) => {
                 const ox = (hash(sl.x + i, sl.z) - 0.5) * 1.1;
                 const oz = (hash(sl.z, sl.x + i) - 0.5) * 1.1;
-                const obj = cloneNormalized(s, v.height * (0.85 + hash(i, sl.x) * 0.35), 0.14, false);
-                obj.position.set(sl.x + ox, 0, sl.z + oz);
+                const obj = cloneNormalized(s, v.height * (0.85 + hash(i, sl.x) * 0.35), 0.02, false);
+                const gx = sl.x + sl.nx * 4.5 + ox;
+                const gz = sl.z + sl.nz * 4.5 + oz;
+                if (nearest(gx, gz) <= 3.5 || hitsAnyBuilding(gx, gz, 0.8)) return;
+                obj.position.set(gx, 0, gz);
                 obj.rotation.y = i * 1.7;
                 streetProps.push(obj); props.add(obj);
               });
