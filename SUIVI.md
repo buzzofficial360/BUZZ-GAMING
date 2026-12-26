@@ -5,3 +5,6 @@ RacingGame.tsx et raceSettings.ts. Plafond urbain 33 m/s retiré, fiche et boît
 Node 24, node scripts/drive-test.mjs, 24 modèles de série à 30/60/120 Hz, 180 s sur ligne droite simulée, vitesse finale supérieure à 99 % de la fiche. npm run build réussi. npm run lint en échec.
 NON TESTÉ en jeu, sur téléphone, avec kits, NOS, dégâts et collisions. Performances de jeu estimées, sans validation constructeur. Aucune Punto dans la sélection active.
 Autres rubriques NON TESTÉES. 22 reportée.
+
+## V4 • 02, 11, 28, 36, 43 partiels
+openCityWorld.ts et parcel.ts adaptent le contour OSM au rectangle orienté du modèle GLB actif. RacingGame.tsx relie les barrières de jonction visibles au balayage existant. Tests synthétiques scripts/parcel-test.ts réussis pour rotation et franchissement frontal ou latéral à 300, 356 et 500 km/h. Build réussi. Pas de validation visuelle des villes ni des murs en Drift.

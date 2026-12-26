@@ -1255,6 +1255,7 @@ export function RacingGame({
         }
       }).catch(e=>{if(alive) console.warn('OSM minimap',e);});
     const track: BuiltSplineTrack = buildSplineTrack(spec, ctx.maxAnisotropy, isAlive, isSoftwareGl);
+    const gateColliders: typeof track.obstacles = [];
     let junctionRail: THREE.InstancedMesh | null = null;
     if(isUrbanCategory(hubCategory) && !isOpenCity) {
       void fetchCityMapJson(cityDef.id).then(data=>{
@@ -1276,6 +1277,7 @@ export function RacingGame({
         if(!gates.length)return;
         junctionRail=new THREE.InstancedMesh(new THREE.BoxGeometry(8,.85,.4),new THREE.MeshStandardMaterial({color:0xe9a52d,roughness:.65}),gates.length);
         const dummy=new THREE.Object3D();gates.forEach((g,i)=>{dummy.position.set(g.x,.45,g.z);dummy.rotation.set(0,g.angle,0);dummy.updateMatrix();junctionRail!.setMatrixAt(i,dummy.matrix);});
+        for (const gate of gates) gateColliders.push({...gate, y:0, halfX:4, halfZ:.2, height:.875, radius:4.01, kind:'rock'});
         junctionRail.instanceMatrix.needsUpdate=true;ctx.scene.add(junctionRail);
       }).catch(e=>{if(alive)console.warn('Junction barriers',e);});
     }
@@ -2176,9 +2178,10 @@ export function RacingGame({
             }
           }
         }
-      } else {
+      }
+      {
         // Track barrier obstacle collisions with VISIBLE progressive scratches, dents & sparks
-        for (const o of track.obstacles) {
+        for (const o of cityScene ? gateColliders : track.obstacles) {
           const contact = sweptObstacle(prevPlayerPos, playerPos, heading, o, 1.05, 1.75);
           if (contact) {
             playerPos.x = contact.x;

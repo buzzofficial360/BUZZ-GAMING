@@ -1,3 +1,4 @@
+import { modelFootprint } from './parcel';
 import * as THREE from 'three';
 import { fetchCityMapJson } from './mapCache';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -1190,6 +1191,7 @@ function fitGlbToSlot(
   const dFit = maxD / Math.max(0.001, bd * baseScale);
   const fitRatio = Math.min(wFit, dFit, 1.0);
   obj.scale.multiplyScalar(fitRatio);
+  obj.userData.parcel = [bw*baseScale*fitRatio,bd*baseScale*fitRatio,baseRotY];
   return obj;
 }
 
@@ -1272,6 +1274,11 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
   type Segment = { ax: number; az: number; bx: number; bz: number; w: number; name?: string; kind?: string; direction?: 1|-1; limit?:number };
   const segments: Segment[] = [];
   const cells = new Map<string, Segment[]>();
+  function showModel(fallback: THREE.Group, model: THREE.Object3D) {
+    const [w,d,yaw] = model.userData.parcel
+    fallback.userData.outline = modelFootprint(model.position.x,model.position.z,w,d,yaw)
+    fallback.visible = false
+  }
   const realBoxes: BuildingBox[] = [];
   const boxCells = new Map<string, BuildingBox[]>();
   const realObstacles: TrackObstacle[] = [];
@@ -2134,6 +2141,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
           }
         }
 
+        let proxy: THREE.Group | undefined;
         if (canFit) {
           detailSlots.splice(detailStart);
           const fallback = new THREE.Group();
@@ -2144,12 +2152,15 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
             g.computeVertexNormals();
             fallback.add(new THREE.Mesh(g, material));
           }
+          proxy = fallback;
           real.add(fallback);
           modelSlots.push({ x: fitX, z: fitZ, w: fitW, d: fitD, h: baseH, angle: rotAngle, fallback });
         }
 
         // Register real polygon box in spatial grid
-        registerBox({ minX, maxX, minZ, maxZ, footprint: pts });
+        registerBox({ minX, maxX, minZ, maxZ, get footprint() {
+          return proxy && !proxy.visible ? (proxy.userData.outline ?? pts) : pts
+        } });
       }
 
       if (shopPositions.length) {
@@ -2330,7 +2341,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
             if (disposed || !landmarkScene) return;
             const mon = fitGlbToSlot(landmarkScene, 24, sl.w * 0.90, sl.d * 0.90, sl.angle ?? 0, 0, 0, true);
             mon.position.set(sl.x, 0, sl.z);
-            sl.fallback.visible = false;
+            showModel(sl.fallback,mon);
             enableCityShadows(mon, true);
             props.add(mon);
           }).catch(() => {});
@@ -2355,7 +2366,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
               if (disposed || !src) return;
               const mon = fitGlbToSlot(src, lm.height, sl.w * 0.90, sl.d * 0.90, sl.angle ?? 0, 0, 0, true);
               mon.position.set(sl.x, 0, sl.z);
-              sl.fallback.visible = false;
+              showModel(sl.fallback,mon);
               enableCityShadows(mon, true);
               props.add(mon);
             }).catch(() => {});
@@ -2381,7 +2392,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
             if (disposed || !src) return;
             const mon = fitGlbToSlot(src, 14, sl.w * 0.92, sl.d * 0.92, sl.angle ?? 0, 0, 0, true);
             mon.position.set(sl.x, 0, sl.z);
-            sl.fallback.visible = false;
+            showModel(sl.fallback,mon);
             enableCityShadows(mon, true);
             props.add(mon);
           }).catch(() => {});
@@ -2417,7 +2428,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
                 if (disposed || !src) return;
                 const mon = fitGlbToSlot(src, lm.height, sl.w * 0.90, sl.d * 0.90, sl.angle ?? 0, 0, 0, true);
                 mon.position.set(sl.x, 0, sl.z);
-                sl.fallback.visible = false;
+                showModel(sl.fallback,mon);
                 enableCityShadows(mon, true);
                 props.add(mon);
               }).catch(() => {});
@@ -2466,7 +2477,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
             entry.tier = d < 60 ? 0 : 1;
             entry.obj = entry.create();
             enableCityShadows(entry.obj, entry.tier === 0 && !isSoftwareGl);
-            entry.slot.fallback.visible = false;
+            showModel(entry.slot.fallback,entry.obj);
             props.add(entry.obj);
           } else {
             entry.tier = d < 350 ? 2 : 3;
@@ -3191,7 +3202,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
               }
               enableCityShadows(entry.obj, targetTier === 0 && !isSoftwareGl);
               entry.active = true;
-              slot.fallback.visible = false;
+              showModel(slot.fallback,entry.obj);
             } else {
               if (entry.obj) {
                 props.remove(entry.obj);
