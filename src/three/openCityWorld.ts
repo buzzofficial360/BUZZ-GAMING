@@ -42,12 +42,48 @@ const CITY_TREE_SPECIES: Record<string, string[]> = {
   miami: ['palm_tree_1','palm_tree_1','acacia-tree','jacaranda-tree'],
   san_francisco: ['cypress-tree','pine-tree','stone-pine','palm_tree_1'],
 };
+// Preserve original GLB maps and alpha masks; improve filtering and vegetation shading once per asset.
+const preparedCityTrees = new WeakSet<THREE.Object3D>();
+function prepareCityTree(scene: THREE.Object3D, aniso: number): THREE.Object3D {
+  scene.traverse(node => {
+    if (!(node instanceof THREE.Mesh)) return;
+    const mats = Array.isArray(node.material) ? node.material : [node.material];
+    for (const mat of mats) {
+      if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
+      for (const tex of [mat.map, mat.normalMap, mat.roughnessMap, mat.alphaMap]) {
+        if (!tex) continue;
+        tex.anisotropy = Math.max(tex.anisotropy, aniso);
+        if (!(tex instanceof THREE.CompressedTexture) && THREE.MathUtils.isPowerOfTwo(tex.image?.width || 0) && THREE.MathUtils.isPowerOfTwo(tex.image?.height || 0)) {
+          tex.generateMipmaps = true;
+          tex.minFilter = THREE.LinearMipmapLinearFilter;
+        }
+        tex.needsUpdate = true;
+      }
+      if (!preparedCityTrees.has(scene)) {
+        const name = (node.name + ' ' + mat.name).toLowerCase();
+        if (/leaf|leaves|foliage|needle|frond|feuille|aiguille/.test(name)) {
+          mat.side = THREE.DoubleSide;
+          mat.roughness = Math.max(mat.roughness, 0.8);
+          mat.metalness = 0;
+          if (mat.color.g > mat.color.r && mat.color.g > mat.color.b) mat.color.multiplyScalar(0.86);
+        } else if (/bark|trunk|wood|tronc|ecorce/.test(name)) {
+          mat.roughness = Math.max(mat.roughness, 0.9);
+          mat.metalness = 0;
+        }
+        mat.needsUpdate = true;
+      }
+    }
+  });
+  preparedCityTrees.add(scene);
+  return scene;
+}
 function cityTreeScenes(id: string, aniso = 8): Promise<(THREE.Object3D | null)[]> {
   const species = CITY_TREE_SPECIES[id] || CITY_TREE_SPECIES.berlin;
-  return Promise.all(species.map(name => name === 'palm_tree_1'
+  return Promise.all(species.map(name => (name === 'palm_tree_1'
     ? loadModelGltf('palm_tree_1').then(g => g.scene).catch(() => null)
     : name === 'pine_tree_3' ? loadModelGltf('pine_tree_3').then(g => g.scene).catch(() => null)
-    : loadRefreshGlb('BUZZ-GLB-FINAL/12 - Vegetation/' + name, aniso, 10000)));
+    : loadRefreshGlb('BUZZ-GLB-FINAL/12 - Vegetation/' + name, aniso, 10000))
+    .then(scene => scene ? prepareCityTree(scene, aniso) : null)));
 }
 
 const BLOCK_SIZE = 96; // Distance between avenue centerlines
