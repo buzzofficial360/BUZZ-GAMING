@@ -1,3 +1,4 @@
+import {streetActor,people,dogs,cats,makeLead} from './streetLife';
 import { modelFootprint } from './parcel';
 import * as THREE from 'three';
 import { fetchCityMapJson } from './mapCache';
@@ -2919,9 +2920,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
       });
 
 
-      // 5e) Animated GLB Pedestrians (EXACT 1.74m human scale — NEVER giant SkinnedMesh!) + Crosswalk Walkers + Dogs + Cats
-      // athlete.glb real vertex height measured directly = 1.8093m (NEVER call Box3.setFromObject on cloned SkinnedMesh!)
-      const ATHLETE_SCALE = 1.74 / 1.8093;
+      // Stream a small shared wardrobe after the road network is ready.
       type Walker = {
         obj: THREE.Object3D;
         seg: Segment;
@@ -2933,6 +2932,10 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
         avoidOffset: number;
         isCrossing?: boolean;
         crossPhase?: number;
+        move?:(dt:number,speed:number)=>void;
+        companion?:ReturnType<typeof streetActor>;
+        lead?:ReturnType<typeof makeLead>;
+        speedNow?:number;
         col?: CityCollider;
       };
       const walkers: Walker[] = [];
@@ -2944,57 +2947,32 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
           return da - db;
         });
 
-      const addPet = async (parent:THREE.Group,name:string,h:number) => {
-        const source = await local('08 - Animaux',name);
-        if (!source || disposed) return;
-        const animal = SkeletonUtils.clone(source);
-        const box = new THREE.Box3().setFromObject(animal);
-        const scale = h / Math.max(0.01, box.max.y-box.min.y);
-        animal.scale.multiplyScalar(scale);
-        animal.position.y -= box.min.y * scale;
-        parent.add(animal);
-        const clip = source.animations.find(c=>c.name==='Walk');
-        if (clip) {
-          const mixer = new THREE.AnimationMixer(animal);
-          mixer.clipAction(clip).play();
-          liveMixers.push(mixer);
-        }
-      };
-      if (athleteGltf && walkSegs.length) {
-        const walkClip = athleteGltf.animations.find((a) => /walk/i.test(a.name)) || athleteGltf.animations[0];
-        const runClip = athleteGltf.animations.find((a) => /run/i.test(a.name)) || walkClip;
-        const count = Math.min(walkSegs.length,isMobileDevice ? 9 : 18);
-        const spreadStride = Math.max(1, Math.floor(walkSegs.length / Math.max(1, count)));
-        for (let i = 0; i < count; i++) {
-          const seg = walkSegs[(i * spreadStride) % walkSegs.length];
-          const person = SkeletonUtils.clone(athleteGltf.scene);
-          // STRICT fixed scale from real GLB vertex height (never giant!)
-          person.scale.setScalar(ATHLETE_SCALE * (0.94 + (i % 3) * 0.04));
-          person.position.set(0, 0, 0);
-          if (!walkClip) break;
-          person.traverse(o=>{if(o instanceof THREE.Mesh) o.userData.__sharedGeo=true;});
-          const holder = new THREE.Group();
-          holder.add(person);
-          if (i % 5 === 0) {
-            const dog = new THREE.Group();
-            void addPet(dog,'beagle',0.46);
-            dog.position.set(0.55, 0, 0.35);
-            holder.add(dog);
-          }
-          const isJogger = i % 7 === 0;
-          const activeClip = isJogger ? runClip : walkClip;
-          if (activeClip) {
-            const mx = new THREE.AnimationMixer(person);
-            const act = mx.clipAction(activeClip);
-            act.play();
-            act.time = (i * 0.31) % Math.max(0.2, activeClip.duration);
-            liveMixers.push(mx);
-          }
+      const humanCount=isMobileDevice?3:people.length
+      const dogCount=isMobileDevice?2:dogs.length
+      const catCount=isMobileDevice?2:cats.length
+      const hydrateWalkers=async()=>{
+        if(!walkSegs.length)return
+        const count=Math.min(walkSegs.length,isMobileDevice?10:20)
+        const spreadStride=Math.max(1,Math.floor(walkSegs.length/count))
+        for(let i=0;i<count;i++){
+          if(disposed)return
+          const seg=walkSegs[(i*spreadStride)%walkSegs.length]
+          const source=await local('07 - Personnages',people[i%humanCount])
+          if(disposed)return
+          const fallback=athleteGltf?.scene
+          if(!source && !fallback)continue
+          if(!source && fallback && athleteGltf)fallback.animations=athleteGltf.animations
+          const actor=streetActor(source??fallback!,1.62+(i%5)*.045,i*.31)
+          liveMixers.push(actor.mixer)
+          const holder=new THREE.Group()
+          holder.add(actor.root)
+          const isJogger=i%humanCount===2
           const isCrossing = i % 4 === 1;
           const col: CityCollider = { x: (seg.ax + seg.bx) * 0.5, z: (seg.az + seg.bz) * 0.5, r: 0.42, kind: 'pedestrian' };
           dynamicColliders.push(col);
           props.add(holder);
-          walkers.push({
+          const walker:Walker={
+            move:actor.move,
             obj: holder,
             seg,
             dir: i % 2 === 0 ? 1 : -1,
@@ -3006,20 +2984,52 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
             isCrossing,
             crossPhase: i * 1.7,
             col,
-          });
+          }
+          holder.visible=false
+          walkers.push(walker)
+          if(i%5===0){
+            const [file,height]=dogs[(i/5)%dogCount]
+            const pet=await local('08 - Animaux',file)
+            if(disposed)return
+            if(!pet)continue
+            const dog=streetActor(pet,height,i*.24)
+            liveMixers.push(dog.mixer)
+            const mount=new THREE.Group()
+            mount.add(dog.root)
+            mount.position.set(.56,0,.38)
+            holder.add(mount)
+            walker.companion=dog
+            walker.lead=makeLead(holder,actor.root,dog.root)
+            if(walker.lead)liveDisposables.push(walker.lead)
+          }
+        }
+        for(let i=0;i<(isMobileDevice?4:8);i++){
+          if(disposed)return
+          const [file,height]=cats[i%catCount]
+          const pet=await local('08 - Animaux',file)
+          if(disposed)return
+          if(!pet)continue
+          const cat=streetActor(pet,height,i*.31)
+          liveMixers.push(cat.mixer)
+          const holder=new THREE.Group()
+          holder.add(cat.root)
+          holder.visible=false
+          props.add(holder)
+          walkers.push({obj:holder,move:cat.move,seg:walkSegs[i%walkSegs.length],
+            dir:i%2===0?1:-1,t:.25+(i%3)*.2,speed:.58,side:i%2===0?-1:1,phase:i*2.1,avoidOffset:0})
         }
       }
-      // Strolling cats along café terraces
-      for (let i = 0; i < (isMobileDevice ? 4 : 8) && walkSegs.length; i++) {
-        const seg = walkSegs[i % Math.min(20, walkSegs.length)];
-        const cat = new THREE.Group();
-        void addPet(cat,'black-cat',0.32);
-        props.add(cat);
-        walkers.push({ obj: cat, seg, dir: i % 2 === 0 ? 1 : -1, t: 0.28 + (i % 3) * 0.2, speed: 0.58, side: i % 2 === 0 ? -1 : 1, phase: i * 2.1, avoidOffset: 0 });
-      }
+      void hydrateWalkers().catch(error=>console.warn('City pedestrians',error))
 
-      liveUpdaters.push((dt, t, playerPos) => {
-        for (const mx of liveMixers) mx.update(dt);
+      liveUpdaters.push((dt,t,playerPos,playerSpeed)=>{
+        const advance=(wk:Walker,speed:number,yaw:number)=>{
+          const delta=yaw-wk.obj.rotation.y
+          wk.obj.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-11*dt))
+          if(!wk.obj.visible)return
+          wk.move?.(dt,speed)
+          wk.companion?.move(dt,speed)
+          wk.lead?.update()
+        }
         const occupied: THREE.Vector3[] = [];
         const place = (wk:Walker,x:number,y:number,z:number) => {
           const valid = !hitsAnyBuilding(x,z,0.32) && !occupied.some(p=>Math.hypot(p.x-x,p.z-z)<1.1);
@@ -3035,6 +3045,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
           const len = Math.max(1, Math.hypot(ex - sx, ez - sz));
           const ux = (ex - sx) / len, uz = (ez - sz) / len;
           const nx = -uz, nz = ux;
+          const danger=Math.min(24,7+Math.abs(playerSpeed)*.48)
           if (wk.isCrossing) {
             const dPCheck = Math.hypot((sx + ex) * 0.5 - playerPos.x, (sz + ez) * 0.5 - playerPos.z);
             if (dPCheck > 165 && walkSegs.length) {
@@ -3052,17 +3063,17 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
             const pz = sz + (ez - sz) * wk.t + nz * curLat;
             const dP = Math.hypot(px - playerPos.x, pz - playerPos.z);
             const onRoad = Math.abs(curLat) < wk.seg.w * 0.5;
-            const shouldPause = dP < 10.5 && !onRoad;
+            const shouldPause = dP < Math.max(10.5,danger) && !onRoad;
             const prevCycle = curCycle;
             if (!shouldPause) {
-              wk.crossPhase = (wk.crossPhase ?? 0) + dt * (dP < 8 ? 0.68 : 0.34);
+              wk.crossPhase = (wk.crossPhase ?? 0) + dt * (dP < danger ? 0.68 : 0.34);
             }
             const nextLat = Math.sin(wk.crossPhase ?? 0) * (wk.seg.w * 0.52 + 1.0);
             const nxPos = sx + (ex - sx) * wk.t + nx * nextLat;
             const nzPos = sz + (ez - sz) * wk.t + nz * nextLat;
             place(wk,nxPos, Math.abs(nextLat) < wk.seg.w * 0.5 ? 0.05 : 0.14, nzPos);
             const crossDir = Math.sin(wk.crossPhase ?? 0) >= prevCycle ? 1 : -1;
-            wk.obj.rotation.y = Math.atan2(nx * crossDir, nz * crossDir);
+            advance(wk,Math.abs(nextLat-curLat)/Math.max(.001,dt),shouldPause?wk.obj.rotation.y:Math.atan2(nx*crossDir,nz*crossDir));
 
             continue;
           }
@@ -3080,13 +3091,15 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
             continue;
           }
           // Smooth step-aside away from approaching vehicle, pause if right beside, resume once passed
-          const targetAvoid = dP < 9.5 ? 0.78 : 0;
+          const targetAvoid = dP < danger ? .78 : 0;
           wk.avoidOffset += (targetAvoid - wk.avoidOffset) * Math.min(1, dt * 5.2);
-          const spd = dP < 5.0 ? 0 : wk.speed;
+          const pause=!wk.col && Math.sin(t*.65+wk.phase)>.84
+          const goal=dP<danger && Math.abs(playerSpeed)>6 ? 2.85 : dP<4 || pause ? 0 : wk.speed
+          const spd=wk.speedNow=(wk.speedNow??wk.speed)+(goal-(wk.speedNow??wk.speed))*(1-Math.exp(-6*dt))
           wk.t += ((spd * dt) / len) * wk.dir;
-          if (wk.t > 0.94 || wk.t < 0.06) wk.dir = wk.dir === 1 ? -1 : 1;
+          if(wk.t>.94){wk.dir=-1;wk.t=.94}else if(wk.t<.06){wk.dir=1;wk.t=.06}
           place(wk,px,0.14,pz);
-          wk.obj.rotation.y = Math.atan2(dirUx, dirUz);
+          advance(wk,spd,Math.atan2(dirUx,dirUz));
 
         }
       });

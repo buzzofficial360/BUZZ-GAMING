@@ -42,3 +42,9 @@ Exploration libre et GPS réunis. RacingGame.tsx et gpsGuide.ts mesurent l'écar
 
 ## 15 • Correction des destinations
 L'essai tactile à Paris a exposé une destination inaccessible. cityStreetsAndRoutes.ts parcourt désormais les voies autorisées depuis la voiture et choisit un point accessible de chaque rue. scripts/route-access.ts valide les 1 922 choix atteignables sur 2 811 noms depuis le point le plus proche de (0,0) dans chaque ville. gps-accessible.txt donne le détail. Les autres rues restent dans la carte. Réexaminer en priorité les ruptures à Istanbul. Build et TypeScript réussis.
+
+## 08, 09, 10, 53 • Vie urbaine
+openCityWorld.ts et streetLife.ts chargent progressivement six tenues, quatre races de chiens et trois chats, avec une sélection allégée sur mobile. Les personnages passent de la marche à la course ou au repos, les chiens suivent leur maître avec une laisse attachée aux os animés. Test Chromium sur les 13 GLB du dépôt, lecture de trois animations par modèle et contrôle des bornes verticales et des quatre attaches. Hauteurs mesurées pendant la course de 1,64 m pour les adultes du test. Pas de validation visuelle de chaque rue. Compilation et vérification TypeScript réussies.
+
+## 15 et 55 • Nouvel essai tactile
+Après de23521, Chromium 844 × 390 émulé, Paris, recherche « rue », choix de la troisième proposition, apparition de Modifier GPS puis annulation et retour du bouton GPS. L’essai précédent avait échoué sur une rue inaccessible.
