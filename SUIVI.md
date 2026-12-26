@@ -14,3 +14,6 @@ RacingGame.tsx remplace la limite de 60 par des pages de 12 après filtrage, ajo
 
 ## V6 • 23, 35, 40, 44, 46, 49 partiels
 RacingGame.tsx et RaceGaragePreview.tsx ouvrent les modes avant le catalogue, départ direct et choix de conservation. Suppression des sélecteurs graphiques actifs, résolution dynamique commune autoRender.ts. coreEngine.ts écoute plein écran et orientation. Build réussi, test synthétique de baisse et remontée progressive scripts/render-test.mjs réussi. Chromium local sur npm run dev, accueil → Circuit auto → page 2 → catalogue constaté. Course après sélection, retours, personnalisation, adaptation matérielle et smartphone NON TESTÉS. 11 erreurs tsc dans les anciennes copies.
+
+## R2 • 18 partiel
+Deux GLB hors limite. Préparation et tests simulés réussis, 98 URL de véhicules et 550 autres URL selon les chemins. Voir R2.md. Accès distant et preview NON TESTÉS.

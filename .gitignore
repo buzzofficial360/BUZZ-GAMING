@@ -6,3 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
+
+/server.js
+/r2-plan.json
