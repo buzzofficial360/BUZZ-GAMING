@@ -9,3 +9,4 @@ coverage/
 
 /server.js
 /r2-plan.json
+/.wrangler/

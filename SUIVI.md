@@ -33,3 +33,6 @@ Les six copies historiques de RacingGame conservent leurs fonctionnalités. Vali
 ## V9 • 19, 23, 35, 40, 45, 49 partiels
 RacingGame.tsx et garageProfiles.ts conservent peinture, kits et réglages mécaniques par modèle, avec crédits et registre des dégâts partagés. scripts/garage-test.mjs vérifie le changement A → B → A, la conservation des crédits et la restauration des réglages. Le compte à rebours suit le temps écoulé au lieu du pas physique plafonné. L'aide clavier affiche les touches configurées.
 Chromium logiciel local 900 × 540, accueil → Circuit auto → page 2 → sélection du véhicule par Entrée → Non · Jouer → départ direct → flèche haut → 79 km/h affichés → Échap → pause. Rendu logiciel très lent. Pas de mesure de vitesse maximale en jeu. Montage visuel des kits, course complète et smartphone physique NON TESTÉS. npm run lint et npm run build réussis.
+
+## 52 • Workers
+Base adee528. Configuration active wrangler.jsonc, préparation Vite et Worker commun. npm run build et simulation Wrangler 4.177.0 réussis. scripts/worker-test.mjs a vérifié les deux modèles de football octet par octet via fragments, puis R2 local, HEAD et cache 304. Aucun transfert distant, wrangler whoami non authentifié. Voir R2.md.

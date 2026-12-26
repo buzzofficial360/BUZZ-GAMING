@@ -1,3 +1,4 @@
+import {stagePublic} from './scripts/worker-assets.mjs';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
@@ -6,6 +7,7 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    build: {copyPublicDir:false},
     plugins: [
       react(),
       tailwindcss(),
@@ -20,6 +22,7 @@ export default defineConfig(() => {
             return;
           }
           const distDir = path.resolve(import.meta.dirname, 'dist');
+          stagePublic(path.resolve(import.meta.dirname,"public"),distDir);
           const srcAssets = path.resolve(import.meta.dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {

@@ -2,7 +2,8 @@
   "name":"you-racing-grok-recovery",
   "main":"scripts/r2-worker.mjs",
   "compatibility_date":"2026-03-01",
-  "assets":{"directory":"./dist","binding":"ASSETS","run_worker_first":true,"not_found_handling":"single-page-application"},
+  "assets":{"directory":"./dist","binding":"ASSETS"},
+  "preview_urls":true,
   "r2_buckets":[
     {"binding":"VEHICLES","bucket_name":"you-gaming-vehicles"},
     {"binding":"WORLDS","bucket_name":"you-gaming-worlds"}

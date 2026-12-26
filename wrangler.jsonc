@@ -1,9 +1,11 @@
 {
-  "name": "buzz-gaming",
-  "compatibility_date": "2026-12-17",
-  "assets": {
-    "directory": "./dist",
-    "not_found_handling": "single-page-application"
-  },
-  "previews": {}
+  "name":"buzz-gaming",
+  "main":"scripts/r2-worker.mjs",
+  "compatibility_date":"2026-03-01",
+  "assets":{"directory":"./dist","binding":"ASSETS"},
+  "preview_urls":true,
+  "r2_buckets":[
+    {"binding":"VEHICLES","bucket_name":"you-gaming-vehicles"},
+    {"binding":"WORLDS","bucket_name":"you-gaming-worlds"}
+  ]
 }
