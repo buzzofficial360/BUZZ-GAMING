@@ -80,7 +80,9 @@ def enrich(path, source):
         if len(exact)==1:
             wid=exact[0]
             heights[str(i)]={**heights.get(str(i), {}), **dict(osmId=wid,**{k:v for k,v in objects[wid].items() if k in ('height','building:levels','building','name','name:ca','name:en','name:fr','historic','heritage','wikidata','tourism','architect','building:architecture','building:material','building:colour')})}
-    data.update(buildingInfo=heights,controls=signals,intersections=[xy for xy,v in intersections.items() if len(v)>=3],
+    existing_controls = {tuple(c[:3]): c for c in data.get('controls', [])}
+    existing_controls.update({tuple(c[:3]): c for c in signals})
+    data.update(buildingInfo=heights,controls=list(existing_controls.values()),intersections=[xy for xy,v in intersections.items() if len(v)>=3],
                 osmSource={'copyright':'© OpenStreetMap contributors','license':'https://www.openstreetmap.org/copyright','timestamp':source['osm3s']['timestamp_osm_base']})
     if playgrounds: data['playgrounds'] = playgrounds
     temporary = path.with_suffix('.json.tmp')
