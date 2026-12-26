@@ -3043,7 +3043,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
           return da - db;
         });
 
-      const humanCount=isMobileDevice?3:people.length
+      const humanCount=isMobileDevice?6:people.length
       const dogCount=isMobileDevice?2:dogs.length
       const catCount=isMobileDevice?2:cats.length
       const hydrateWalkers=async()=>{
@@ -3052,8 +3052,12 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
         const spreadStride=Math.max(1,Math.floor(walkSegs.length/count))
         for(let i=0;i<count;i++){
           if(disposed)return
-          const seg=walkSegs[(i*spreadStride)%walkSegs.length]
-          const source=await local('07 - Personnages',people[i%humanCount])
+          const seg=walkSegs[(i < Math.ceil(count*0.55) ? i : i*spreadStride)%walkSegs.length]
+          const isJogger=i%4!==0 && i%5===2;
+          const joggers=['woman-in-tracksuit','man-in-shorts-and-cap','man-in-polo-shirt','man-in-hoodie'];
+          const summer=['man-in-polo-shirt','woman-in-summer-dress','man-in-shorts-and-cap','woman-in-dungarees'];
+          const person=isJogger ? joggers[Math.floor(i/5)%joggers.length] : city.id==='barcelone' && i%3===0 ? summer[Math.floor(i/3)%summer.length] : people[i%humanCount];
+          const source=await local('07 - Personnages',person)
           if(disposed)return
           const fallback=athleteGltf?.scene
           if(!source && !fallback)continue
@@ -3062,7 +3066,6 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
           liveMixers.push(actor.mixer)
           const holder=new THREE.Group()
           holder.add(actor.root)
-          const isJogger=i%4!==0 && i%humanCount===2
           const isCrossing = i % 4 === 1;
           const col: CityCollider = { x: (seg.ax + seg.bx) * 0.5, z: (seg.az + seg.bz) * 0.5, r: 0.42, kind: 'pedestrian' };
           dynamicColliders.push(col);
