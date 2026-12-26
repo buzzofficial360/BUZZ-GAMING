@@ -132,7 +132,7 @@ function paintFacadeCanvases(
   night: boolean,
   seed: number,
   baseImg?: HTMLImageElement | ImageBitmap,
-): { mapTex: THREE.CanvasTexture; roughTex: THREE.CanvasTexture; emitTex: THREE.CanvasTexture } {
+): { mapTex: THREE.CanvasTexture; roughTex: THREE.CanvasTexture; emitTex: THREE.CanvasTexture; aoTex: THREE.CanvasTexture; heightTex: THREE.CanvasTexture } {
   const W = 512;
   const H = 1024;
 
@@ -150,6 +150,12 @@ function paintFacadeCanvases(
   emC.width = W;
   emC.height = H;
   const eg = emC.getContext('2d')!;
+
+  const aoC=document.createElement('canvas'), heightC=document.createElement('canvas');
+  aoC.width=heightC.width=W; aoC.height=heightC.height=H;
+  const ag=aoC.getContext('2d')!, hg=heightC.getContext('2d')!;
+  ag.fillStyle='#ffffff'; ag.fillRect(0,0,W,H);
+  hg.fillStyle='#999999'; hg.fillRect(0,0,W,H);
 
   // 1. Real Poly Haven PBR wall surface if loaded, else rich tinted base
   if (baseImg) {
@@ -199,6 +205,8 @@ function paintFacadeCanvases(
     g.globalAlpha = 1;
     g.fillStyle = 'rgba(0,0,0,0.28)';
     g.fillRect(0, fy + (spec.isCurtainWall ? 10 : 7), W, 4);
+    hg.fillStyle='#cccccc'; hg.fillRect(0,fy,W,7);
+    ag.fillStyle='#aaaaaa'; ag.fillRect(0,fy+7,W,4);
   }
 
   // 3. Detailed architectural windows with recessed frames, mullions, blinds & HDRI glass contrast
@@ -267,6 +275,9 @@ function paintFacadeCanvases(
         g.fillRect(gx, gy + Math.floor(gh * 0.52) - 1, gw, 2);
       }
 
+      hg.fillStyle='#555555'; hg.fillRect(gx,gy,gw,gh);
+      ag.fillStyle='#aaaaaa'; ag.fillRect(wx,wy,ww,wh);
+      ag.fillStyle='#dddddd'; ag.fillRect(gx+2,gy+2,gw-4,gh-4);
       // Mark glass region smooth/glossy in roughnessMap (dark = mirror-smooth)
       rg.fillStyle = '#181818';
       rg.fillRect(gx, gy, gw, gh);
@@ -336,7 +347,14 @@ function paintFacadeCanvases(
   emitTex.colorSpace = THREE.SRGBColorSpace;
   emitTex.wrapS = emitTex.wrapT = THREE.RepeatWrapping;
 
-  return { mapTex, roughTex, emitTex };
+  const aoTex=new THREE.CanvasTexture(aoC), heightTex=new THREE.CanvasTexture(heightC);
+  for(const tex of [aoTex,heightTex]){
+    tex.colorSpace=THREE.NoColorSpace;
+    tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+    tex.anisotropy=8;
+    tex.minFilter=THREE.LinearMipmapLinearFilter;
+  }
+  return { mapTex, roughTex, emitTex, aoTex, heightTex };
 }
 
 /**
@@ -350,11 +368,15 @@ export function createArchitecturalFacadeMaterials(
 ): THREE.MeshStandardMaterial[] {
   return FACADE_STYLES.map((spec, idx) => {
     const initial = paintFacadeCanvases(spec, night, idx + 1);
-    disposables.push(initial.mapTex, initial.roughTex, initial.emitTex);
+    disposables.push(initial.mapTex, initial.roughTex, initial.emitTex, initial.aoTex, initial.heightTex);
 
     const mat = new THREE.MeshStandardMaterial({
       map: initial.mapTex,
       roughnessMap: initial.roughTex,
+      aoMap: initial.aoTex,
+      aoMapIntensity: 0.65,
+      bumpMap: initial.heightTex,
+      bumpScale: 0.045,
       emissive: night ? 0xffffff : 0x000000,
       emissiveMap: night ? initial.emitTex : null,
       emissiveIntensity: night ? 0.92 : 0,
@@ -369,9 +391,11 @@ export function createArchitecturalFacadeMaterials(
         const img = set.map.image as HTMLImageElement | ImageBitmap | undefined;
         if (img) {
           const upgraded = paintFacadeCanvases(spec, night, idx + 1, img);
-          disposables.push(upgraded.mapTex, upgraded.roughTex, upgraded.emitTex);
+          disposables.push(upgraded.mapTex, upgraded.roughTex, upgraded.emitTex, upgraded.aoTex, upgraded.heightTex);
           mat.map = upgraded.mapTex;
           mat.roughnessMap = upgraded.roughTex;
+          mat.aoMap = upgraded.aoTex;
+          mat.bumpMap = upgraded.heightTex;
           if (night) mat.emissiveMap = upgraded.emitTex;
         }
         const norClone = set.normalMap.clone();
