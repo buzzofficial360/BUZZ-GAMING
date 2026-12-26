@@ -2741,13 +2741,14 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
           const source = await local(folder,name);
           if (disposed) return;
           if (!source) continue;
-          const model = cloneNormalized(source,height,0.14,false);
+          const model = cloneNormalized(source,height,name === 'terrace-fountain' ? 0.02 : 0.14,false);
           const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
           const radius = Math.hypot(size.x,size.z)/2;
           let count = 0;
           for (const slot of vacant) {
             const x = slot.x + slot.nx * radius, z = slot.z + slot.nz * radius;
             if (nearest(x,z)<radius || hitsAnyBuilding(x,z,radius) || queryNearbyColliders(x,z,radius+1).length) continue;
+            if (name === 'terrace-fountain' && (nearest(x,z)<radius+2.5 || hitsAnyBuilding(x,z,radius+2.5))) continue;
             const obj=model.clone();
             obj.position.set(x,0,z);
             if (name === 'terrace-fountain') {
@@ -2774,7 +2775,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
             obj.rotation.y=Math.atan2(slot.nx,slot.nz);
             props.add(obj);
             addStaticCollider(x,z,radius,'furniture');
-            if (++count >= (isMobileDevice ? 2 : 5)) break;
+            if (++count >= (name === 'terrace-fountain' ? (isMobileDevice ? 1 : 2) : (isMobileDevice ? 2 : 5))) break;
           }
         }
       })();
@@ -3050,7 +3051,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
           liveMixers.push(actor.mixer)
           const holder=new THREE.Group()
           holder.add(actor.root)
-          const isJogger=i%humanCount===2
+          const isJogger=i%4!==0 && i%humanCount===2
           const isCrossing = i % 4 === 1;
           const col: CityCollider = { x: (seg.ax + seg.bx) * 0.5, z: (seg.az + seg.bz) * 0.5, r: 0.42, kind: 'pedestrian' };
           dynamicColliders.push(col);
