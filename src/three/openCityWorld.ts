@@ -2731,6 +2731,22 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
             obj.rotation.y=Math.atan2(slot.nx,slot.nz);
             props.add(obj);
             addStaticCollider(x,z,radius,'furniture');
+            if(name==='cafe-terrace-set' && count<(isMobileDevice?1:3)){
+              const outfits=city.id==='barcelone'?['woman-in-summer-dress','man-in-polo-shirt','man-in-shorts-and-cap']:['woman-in-denim-jacket','man-in-hoodie','man-in-polo-shirt'];
+              void Promise.all(outfits.map(n=>local('07 - Personnages',n).catch(()=>null))).then(actors=>{
+                if(disposed)return;
+                actors.forEach((source,j)=>{
+                  if(!source)return;
+                  const angle=j*2.094+hash(x,z);
+                  const px=x+Math.cos(angle)*(radius+1.15),pz=z+Math.sin(angle)*(radius+1.15);
+                  if(nearest(px,pz)<1.5||hitsAnyBuilding(px,pz,0.5)||queryNearbyColliders(px,pz,0.55).length)return;
+                  const actor=cloneNormalized(source,1.65+j*0.055,0.02,false);
+                  actor.position.set(px,0,pz);
+                  actor.rotation.y=Math.atan2(x-px,z-pz);
+                  props.add(actor);
+                });
+              }).catch(()=>{});
+            }
             if (++count >= (fountain ? 1 : (isMobileDevice ? 2 : 5))) break;
           }
         }
