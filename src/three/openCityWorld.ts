@@ -2390,12 +2390,12 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
       loadingLabel = 'Placement des bâtiments, parcs, terrasses et circulation…';
 
       // Build usable GLB building model list
-      type LoadedModel = { src: THREE.Object3D; size: THREE.Vector3 };
+      type LoadedModel = { src: THREE.Object3D; size: THREE.Vector3; name: string };
       const models: LoadedModel[] = [];
-      for (const src of coreBuildingScenes) {
+      for (const [modelIndex,src] of coreBuildingScenes.entries()) {
         if (!src) continue;
         const size = new THREE.Box3().setFromObject(src).getSize(new THREE.Vector3());
-        if (Math.min(size.x, size.y, size.z) > 0.001) models.push({ src, size });
+        if (Math.min(size.x, size.y, size.z) > 0.001) models.push({ src, size, name: coreBuildingNames[modelIndex] });
       }
       if (!models.length) console.warn('Aucun bâtiment GLB disponible', city.id);
 
@@ -2418,7 +2418,15 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
                 const sx = slot.w / (swap ? m.size.z : m.size.x);
                 const sz = slot.d / (swap ? m.size.x : m.size.z);
                 const sy = slot.h / m.size.y;
-                return { m, angle, score: Math.max(sx, sy, sz) / Math.max(0.01, Math.min(sx, sy, sz)) };
+                let score = Math.max(sx, sy, sz) / Math.max(0.01, Math.min(sx, sy, sz));
+                if(city.id==='barcelone'){
+                  const compact = Math.min(slot.w,slot.d)<12;
+                  const historic = /arcade-house|archway-house|hill-town-houses|pastel-burgher/.test(m.name);
+                  const broad = /boulevard-block|office-building|arcaded-square/.test(m.name);
+                  if(compact && broad)score*=1.65;
+                  if(!compact && slot.h>16 && historic)score*=1.35;
+                }
+                return { m, angle, score };
               }),
             )
             .sort((a, b) => a.score - b.score);
