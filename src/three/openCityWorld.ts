@@ -3049,10 +3049,36 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
       const hydrateWalkers=async()=>{
         if(!walkSegs.length)return
         const count=Math.min(walkSegs.length,isMobileDevice?14:32)
-        const spreadStride=Math.max(1,Math.floor(walkSegs.length/count))
-        for(let i=0;i<count;i++){
+        const densityGrid = new Map<string,number>();
+        const cell = 80;
+        for (const b of modelSlots) {
+          const key = `${Math.floor(b.x/cell)},${Math.floor(b.z/cell)}`;
+          densityGrid.set(key,(densityGrid.get(key)??0)+1);
+        }
+        const ranked = walkSegs.map(seg=>{
+          const x=(seg.ax+seg.bx)*0.5,z=(seg.az+seg.bz)*0.5;
+          const cx=Math.floor(x/cell),cz=Math.floor(z/cell);
+          let density=0;
+          for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)density+=densityGrid.get(`${cx+dx},${cz+dz}`)??0;
+          const centrality=1/(1+Math.hypot(x-osmSpawn!.x,z-osmSpawn!.z)/450);
+          return {seg,score:Math.log1p(density)*2+centrality+hash(x,z)*1.5};
+        }).sort((a,b)=>b.score-a.score);
+        const selected: Segment[]=[];
+        const used=new Set<Segment>();
+        const occupiedCells=new Map<string,number>();
+        for(const entry of ranked){
+          const seg=entry.seg;
+          const key=`${Math.floor((seg.ax+seg.bx)*0.5/cell)},${Math.floor((seg.az+seg.bz)*0.5/cell)}`;
+          if((occupiedCells.get(key)??0)>=3)continue;
+          selected.push(seg);used.add(seg);occupiedCells.set(key,(occupiedCells.get(key)??0)+1);
+          if(selected.length>=Math.ceil(count*0.65))break;
+        }
+        const remaining=walkSegs.filter(seg=>!used.has(seg));
+        const extra=count-selected.length;
+        for(let j=0;j<extra&&j<remaining.length;j++)selected.push(remaining[Math.floor(j*remaining.length/extra)]);
+        for(let i=0;i<selected.length;i++){
           if(disposed)return
-          const seg=walkSegs[(i < Math.ceil(count*0.55) ? i : i*spreadStride)%walkSegs.length]
+          const seg=selected[i]
           const isJogger=i%4!==0 && i%5===2;
           const joggers=['woman-in-tracksuit','man-in-shorts-and-cap','man-in-polo-shirt','man-in-hoodie'];
           const summer=['man-in-polo-shirt','woman-in-summer-dress','man-in-shorts-and-cap','woman-in-dungarees'];
