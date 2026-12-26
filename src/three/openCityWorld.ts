@@ -44,13 +44,14 @@ const CITY_TREE_SPECIES: Record<string, string[]> = {
 };
 // Preserve original GLB maps and alpha masks; improve filtering and vegetation shading once per asset.
 const preparedCityTrees = new WeakSet<THREE.Object3D>();
+const preparedTreeMaterials = new WeakSet<THREE.Material>();
 function prepareCityTree(scene: THREE.Object3D, aniso: number): THREE.Object3D {
   scene.traverse(node => {
     if (!(node instanceof THREE.Mesh)) return;
     const mats = Array.isArray(node.material) ? node.material : [node.material];
     for (const mat of mats) {
       if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
-      for (const tex of [mat.map, mat.normalMap, mat.roughnessMap, mat.alphaMap]) {
+      for (const tex of [mat.map, mat.normalMap, mat.roughnessMap, mat.alphaMap, mat.aoMap, mat.bumpMap]) {
         if (!tex) continue;
         tex.anisotropy = Math.max(tex.anisotropy, aniso);
         if (!(tex instanceof THREE.CompressedTexture) && THREE.MathUtils.isPowerOfTwo(tex.image?.width || 0) && THREE.MathUtils.isPowerOfTwo(tex.image?.height || 0)) {
@@ -59,15 +60,22 @@ function prepareCityTree(scene: THREE.Object3D, aniso: number): THREE.Object3D {
         }
         tex.needsUpdate = true;
       }
-      if (!preparedCityTrees.has(scene)) {
+      if (!preparedTreeMaterials.has(mat)) {
+        preparedTreeMaterials.add(mat);
         const name = (node.name + ' ' + mat.name).toLowerCase();
         if (/leaf|leaves|foliage|needle|frond|feuille|aiguille/.test(name)) {
           mat.side = THREE.DoubleSide;
+          if (mat.alphaMap || mat.transparent) { mat.alphaTest = Math.max(mat.alphaTest, 0.35); mat.transparent = false; }
+          if (mat.normalMap) mat.normalScale.set(0.85, 0.85);
+          if (mat.aoMap) mat.aoMapIntensity = 1.15;
           mat.roughness = Math.max(mat.roughness, 0.8);
           mat.metalness = 0;
           if (mat.color.g > mat.color.r && mat.color.g > mat.color.b) mat.color.multiplyScalar(0.86);
         } else if (/bark|trunk|wood|tronc|ecorce/.test(name)) {
           mat.roughness = Math.max(mat.roughness, 0.9);
+          if (mat.normalMap) mat.normalScale.set(1.35, 1.35);
+          if (mat.aoMap) mat.aoMapIntensity = 1.2;
+          if (mat.bumpMap) mat.bumpScale = 0.045;
           mat.metalness = 0;
         }
         mat.needsUpdate = true;
@@ -437,10 +445,6 @@ function buildProceduralCityWorld(city: CityDefinition, isNight: boolean): OpenC
   const poleGeo = new THREE.CylinderGeometry(0.11, 0.14, 5.4, 8);
   const signalBoxGeo = new THREE.BoxGeometry(0.55, 1.5, 0.45);
   const lightDotGeo = new THREE.CircleGeometry(0.16, 12);
-  const planterGeo = new THREE.BoxGeometry(2.3, 0.32, 2.3);
-  const planterGrassGeo = new THREE.BoxGeometry(2.12, 0.045, 2.12);
-  const planterGrassMat = new THREE.MeshStandardMaterial({ color: 0x52763b, roughness: 1 });
-  disposables.push(planterGrassGeo, planterGrassMat);
   const bollardGeo = new THREE.CylinderGeometry(0.08, 0.09, 0.82, 8);
 
   // Determine city vegetation species (real GLB models!)
@@ -724,33 +728,18 @@ function buildProceduralCityWorld(city: CityDefinition, isNight: boolean): OpenC
     for (const sx of [-1, 1]) {
       for (const sz of [-1, 1]) {
         const edge = BLOCK_SIZE * 0.5 - ROAD_WIDTH * 0.5 - 3.0;
-        const tx = bx + sx * edge;
-        const tz = bz + sz * edge;
+        const tx = bx + sx * (edge - 6);
+        const tz = bz + sz * (edge - 6);
         const seed = hash2D(cx * 7 + sx, cz * 11 + sz);
 
-        // Stone planter box on sidewalk (real GLB tree & bush drop right inside!)
-        const planter = new THREE.Mesh(planterGeo, foundMat);
-        planter.position.set(tx, 0.17, tz);
-        cGrp.add(planter);
-        const grass = new THREE.Mesh(planterGrassGeo, planterGrassMat);
-        grass.position.set(tx, 0.35, tz);
-        cGrp.add(grass);
-
+        // Trees at ground level, away from the sidewalk.
         propSlots.push({
           x: tx,
-          y: 0.28,
+          y: 0.02,
           z: tz,
           rotY: seed * Math.PI * 2,
           scale: 0.92 + seed * 0.24,
           kind: 'tree',
-        });
-        propSlots.push({
-          x: tx + sx * 1.15,
-          y: 0.24,
-          z: tz - sz * 1.15,
-          rotY: seed * Math.PI,
-          scale: 0.85 + seed * 0.3,
-          kind: 'bush',
         });
         propSlots.push({
           x: bx + sx * (edge - 5.5),
