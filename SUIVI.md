@@ -54,3 +54,6 @@ fronts.ts et openCityWorld.ts ajoutent des intérieurs simulés dans les texture
 
 ## Catalogue et atelier
 Menus déroulants communs, accordéon mécanique et accès au plein écran depuis la pause. Lint et build réussis. Chromium tactile simulé en 844×390 puis 390×844, filtre Rallye, ouverture de l’atelier, un seul panneau mécanique ouvert et accès à la peinture. Plein écran à contrôler sur appareil.
+
+## Pneus et stands
+Usure par roue selon masse, direction et vitesse normale du choc. État sauvegardé par voiture. Retour des stands vers la piste et réparation depuis la boucle de course avec le tarif du garage. Tests tyre-test, garage-test et drive-test, compilation et types réussis. Zone testée mathématiquement. Entrée et réparation en course à vérifier en pilotage.

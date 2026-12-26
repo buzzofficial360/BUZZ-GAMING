@@ -1,3 +1,4 @@
+import {readTyres, impactTyres, tyreResponse, serviceZone, type Tyres} from '../../three/tyres'
 import {RaceMenu} from './RaceMenu';
 import {routeGuide,streetKey} from '../../three/gpsGuide';
 import {switchVehicle} from '../../three/garageProfiles';
@@ -237,6 +238,7 @@ interface GarageConfig {
   absEnabled: boolean;
   nitroTier: number;
   credits: number;
+  tyres?: Tyres;
   carDamage: Record<string, number>;
   unlockedCars: string[];
 }
@@ -328,6 +330,7 @@ function loadGarageConfig(key=GARAGE_STORAGE_KEY): GarageConfig {
       suspensionTier: Math.max(0, Math.min(3, Number(p.suspensionTier ?? 0))),
       nitroTier: Math.max(0, Math.min(3, Number(p.nitroTier ?? 0))),
       credits: Number.isFinite(p.credits) ? Math.max(0, Number(p.credits)) : DEFAULT_GARAGE.credits,
+      tyres: readTyres(p.tyres),
       carDamage: p.carDamage && typeof p.carDamage === 'object' ? p.carDamage : {},
       unlockedCars: savedUnlocked,
     };
@@ -530,6 +533,8 @@ interface RaceHudSnapshot {
   raceTime: number;
   lapTime: number;
   bestLap: number | null;
+  tyres?: Tyres;
+  inPits?: boolean;
   damagePct: number;
   countdown: number; // 3, 2, 1, 0 = GO, -1 = racing
   wrongWay: boolean;
@@ -1134,14 +1139,16 @@ export function RacingGame({
 
   const activeCarDamagePct = Math.round(garage.carDamage[garage.modelKey] ?? 0);
   const repairCost = Math.max(0, Math.round(activeCarDamagePct * 3.5));
+  const repairRequest = useRef(false)
   const repairActiveCar = useCallback(() => {
     setGarage((prev) => {
       const dmg = prev.carDamage[prev.modelKey] ?? 0;
-      if (dmg <= 0) return prev;
+      if (dmg <= 0 && !prev.tyres?.some(Boolean)) return prev;
       const cost = Math.min(prev.credits, Math.round(dmg * 3.5));
       const next: GarageConfig = {
         ...prev,
         credits: Math.max(0, prev.credits - cost),
+        tyres: readTyres(),
         carDamage: { ...prev.carDamage, [prev.modelKey]: 0 },
       };
       saveGarageConfig(next);
@@ -1534,6 +1541,23 @@ export function RacingGame({
     let spinAngle = 0;
     let steerAngle = 0;
     let nos = NOS_START;
+    let tyres = readTyres(cfg.tyres)
+    let response = tyreResponse(tyres)
+    repairRequest.current = false
+    const pit = !openCity && (spec.circuitStyle==='circuit'||spec.circuitStyle==='speed') ? track.getFrameAtU(0) : null
+    const pitOffset = new THREE.Vector3()
+    function recordImpact(speed:number,nx:number,nz:number){
+      tyres = impactTyres(tyres,speed,carSpec.weightKg,heading,nx,nz)
+      response = tyreResponse(tyres)
+      const snapshot = tyres
+      const pct = Math.round(damage*100)
+      setGarage(prev=>{
+        if(prev.modelKey!==cfg.modelKey)return prev
+        const next={...prev,tyres:snapshot,carDamage:{...prev.carDamage,[cfg.modelKey]:pct}}
+        saveGarageConfig(next)
+        return next
+      })
+    }
     let damage = Math.min(1, (cfg.carDamage[cfg.modelKey] ?? 0) / 100);
     applyCarDamageVisual(playerCar, damage * 100);
     let driftScore = 0;
@@ -2085,16 +2109,28 @@ export function RacingGame({
       nos = nosRes.amount;
       const nosActive = nosRes.active;
 
+      if(pit) pitOffset.subVectors(playerPos,pit.pos)
+      const inPits = !!pit && canDrive && serviceZone(pitOffset.dot(pit.tangent),pitOffset.dot(pit.right),track.roadHalfWidth,Math.hypot(vx,vz))
+      if(repairRequest.current){
+        repairRequest.current=false
+        if(inPits){
+          repairActiveCar()
+          damage=0
+          tyres=readTyres()
+          response=tyreResponse(tyres)
+          applyCarDamageVisual(playerCar,0)
+        }
+      }
       if (canDrive) {
         if (!openCity) raceTime += dt;
         const damagePenalty = 1 - damage * 0.16;
         const isDriftCircuit = currentMeta.mode === 'drift' || spec.circuitStyle === 'drift';
         const surfaceSpeed = openCity ? (offRoad ? 0.85 : 1) : offRoad ? 0.62 : onSand ? 0.90 : 1;
         const gearTop = isManual && manualGearRef.current > 0 ? gearRatio[manualGearRef.current] / 3.6 : normalTop
-        const maxSpeed = gearTop * surfaceSpeed * (nosActive ? 1.28 * nitroBoost : 1) * damagePenalty
+        const maxSpeed = gearTop * response.limit * surfaceSpeed * (nosActive ? 1.28 * nitroBoost : 1) * damagePenalty
         const accelPower = driveAcceleration(carSpec, stats.powerHp, fwdSpeed, normalTop * (nosActive ? 1.28 * nitroBoost : 1),
-          tireBoost * surfaceSpeed, nosActive ? 1.65 : 1) * damagePenalty * (inp.clutch ? 0 : 1)
-        const brakePower = 15 * carSpec.brakeMult * brakeBoost;
+          tireBoost * response.grip * surfaceSpeed, nosActive ? 1.65 : 1) * damagePenalty * (inp.clutch ? 0 : 1)
+        const brakePower = 15 * response.grip * carSpec.brakeMult * brakeBoost;
 
         if (throttle > 0 && (!isManual || manualGearRef.current > 0)) {
           fwdSpeed += accelPower * dt;
@@ -2138,7 +2174,7 @@ export function RacingGame({
           (carSpec.drivetrain === 'FWD' ? 0.94 : carSpec.drivetrain === 'RWD' ? 1.1 : 1.03);
         if (Math.abs(fwdSpeed) > 0.6) {
           const yaw = turnRate * dt * Math.min(1, Math.abs(fwdSpeed) / 9)
-          heading += yaw
+          heading += yaw + response.pull * dt * THREE.MathUtils.clamp(fwdSpeed/12,-1,1)
           if(isDriftCircuit){
             ;[fwdSpeed,latSpeed]=driftVelocity(fwdSpeed,latSpeed,yaw,carSpec.drivetrain,throttle)
           }
@@ -2149,7 +2185,7 @@ export function RacingGame({
         const slipDrop = 1 - Math.min(0.55, Math.abs(slipRatio) * 0.65);
         const baseGrip =
           (handbrake ? 1.55 : drivetrainGrip * weightRearLoosen * slipDrop * (isDriftCircuit ? 1 - .45 * throttle : 1)) *
-          carSpec.gripMult *
+          response.grip * carSpec.gripMult *
           tireBoost *
           rainGrip *
           (offRoad && !openCity ? 0.56 : onSand ? 0.62 : 1);
@@ -2192,6 +2228,7 @@ export function RacingGame({
         const nearBuildings = cityScene.queryNearbyBuildings
           ? cityScene.queryNearbyBuildings(playerPos.x, playerPos.z, 10)
           : cityScene.buildingBoxes;
+        const incomingX=vx, incomingZ=vz
         let hitBuilding = false;
         for (let pass = 0; pass < 2; pass++) {
           for (const box of nearBuildings) {
@@ -2232,10 +2269,13 @@ export function RacingGame({
           }
         }
         if (hitBuilding) {
-          const impactSpeed = Math.hypot(vx, vz);
+          const impulse=Math.hypot(vx-incomingX,vz-incomingZ)||1
+          const nx=(vx-incomingX)/impulse, nz=(vz-incomingZ)/impulse
+          const impactSpeed = Math.max(0,-incomingX*nx-incomingZ*nz)
           if (impactSpeed > 5.5) {
             const sev = Math.min(1, impactSpeed / 36);
             damage = Math.min(1, damage + sev * 0.12);
+            recordImpact(impactSpeed,nx,nz)
             applyCarDamageVisual(playerCar, damage * 100);
             shakeAmt = Math.min(0.6, sev * 0.5);
             audio.impact(sev);
@@ -2280,6 +2320,7 @@ export function RacingGame({
                 if (impactSpeed > 2.8) {
                   const sev = Math.min(1, impactSpeed / 26);
                   damage = Math.min(1, damage + sev * (col.kind === 'vehicle' ? 0.16 : 0.09));
+                  recordImpact(impactSpeed,nx,nz)
                   applyCarDamageVisual(playerCar, damage * 100);
                   shakeAmt = Math.min(0.75, Math.max(shakeAmt, sev * 0.65));
                   audio.impact(sev);
@@ -2297,13 +2338,14 @@ export function RacingGame({
           if (contact) {
             playerPos.x = contact.x;
             playerPos.z = contact.z;
-            const impactSpeed = Math.hypot(vx, vz);
+            const impactSpeed = Math.max(0, -vx*contact.nx - vz*contact.nz);
             vx *= -0.25;
             vz *= -0.25;
             fwdSpeed = 0;
             if (impactSpeed > 7) {
               const sev = Math.min(1, impactSpeed / 45);
               damage = Math.min(1, damage + sev * 0.16);
+              recordImpact(impactSpeed,contact.nx,contact.nz)
               applyCarDamageVisual(playerCar, damage * 100);
               shakeAmt = Math.min(0.65, sev * 0.6);
               audio.impact(sev);
@@ -2844,6 +2886,7 @@ export function RacingGame({
           raceTime,
           lapTime: raceTime - lapStart,
           bestLap,
+          tyres, inPits,
           damagePct: Math.round(damage * 100),
           countdown: countdownState,
           wrongWay,
@@ -4319,6 +4362,10 @@ export function RacingGame({
       )}
 
       {/* Countdown Lights Overlay + Pre-Race Auto/Manual Selector & Brief Controls */}
+      {hud.inPits && <button className="ws-btn" style={{position:'absolute',top:'26%',left:'50%',transform:'translateX(-50%)',zIndex:65,minHeight:44,pointerEvents:'auto'}} disabled={!hud.damagePct && !hud.tyres?.some(Boolean)} onClick={()=>{repairRequest.current=true}}>REPAIR VEHICLE · {Math.round(hud.damagePct*3.5)} CR</button>}
+      {hud.tyres?.some(Boolean) && <div style={{position:'absolute',top:'18%',left:'50%',transform:'translateX(-50%)',fontSize:11,color:'white',background:'#111c',pointerEvents:'none',whiteSpace:'nowrap'}}>
+        {hud.tyres.map((v,i)=><span key={i} style={{color:v>=1?'#ff855e':'white'}}> {['AVG','AVD','ARG','ARD'][i]} {v>=1?'CREVÉ':Math.round(100-v*100)+'%'} </span>)}
+      </div>}
       {hud.countdown >= 0 && (
         <div className="absolute inset-x-0 top-[20%] flex flex-col items-center z-30 pointer-events-none">
           <div className="flex gap-2.5 bg-[#09111d]/90 border border-slate-500/40 px-4 py-2 rounded-2xl">

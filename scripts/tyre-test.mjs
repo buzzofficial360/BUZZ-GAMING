@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict'
+import {impactTyres,readTyres,tyreResponse,serviceZone} from '../src/three/tyres.ts'
+const start=readTyres()
+let wear=impactTyres(start,45,1400,0,1,0)
+assert(wear[0]>wear[1] && tyreResponse(wear).pull<0)
+assert(!tyreResponse(wear).flat)
+for(let i=0;i<2;i++)wear=impactTyres(wear,45,1400,0,1,0)
+assert(tyreResponse(wear).flat)
+assert(tyreResponse(wear).grip<tyreResponse(start).grip)
+assert.deepEqual(readTyres(JSON.parse(JSON.stringify(wear))),wear)
+assert(tyreResponse(impactTyres(start,300/3.6,1500,0,0,-1)).flat)
+assert(!tyreResponse(impactTyres(start,12,1500,0,0,-1)).flat)
+assert.deepEqual(start,[0,0,0,0])
+assert(serviceZone(-40,7,8,10))
+assert(!serviceZone(-40,-7,8,10))
+assert(!serviceZone(-40,7,8,30))
+assert(!serviceZone(0,7,8,0))

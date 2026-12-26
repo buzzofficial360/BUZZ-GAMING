@@ -1364,7 +1364,7 @@ export function buildSplineTrack(
         const pitPos = startP.clone().addScaledVector(startR, roadHalfWidth + 14.5);
         pitPos.y = surfaceHeight(startP.y, roadHalfWidth + 14.5);
         pitGroup.position.copy(pitPos);
-        pitGroup.rotation.y = startYaw;
+        pitGroup.rotation.y = startYaw + Math.PI;
         group.add(pitGroup);
 
         // Covered Main Spectator Grandstand (left side of main straight) + secondary corner grandstands
