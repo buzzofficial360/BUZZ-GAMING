@@ -2560,6 +2560,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
           obj.position.set(point.x, 0, point.z);
           obj.rotation.y = h * Math.PI * 2;
           planted.push(point);
+          addStaticCollider(point.x, point.z, 0.65, 'furniture');
           realObstacles.push({ x: point.x, z: point.z, y: 0, radius: 0.48, height: 3.5, kind: 'tree' });
           streetProps.push(obj); props.add(obj);
         }
@@ -2592,7 +2593,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
                 const depth = 4.5 + hash(sl.x + v.height, sl.z) * 2.5;
                 const gx = sl.x + sl.nx * depth + ox;
                 const gz = sl.z + sl.nz * depth + oz;
-                if (nearest(gx, gz) <= 3.5 || hitsAnyBuilding(gx, gz, 0.8)) return;
+                if (nearest(gx, gz) <= 3.5 || hitsAnyBuilding(gx, gz, 0.8) || queryNearbyColliders(gx,gz,1.0).length) return;
                 obj.position.set(gx, 0, gz);
                 obj.rotation.y = i * 1.7;
                 streetProps.push(obj); props.add(obj);
@@ -2749,6 +2750,27 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
             if (nearest(x,z)<radius || hitsAnyBuilding(x,z,radius) || queryNearbyColliders(x,z,radius+1).length) continue;
             const obj=model.clone();
             obj.position.set(x,0,z);
+            if (name === 'terrace-fountain') {
+              const n = isMobileDevice ? 32 : 72;
+              const positions = new Float32Array(n * 3);
+              const geo = new THREE.BufferGeometry();
+              geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+              const mat = new THREE.PointsMaterial({color:0xbce9ff,size:0.045,transparent:true,opacity:0.75,depthWrite:false});
+              const spray = new THREE.Points(geo,mat);
+              spray.frustumCulled=false;
+              obj.add(spray);
+              liveDisposables.push(geo,mat);
+              liveUpdaters.push((_dt,t)=>{
+                for(let j=0;j<n;j++){
+                  const u=(t*0.85+j/n)%1;
+                  const a=j*2.399963;
+                  positions[j*3]=Math.cos(a)*u*Math.min(radius*0.48,0.65);
+                  positions[j*3+1]=height*0.65+Math.sin(u*Math.PI)*0.55-u*0.4;
+                  positions[j*3+2]=Math.sin(a)*u*Math.min(radius*0.48,0.65);
+                }
+                geo.attributes.position.needsUpdate=true;
+              });
+            }
             obj.rotation.y=Math.atan2(slot.nx,slot.nz);
             props.add(obj);
             addStaticCollider(x,z,radius,'furniture');
@@ -3014,7 +3036,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
       const catCount=isMobileDevice?2:cats.length
       const hydrateWalkers=async()=>{
         if(!walkSegs.length)return
-        const count=Math.min(walkSegs.length,isMobileDevice?10:20)
+        const count=Math.min(walkSegs.length,isMobileDevice?14:32)
         const spreadStride=Math.max(1,Math.floor(walkSegs.length/count))
         for(let i=0;i<count;i++){
           if(disposed)return
@@ -3049,8 +3071,8 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
           }
           holder.visible=false
           walkers.push(walker)
-          if(i%5===0){
-            const [file,height]=dogs[(i/5)%dogCount]
+          if(i%4===0 && dogCount>0){
+            const [file,height]=dogs[(i/4)%dogCount]
             const pet=await local('08 - Animaux',file)
             if(disposed)return
             if(!pet)continue
