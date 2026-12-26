@@ -2344,7 +2344,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
         : localNames[city.id] || ['brick-terrace-houses', 'mansard-house', 'portland-stone-row', 'turret-corner-house', 'apartment-block-01', 'bakery'];
       // Resolve the local selection before assigning any parcels.
       const regionalBuildings: Record<string,string[]> = {
-        barcelone:['arcade-house','archway-house','hill-town-houses','turret-corner-house'],
+        barcelone:['arcade-house','archway-house','hill-town-houses','turret-corner-house','boulevard-block-row','pastel-burgher-houses','arcaded-square-range','bakery','high-street-shops','office-building'],
         berlin:['grand-ring-facades','half-timbered-townhouse','office-building','tower-block'],
         londres:['brick-terrace-houses','portland-stone-row','brick-warehouse-row','mansard-house'],
         bruxelles:['stepped-gable-house','bell-gable-house','mansard-house','turret-corner-house'],
@@ -2368,7 +2368,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
         loadRefreshGlb('BUZZ-GLB-FINAL/' + folder + '/' + file, maxAniso);
       const [coreBuildingScenes, treeScenesA, streetLightGltf, athleteGltf] = await Promise.all([
         Promise.all(coreBuildingNames.map(async(n) => {
-          const folders = ['13 - Batiments a localiser','11 - Terrasses et mobilier','99 - A identifier','98 - Doublons identiques a verifier'];
+          const folders = ['13 - Batiments a localiser','11 - Terrasses et mobilier','99 - A identifier','12 - Vegetation','98 - Doublons identiques a verifier'];
           const existing = await loadRefreshGlb(n,maxAniso,10000).catch(()=>null);
           if(existing)return existing;
           for(const folder of folders){
