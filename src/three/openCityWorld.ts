@@ -2343,14 +2343,40 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
         ? featuredProfile.buildings
         : localNames[city.id] || ['brick-terrace-houses', 'mansard-house', 'portland-stone-row', 'turret-corner-house', 'apartment-block-01', 'bakery'];
       // Resolve the local selection before assigning any parcels.
-      const coreBuildingNames = [...new Set(allBuildingNames)].slice(0, isMobileDevice ? 5 : 10);
+      const regionalBuildings: Record<string,string[]> = {
+        barcelone:['arcade-house','archway-house','hill-town-houses','turret-corner-house'],
+        berlin:['grand-ring-facades','half-timbered-townhouse','office-building','tower-block'],
+        londres:['brick-terrace-houses','portland-stone-row','brick-warehouse-row','mansard-house'],
+        bruxelles:['stepped-gable-house','bell-gable-house','mansard-house','turret-corner-house'],
+        bruges:['stepped-gable-house','gabled-canal-houses','bell-gable-house','pastel-burgher-houses'],
+        paris:['mansard-house','boulevard-block-row','turret-corner-house','grand-ring-facades'],
+        rotterdam:['gabled-canal-houses','brick-warehouse-row','office-building','tower-block'],
+        lisbonne:['hill-town-houses','arcade-house','pastel-burgher-houses'],
+        marseille:['hill-town-houses','arcade-house','mansard-house'],
+        dubrovnik:['archway-house','arcade-house','hill-town-houses'],
+        istanbul:['arcade-house','hill-town-houses','archway-house'],
+        tokyo:['office-building','tower-block','glass-shopping-arcade'],
+        new_york:['brick-warehouse-row','office-building','tower-block'],
+        miami:['office-building','tower-block','glass-shopping-arcade'],
+        san_francisco:['turret-corner-house','pastel-burgher-houses','office-building']
+      };
+      const coreBuildingNames = [...new Set([...(regionalBuildings[city.id]??[]),...allBuildingNames])].slice(0, isMobileDevice ? 6 : 14);
 
       // Use the same geographically appropriate GLB palette in OSM mode.
 
       const local = (folder:string, file:string) =>
         loadRefreshGlb('BUZZ-GLB-FINAL/' + folder + '/' + file, maxAniso);
       const [coreBuildingScenes, treeScenesA, streetLightGltf, athleteGltf] = await Promise.all([
-        Promise.all(coreBuildingNames.map((n) => loadRefreshGlb(n, maxAniso, 10000))),
+        Promise.all(coreBuildingNames.map(async(n) => {
+          const folders = ['13 - Batiments a localiser','11 - Terrasses et mobilier','99 - A identifier','98 - Doublons identiques a verifier'];
+          const existing = await loadRefreshGlb(n,maxAniso,10000).catch(()=>null);
+          if(existing)return existing;
+          for(const folder of folders){
+            const src=await local(folder,n).catch(()=>null);
+            if(src)return src;
+          }
+          return null;
+        })),
         cityTreeScenes(city.id, maxAniso),
         loadModelGltf('streetlight').catch(() => null),
         loadModelGltf('athlete').catch(() => null),
