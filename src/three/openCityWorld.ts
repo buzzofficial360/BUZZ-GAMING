@@ -2442,6 +2442,23 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
           const create = () => {
             const obj = fitGlbToSlot(pick.m.src, slot.h, slot.w * 0.96, slot.d * 0.96, slot.angle ?? 0, pick.angle, 0, false);
             obj.name = "regional-building";
+            if(city.id==='barcelone'){
+              const tint = hash(slot.x*1.37,slot.z*0.81);
+              obj.traverse(node=>{
+                if(!(node instanceof THREE.Mesh))return;
+                const vary=(material:THREE.Material)=>{
+                  if(!(material instanceof THREE.MeshStandardMaterial))return material;
+                  if(!/wall|facade|façade|plaster|stucco|brick|stone|masonry/i.test(material.name))return material;
+                  if(material.transparent || /glass|window|metal/i.test(material.name))return material;
+                  const copy=material.clone();
+                  copy.color.multiplyScalar(0.94+tint*0.09);
+                  copy.color.r*=1.01+tint*0.025;
+                  copy.color.b*=0.97+tint*0.025;
+                  return copy;
+                };
+                node.material=Array.isArray(node.material)?node.material.map(vary):vary(node.material);
+              });
+            }
             obj.position.set(slot.x, 0, slot.z);
             enableCityShadows(obj, false);
             return obj;
