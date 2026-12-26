@@ -66,7 +66,7 @@ export interface OpenCityWorld {
   buildingBoxes: BuildingBox[];
   queryNearbyBuildings?: (x: number, z: number, radius: number) => BuildingBox[];
   queryNearbyColliders?: (x: number, z: number, radius: number) => CityCollider[];
-  nearestRoadPoint?: (x: number, z: number) => { x: number; z: number; dist: number } | null;
+  nearestRoadPoint?: (x: number, z: number) => { x: number; z: number; dist: number; heading?:number } | null;
   landmarkPos: THREE.Vector3;
   heightAt: (x: number, z: number) => number;
   isOnRoad: (x: number, z: number) => boolean;
@@ -1361,9 +1361,9 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
     return best;
   };
 
-  const nearestRoadPoint = (x: number, z: number): { x: number; z: number; dist: number } | null => {
+  const nearestRoadPoint = (x: number, z: number): { x: number; z: number; dist: number; heading?:number } | null => {
     let best = Infinity;
-    let bx = x, bz = z;
+    let bx = x, bz = z, heading=0;
     const cx = Math.floor(x / 32);
     const cz = Math.floor(z / 32);
     for (let i = -2; i <= 2; i++) {
@@ -1376,11 +1376,11 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
           const t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / l2));
           const px = s.ax + t * dx, pz = s.az + t * dz;
           const d = Math.hypot(x - px, z - pz);
-          if (d < best) { best = d; bx = px; bz = pz; }
+          if (d < best) { best = d; bx = px; bz = pz; heading=Math.atan2(dx,dz); }
         }
       }
     }
-    return Number.isFinite(best) ? { x: bx, z: bz, dist: best } : null;
+    return Number.isFinite(best) ? { x: bx, z: bz, dist: best, heading } : null;
   };
 
   const hitsAnyBuilding = (x: number, z: number, pad: number): boolean => {

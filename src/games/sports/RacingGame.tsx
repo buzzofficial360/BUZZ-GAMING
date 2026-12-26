@@ -1,3 +1,4 @@
+import {gridSlot} from '../../three/raceGrid';
 import {driftVelocity} from '../../three/drift';
 import { autoRender } from '../../three/autoRender';
 import { cityModeRoutes, variedCityRoute, deriveCityRoutes, cityRouteCache, featuredRoadGraphCache, type RoadPoint } from '../../three/urbanRoutes';
@@ -1438,16 +1439,27 @@ export function RacingGame({
             ? 1
             : Math.max(1, Math.min(3, Math.ceil(raceLapCount(track, effectiveLevel, normalTop, currentMeta.difficulty) / 2)));
 
-    // Starting Grid placement (elevated slightly so tires sit crisply on tarmac)
-    const startSlots = (idx: number) => {
-      const row = Math.floor(idx / 2);
-      const col = idx % 2 === 0 ? -1 : 1;
-      const u = (1 - (8 + row * 8) / track.length + 1) % 1;
-      const f = track.getFrameAtU(u);
-      const p = f.pos.clone().addScaledVector(f.right, col * 3.1);
-      p.y = track.surfaceHeight(f.pos.y, col * 3.1, p.x, p.z) + 0.04;
-      return { u, p, heading: Math.atan2(f.tangent.x, f.tangent.z), lane: col * 3.1 };
-    };
+    const clearSlot = (p:THREE.Vector3, angle:number) => {
+      if(cityScene){
+        if(!cityScene.isOnRoad(p.x,p.z))return false
+        const buildings=cityScene.queryNearbyBuildings?.(p.x,p.z,5) ?? cityScene.buildingBoxes
+        for(const offset of [-1.75,0,1.75]){
+          const x=p.x+Math.sin(angle)*offset, z=p.z+Math.cos(angle)*offset
+          if(buildings.some(box=>buildingContact(box,x,z,1.05)))return false
+        }
+      }
+      return !(cityScene?gateColliders:track.obstacles).some(o=>sweptObstacle(p,p,angle,o,1.05,1.75))
+    }
+    const grid:NonNullable<ReturnType<typeof gridSlot>>[]=[]
+    const startSlots = (idx:number) => {
+      while(grid.length<=idx){
+        const i=grid.length
+        const slot=gridSlot(track,i,grid,()=>true)
+        if(!slot)throw Error('Grille trop courte pour le véhicule '+i)
+        grid.push(slot)
+      }
+      return grid[idx]
+    }
 
     const rivalCount = elimination ? 6 : isMp
       ? 0
@@ -1846,6 +1858,34 @@ export function RacingGame({
         if (lbl !== lastLoadLbl) { lastLoadLbl = lbl; setRaceLoadingLabel(lbl); }
         return;
       }
+      if(!loadingFinished && !openCity && !isMp){
+        // Only check the static world after the OSM collision index is ready.
+        const placed:typeof grid=[]
+        for(let i=0;i<=rivals.length;i++){
+          const slot=gridSlot(track,i,placed,clearSlot)
+          if(!slot){
+            setHubStep('track')
+            setPhase('hub')
+            window.alert('Grille bloquée sur ce parcours. Choisissez un autre tracé.')
+            return
+          }
+          placed.push(slot)
+          const r=rivals[i]
+          if(r){
+            r.pos.copy(slot.p)
+            r.heading=slot.heading
+            r.u=slot.u
+            r.totalProgress=slot.u-1
+            r.targetLane=r.lane=slot.lane
+          }else{
+            playerPos.copy(slot.p)
+            prevPlayerPos.copy(slot.p)
+            heading=slot.heading
+            playerU=slot.u
+            camPos.copy(slot.p).add(new THREE.Vector3(-Math.sin(heading)*7,2.6,-Math.cos(heading)*7))
+          }
+        }
+      }
       if(!loadingFinished){loadingFinished=true;setRaceLoading(100);setRaceLoadingLabel('');}
       if(!pausedRef.current) adapt(dt);
 
@@ -1869,7 +1909,7 @@ export function RacingGame({
 
       if(openCity?.osmSpawn && !osmSpawnApplied){
         const spawn=openCity.osmSpawn; osmSpawnApplied=true;
-        playerPos.set(spawn.x,.08,spawn.z); heading=spawn.heading; vx=0; vz=0; airV=0;
+        playerPos.set(spawn.x,openCity.heightAt(spawn.x,spawn.z)+.04,spawn.z); heading=spawn.heading; vx=0; vz=0; airV=0;
         prevPlayerPos.copy(playerPos); playerCar.root.position.copy(playerPos); playerCar.root.rotation.y=heading;
         camPos.copy(playerPos).add(new THREE.Vector3(-Math.sin(heading)*7,2.6,-Math.cos(heading)*7));
         camTarget.copy(playerPos).add(new THREE.Vector3(Math.sin(heading)*6,1.1,Math.cos(heading)*6));
@@ -1882,20 +1922,27 @@ export function RacingGame({
       // Reposition vehicle on nearest real road (R key)
       if (resetReqRef.current) {
         resetReqRef.current = false;
+        airV=0;
         vx = 0;
         vz = 0;
         if (openCity) {
           const rp = openCity.nearestRoadPoint?.(playerPos.x, playerPos.z);
           if (rp) {
-            playerPos.set(rp.x, 0.08, rp.z);
+            playerPos.set(rp.x, openCity.heightAt(rp.x,rp.z)+.04, rp.z);
+            if(rp.heading!==undefined)heading=rp.heading+(Math.cos(heading-rp.heading)<0?Math.PI:0);
           } else if (openCity.osmSpawn) {
-            playerPos.set(openCity.osmSpawn.x, 0.08, openCity.osmSpawn.z);
+            playerPos.set(openCity.osmSpawn.x, openCity.heightAt(openCity.osmSpawn.x,openCity.osmSpawn.z)+.04, openCity.osmSpawn.z);
             heading = openCity.osmSpawn.heading;
           }
         } else {
-          const rf = track.getFrameAtU(playerU);
-          playerPos.copy(rf.pos).add(new THREE.Vector3(0, 0.12, 0));
-          heading = Math.atan2(rf.tangent.x, rf.tangent.z);
+          const occupied=[...rivals,...remoteCars.values()].map(r=>({p:r.pos,heading:r.heading,u:r.u,lane:0}))
+          const slot=gridSlot(track,0,occupied,clearSlot,playerU)
+          if(slot){
+            if(slot.u>playerU+.5)lapProgressMax=0
+            playerU=slot.u
+            playerPos.copy(slot.p)
+            heading=slot.heading
+          }
         }
       }
 

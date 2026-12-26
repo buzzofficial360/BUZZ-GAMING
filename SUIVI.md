@@ -21,3 +21,8 @@ Deux GLB hors limite. Préparation et tests simulés réussis, 98 URL de véhicu
 ## V7 • 37, 38, 45, 47 partiels
 RacingGame.tsx, drift.ts et raceWorkshop.css. Glisse selon transmission et accélération, espace et N avec touches par défaut, accélération automatique facultative, priorité frein et pause rétractable. scripts/drift-test.mjs contrôle conservation de vitesse à la rotation et contre-braquage pour trois transmissions. Build réussi. Conduite et commandes sur appareil NON TESTÉES.
 Sauvegardes locales en attente de sélection du dépôt dans la connexion GitHub. Les rubriques non documentées restent à examiner et à tester.
+
+## V8 • 04, 15, 41, 43
+V3 à V7 publiées et vérifiées sur grok-recovery. Le blocage GitHub est levé.
+raceGrid.ts et RacingGame.tsx espacent les départs selon la largeur et valident les obstacles après chargement en solo. La remise sur piste évite les concurrents. openCityWorld.ts restitue la direction de la rue.
+Build réussi. scripts/test-racing.mjs contrôle les liaisons et 867 boucles urbaines ainsi que deux sens uniques GPS. scripts/grid-test.ts simule sept places et une remise en piste sur 500 circuits auto et 5 023 entrées ville/mode. Détail dans grilles.txt. Les modes peuvent partager un tracé. Test géométrique sans rendu, relief ni obstacles de la scène complète. Multijoueur et conduite réelle NON TESTÉS.
