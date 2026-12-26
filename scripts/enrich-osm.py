@@ -17,13 +17,14 @@ def enrich(path, source):
     for w in source['elements']:
         tags = w.get('tags', {})
         if w['type']=='node':
+            if 'lat' not in w or 'lon' not in w: continue
             x,z = point(w)
             if tags.get('leisure') == 'playground':
                 playgrounds.append({'osmId': w['id'], 'x': x, 'z': z, 'name': tags.get('name', '')})
             if 'highway' in tags:
                 signals.append([x,z,tags['highway'],w['id']])
             continue
-        coords = [point(p) for p in w.get('geometry', [])]
+        coords = [point(p) for p in w.get('geometry', []) if p and 'lat' in p and 'lon' in p]
         if not coords: continue
         if tags.get('leisure') == 'playground':
             playgrounds.append({'osmId': w['id'], 'x': sum(p[0] for p in coords)/len(coords), 'z': sum(p[1] for p in coords)/len(coords), 'polygon': coords, 'name': tags.get('name', '')})
