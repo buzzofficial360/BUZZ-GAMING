@@ -3056,7 +3056,12 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
           const isJogger=i%4!==0 && i%5===2;
           const joggers=['woman-in-tracksuit','man-in-shorts-and-cap','man-in-polo-shirt','man-in-hoodie'];
           const summer=['man-in-polo-shirt','woman-in-summer-dress','man-in-shorts-and-cap','woman-in-dungarees'];
-          const person=isJogger ? joggers[Math.floor(i/5)%joggers.length] : city.id==='barcelone' && i%3===0 ? summer[Math.floor(i/3)%summer.length] : people[i%humanCount];
+          const warmCities = ['barcelone','miami','lisbonne','marseille','dubrovnik'];
+          const coolCities = ['berlin','londres','bruxelles','bruges','rotterdam','san_francisco'];
+          const cool = ['man-in-hoodie','woman-in-denim-jacket','older-man-in-cardigan','woman-in-puffer-jacket','woman-in-oversized-sweater (1)','man-in-flannel-shirt (1)'];
+          const urban = ['business-woman','business-man (1)','man-with-backpack','woman-in-dungarees','man-in-polo-shirt','woman-in-denim-jacket'];
+          const localWardrobe = warmCities.includes(city.id) ? summer : coolCities.includes(city.id) ? cool : urban;
+          const person=isJogger ? joggers[Math.floor(i/5)%joggers.length] : i%3!==1 ? localWardrobe[(i+Math.floor(i/3))%localWardrobe.length] : people[i%humanCount];
           const source=await local('07 - Personnages',person)
           if(disposed)return
           const fallback=athleteGltf?.scene
