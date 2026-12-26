@@ -2373,6 +2373,17 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
         loadRefreshGlb('BUZZ-GLB-FINAL/' + folder + '/' + file, maxAniso);
       const [coreBuildingScenes, treeScenesA, streetLightGltf, athleteGltf] = await Promise.all([
         Promise.all(coreBuildingNames.map(async(n) => {
+          const knownFolders: Record<string,string> = {
+            'arcade-house':'13 - Batiments a localiser','archway-house':'13 - Batiments a localiser',
+            'hill-town-houses':'13 - Batiments a localiser','turret-corner-house':'13 - Batiments a localiser',
+            'boulevard-block-row':'13 - Batiments a localiser','pastel-burgher-houses':'13 - Batiments a localiser',
+            'arcaded-square-range':'99 - A identifier','bakery':'99 - A identifier',
+            'high-street-shops':'12 - Vegetation','office-building':'13 - Batiments a localiser'
+          };
+          if (knownFolders[n]) {
+            const direct = await local(knownFolders[n],n).catch(()=>null);
+            if(direct)return direct;
+          }
           const folders = ['13 - Batiments a localiser','11 - Terrasses et mobilier','99 - A identifier','12 - Vegetation','98 - Doublons identiques a verifier'];
           const existing = await loadRefreshGlb(n,maxAniso,10000).catch(()=>null);
           if(existing)return existing;
@@ -2456,6 +2467,7 @@ export function buildOsmCityWorld(city: CityDefinition, isNight: boolean, onMapE
                   if(!/wall|facade|façade|plaster|stucco|brick|stone|masonry/i.test(material.name))return material;
                   if(material.transparent || /glass|window|metal/i.test(material.name))return material;
                   const copy=material.clone();
+                  liveDisposables.push(copy);
                   copy.color.multiplyScalar(0.94+tint*0.09);
                   copy.color.r*=1.01+tint*0.025;
                   copy.color.b*=0.97+tint*0.025;
