@@ -39,3 +39,6 @@ Base adee528. Configuration active wrangler.jsonc, préparation Vite et Worker c
 
 ## 15 et 55 • Navigation
 Exploration libre et GPS réunis. RacingGame.tsx et gpsGuide.ts mesurent l'écart aux segments, les distances routières et les virages, acceptent une recherche sans accents et proposent la voix facultative. Build, TypeScript, scripts/gps-test.mjs et scripts/test-racing.mjs réussis. Ouverture de la carte de Paris dans Chromium tactile émulé 844 × 390, panneau de 480 × 341,5. Voix sur appareil et guidage jusqu'à destination NON TESTÉS.
+
+## 15 • Correction des destinations
+L'essai tactile à Paris a exposé une destination inaccessible. cityStreetsAndRoutes.ts parcourt désormais les voies autorisées depuis la voiture et choisit un point accessible de chaque rue. scripts/route-access.ts valide les 1 922 choix atteignables sur 2 811 noms depuis le point le plus proche de (0,0) dans chaque ville. gps-accessible.txt donne le détail. Les autres rues restent dans la carte. Réexaminer en priorité les ruptures à Istanbul. Build et TypeScript réussis.

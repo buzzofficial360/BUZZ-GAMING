@@ -843,3 +843,32 @@ export function getFeaturedCityModeRoutes(
   cityCache[mode] = routes;
   return routes;
 }
+
+// Prefer an accessible point on the requested street even if its centre is
+// cut off by a one-way restriction or a break in the imported OSM network.
+export function reachableStreets(graph:CityRoadGraph,x:number,z:number){
+  if(!graph.nodes.length)return []
+  const start=findNearestRoadNode(graph,x,z)
+  const queue=[start],seen=new Uint8Array(graph.nodes.length)
+  seen[start]=1
+  const centres=new Map(graph.streetIndex.map(s=>[s.name,s]))
+  const candidates=new Map<string,{distance:number,index:number}>()
+  for(let i=0;i<queue.length;i++){
+    for(const edge of graph.adj[queue[i]]){
+      if(edge.restricted)continue
+      if(!seen[edge.to]){seen[edge.to]=1;queue.push(edge.to)}
+      const centre=centres.get(edge.name)
+      if(!centre)continue
+      const [tx,,tz]=graph.nodes[edge.to]
+      const distance=(tx-centre.x)**2+(tz-centre.z)**2
+      if(distance<(candidates.get(edge.name)?.distance??Infinity))
+        candidates.set(edge.name,{distance,index:edge.to})
+    }
+  }
+  return graph.streetIndex.flatMap(s=>{
+    const goal=candidates.get(s.name)
+    if(!goal)return []
+    const [x,,z]=graph.nodes[goal.index]
+    return [{...s,x,z}]
+  })
+}

@@ -14,7 +14,7 @@ import {
   isFeaturedCity,
   type CityRoadGraph,
   type FeaturedCityId,
-  type OsmRoutePoint,
+  reachableStreets, type OsmRoutePoint,
 } from '../../three/cityStreetsAndRoutes';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -622,6 +622,12 @@ export function RacingGame({
   const [gpsArrived, setGpsArrived] = useState(false);
   const [gpsRoadsSvg, setGpsRoadsSvg] = useState('');
   const playerWorldPosRef = useRef<{ x: number; z: number; heading: number }>({ x: 0, z: 0, heading: 0 });
+  const destinations=useMemo(()=>{
+    const graph=featuredRoadGraphCache[selectedCityId]
+    if(!gpsModalOpen || !graph)return []
+    const {x,z}=playerWorldPosRef.current
+    return reachableStreets(graph,x,z)
+  },[gpsModalOpen,selectedCityId,cityMapStatus])
   const gpsTargetRef = useRef(gpsTarget);
   gpsTargetRef.current = gpsTarget;
   const gpsRouteRef = useRef(gpsRoute);
@@ -4190,7 +4196,7 @@ export function RacingGame({
         )}
         {gpsModalOpen && (() => {
           const gGraph = featuredRoadGraphCache[selectedCityId];
-          const matches = (gGraph?.streetIndex || []).filter(s => !gpsQuery.trim() || streetKey(s.name).includes(streetKey(gpsQuery))).slice(0, 12);
+          const matches = destinations.filter(s => !gpsQuery.trim() || streetKey(s.name).includes(streetKey(gpsQuery))).slice(0, 12);
           const selectDestination = (tx: number, tz: number, label: string) => {
             setGpsArrived(false);
             if(!gGraph)return;
@@ -4241,7 +4247,7 @@ export function RacingGame({
                     <circle cx={50 + playerWorldPosRef.current.x / 20} cy={50 + playerWorldPosRef.current.z / 20} r={1.6} fill="#facc15" stroke="#fff" strokeWidth={0.4} />
                   </svg>
                   <div style={{overflowY:'auto',minHeight:0,overflowWrap:'anywhere',display:'flex',flexDirection:'column',gap:5}}>
-                    {!matches.length && <span role="status">{gGraph?"Aucune rue trouvée":"Chargement…"}</span>}
+                    {!matches.length && <span role="status">{gGraph?"Aucune rue accessible":"Chargement…"}</span>}
                     {matches.map((item, idx) => (
                       <button
                         key={idx}

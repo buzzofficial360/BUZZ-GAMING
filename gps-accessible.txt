@@ -1,0 +1,15 @@
+barcelone.json 92 128
+berlin.json 82 90
+bruges.json 246 320
+bruxelles.json 243 290
+dubrovnik.json 37 42
+istanbul.json 41 327
+lisbonne.json 171 322
+londres.json 228 262
+marseille.json 164 265
+miami.json 66 73
+new_york.json 56 62
+paris.json 249 288
+rotterdam.json 150 216
+san_francisco.json 66 90
+tokyo.json 31 36
